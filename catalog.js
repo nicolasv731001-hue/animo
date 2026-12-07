@@ -327,7 +327,7 @@
 
   // ===== 🎭 Défis et ambiance (20)
   g('actionverite', 'Action ou vérité', '😈', 'fun', 1, 'perform', 'Un invité tiré au sort choisit : action ou vérité ?', {
-    schema: 'aov', cfgf: [PTS(10), { k: 'time', l: 'Temps du défi (s)', t: 'num', d: 45 }], cfg: { kind: 'aov', pts: 10, time: 45 },
+    schema: 'aov', cfgf: [PTS(10), { k: 'time', l: 'Temps du défi (s)', t: 'num', d: 45 }, { k: 'rounds', l: 'Nombre de tours (0 = automatique : une carte par tour, 12 maximum)', t: 'num', d: 0 }], cfg: { kind: 'aov', pts: 10, time: 45, rounds: 0 },
     sample: [{ type: 0, q: 'Fais ton meilleur pas de danse pendant 20 secondes' }, { type: 0, q: 'Imite un animal choisi par le public' }, { type: 0, q: 'Chante le refrain de ta chanson préférée' }, { type: 1, q: 'Quelle est ta plus grande honte en soirée ?' }, { type: 1, q: 'Quelle chanson écoutes-tu en cachette ?' }, { type: 1, q: 'Quel est ton plus vieux mensonge ?' }]
   });
   g('dessine', 'Dessine et devine', '✏️', 'fun', 2, 'draw', 'Un invité dessine sur son téléphone, l\'écran géant montre tout en direct, les autres devinent.', {

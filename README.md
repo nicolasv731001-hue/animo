@@ -177,3 +177,5 @@ Mise en page libre (v2, verrouillable : bouton « Déverrouiller pour placer les
 Création d'une personne : champ « Solde (jetons) » pour lui donner son solde de départ (en plus des jetons offerts à l'arrivée). Sur la page buvette, ce champ n'apparaît que pour les accès autorisés à recharger.
 
 Buvette : 🗑 sur chaque invité de la liste du portefeuille = supprime la personne et son historique (confirmation). « ♻️ Remettre la buvette à zéro » : soit ventes + historique seulement (les soldes sont gardés), soit « 🧨 Tout remettre à zéro » (soldes inclus, double confirmation). Articles, stocks et accès buvette ne sont pas touchés.
+
+Action ou vérité : réglage « Nombre de tours » (0 = automatique, une carte par tour, 12 maximum ; sinon jusqu'à 200 — les cartes déjà tirées reviennent quand toutes sont passées).

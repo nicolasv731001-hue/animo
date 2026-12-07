@@ -79,3 +79,6 @@ console.log('test_extra4 OK'); process.exit(0);
   assert(S.hostAction(e11, 'wallet.reset', { balances: true }, H11).ok && e11.players[r2.person.pid].jt === 0, 'reset total'); }
 { const e12 = S.newEvent('W12'), H12 = { role: 'host' }; const r = S.hostAction(e12, 'wallet.person', { name: 'Test', bal: 2 }, H12); const hd = require('./wallet').hostData(e12); const row = hd.players.find((x) => x.name === 'Test'); assert(row && row.id, 'la liste hôte expose id');
   assert(S.hostAction(e12, 'wallet.credit', { pid: row.id, n: 1 }, H12).ok, 'crédit depuis la liste'); assert(S.hostAction(e12, 'wallet.delPerson', { pid: row.id }, H12).ok, 'suppression depuis la liste'); }
+{ const e13 = S.newEvent('AV'); const a = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() }, b = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() }; e13.players.a1 = a; e13.players.b1 = b;
+  const it = S.mkItem('game', 'actionverite'); it.cfg.rounds = 20; e13.program = [it]; S.startCur(e13, it); assert(e13.live.cur.st.rs.length === 20, 'tours choisis ' + e13.live.cur.st.rs.length);
+  const e14 = S.newEvent('AV2'); e14.players.a1 = a; const it2 = S.mkItem('game', 'actionverite'); e14.program = [it2]; S.startCur(e14, it2); assert(e14.live.cur.st.rs.length === 6, 'défaut = une carte par tour (6 exemples)'); }

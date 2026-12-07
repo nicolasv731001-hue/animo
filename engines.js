@@ -586,7 +586,7 @@ E.perform = makeRounds({
   hold: (ev, st) => false,
   init(ev, st) {
     st.kind = st.cfg.kind; st.done = {}; const nt = Math.max(2, teamCount(ev));
-    if (st.kind === 'aov') { st.pool = st.rs.slice(); st.used = {}; st.rs = st.pool.map(() => ({})); if (st.rs.length > 12) st.rs = st.rs.slice(0, 12); }
+    if (st.kind === 'aov') { st.pool = st.rs.slice(); st.used = {}; const nr = Math.round(+st.cfg.rounds || 0); st.rs = nr > 0 ? Array.from({ length: Math.min(200, nr) }, () => ({})) : st.pool.map(() => ({})).slice(0, 12); }
     if (st.kind === 'timesup') { st.allWords = st.rs.map((r) => r.word).filter(Boolean); st.poolLeft = shuffle(st.allWords); st.manche = 0; st.rs = Array.from({ length: (+st.cfg.manches || 3) * nt * 2 }, () => ({})); }
     if (st.kind === 'kbattle') st.rs = st.rs.slice(0, Math.max(1, st.rs.length));
   },
