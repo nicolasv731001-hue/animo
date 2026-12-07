@@ -288,22 +288,18 @@
   }
   /* ----- Direct : tuiles libres (déplacer / redimensionner), mémorisées sur cet ordinateur ----- */
   let editTiles = false; const TK = 'animo.tiles.v2';
-  const loadT = () => { try { return JSON.parse(localStorage.getItem(TK) || '{}') || {}; } catch (e) { return {}; } };
-  const saveT = (m) => { try { localStorage.setItem(TK, JSON.stringify(m)); } catch (e) { /* ignore */ } };
-  function relayout(root) {
-    const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });
-    const title = (k) => (k.querySelector && k.querySelector('h3') ? k.querySelector('h3').textContent.replace(/^[⠀-⣿\s]+/, '') : '');
-    const RIGHT = /^(📋 Programme|📺 Écran|🎁 Animations|👥 Joueurs|🧰 Plus d'outils|💬|🖼|🔊|😀|📜|⚙|🔔 Notification|📱)/;
-    const tiles = [{ key: 'regie', node: regieCard(), dw: 8 }];
-    kids.forEach((k) => { const t = title(k); if (/^🎮 Contrôles/.test(t)) return; tiles.push({ key: t || ('t' + tiles.length), node: k, dw: RIGHT.test(t) ? 4 : 6 }); });
-    const M = loadT(); const grid = el('div', 'tgrid' + (editTiles ? ' editing' : ''));
-    const bar = el('div', 'tbar');
+  const loadT = (tab) => { try { return JSON.parse(localStorage.getItem(tab === 'live' ? TK : TK + '.' + tab) || '{}') || {}; } catch (e) { return {}; } };
+  const saveT = (tab, m) => { try { localStorage.setItem(tab === 'live' ? TK : TK + '.' + tab, JSON.stringify(m)); } catch (e) { /* ignore */ } };
+  const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴]\s*$/, '').trim() : '');
+  function tileGrid(root, tiles, tab) {
+    const M = loadT(tab), grid = el('div', 'tgrid' + (editTiles ? ' editing' : '')), bar = el('div', 'tbar');
     bar.append(btn(editTiles ? '✔ Terminer la disposition' : '✥ Disposer les tuiles', () => { editTiles = !editTiles; window._H.paint(true); }, editTiles ? 'ok sm' : 'ghost sm'));
-    if (editTiles) { bar.append(el('span', 'small muted', ' Glisse une tuile par sa poignée ⠿ pour la déplacer ; tire le coin en bas à droite pour changer sa taille. Double-clic sur le coin = taille automatique.'), btn('↺ Disposition par défaut', () => { saveT({}); window._H.paint(true); }, 'ghost sm')); }
+    if (editTiles) bar.append(el('span', 'small muted', ' Glisse une tuile par sa poignée ⠿ pour la déplacer ; tire le coin ◢ pour changer sa taille. Double-clic sur ◢ = taille automatique.'), btn('↺ Disposition par défaut de cet onglet', () => { saveT(tab, {}); window._H.paint(true); }, 'ghost sm'));
     root.textContent = ''; root.append(bar, grid);
+    const seen = {}; tiles.forEach((t) => { if (seen[t.key]) t.key += '#' + (seen[t.key]++); else seen[t.key] = 1; });
     const order = tiles.map((t, i) => ({ t, o: M[t.key] && M[t.key].o != null ? M[t.key].o : i })).sort((x, y) => x.o - y.o).map((x) => x.t);
     const apply = (t) => { const c = M[t.key] || {}, n = t.node; n.style.gridColumn = 'span ' + Math.max(2, Math.min(12, c.w || t.dw)); if (c.h) { n.style.height = c.h + 'px'; n.style.overflow = 'auto'; } else { n.style.height = ''; n.style.overflow = ''; } };
-    const persistOrder = () => { Array.from(grid.children).forEach((n, i) => { const k = n._tk; M[k] = Object.assign(M[k] || {}, { o: i }); }); saveT(M); };
+    const persistOrder = () => { Array.from(grid.children).forEach((n, i) => { const k = n._tk; M[k] = Object.assign(M[k] || {}, { o: i }); }); saveT(tab, M); };
     order.forEach((t) => {
       const n = t.node; n._tk = t.key; n.classList.add('tile'); apply(t); grid.appendChild(n);
       if (!editTiles) return;
@@ -314,12 +310,25 @@
       n.ondragover = (e) => { const d = grid.querySelector('.tdrag'); if (!d || d === n) return; e.preventDefault(); const r = n.getBoundingClientRect(), after = (e.clientY - r.top) > r.height / 2 && (e.clientX - r.left) > r.width / 2 || e.clientY > r.bottom - 8; grid.insertBefore(d, after ? n.nextSibling : n); };
       n.ondrop = (e) => e.preventDefault();
       const rz = el('div', 'tsize', '◢');
-      rz.ondblclick = () => { delete (M[t.key] || {}).h; if (M[t.key]) delete M[t.key].w; saveT(M); apply(t); };
+      rz.ondblclick = () => { if (M[t.key]) { delete M[t.key].w; delete M[t.key].h; } saveT(tab, M); apply(t); };
       rz.onpointerdown = (e) => { e.preventDefault(); window._holdPaint = 1; rz.setPointerCapture(e.pointerId); const g = grid.getBoundingClientRect(), colw = (g.width + 10) / 12, r0 = n.getBoundingClientRect();
         rz.onpointermove = (m) => { const w = Math.max(2, Math.min(12, Math.round((m.clientX - r0.left) / colw))), h = Math.max(70, Math.round(m.clientY - r0.top)); M[t.key] = Object.assign(M[t.key] || {}, { w, h }); apply(t); };
-        rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; saveT(M); }; };
+        rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; saveT(tab, M); }; };
       n.append(mv, rz);
     });
+  }
+  function relayout(root) {
+    const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });
+    const RIGHT = /^(📋 Programme|📺 Écran|🎁 Animations|👥 Joueurs|🧰 Plus d'outils|💬|🖼|🔊|😀|📜|⚙|🔔 Notification|📱)/;
+    const tiles = [{ key: 'regie', node: regieCard(), dw: 8 }];
+    kids.forEach((k) => { const t = tileTitle(k); if (/^🎮 Contrôles/.test(t)) return; tiles.push({ key: t || ('t' + tiles.length), node: k, dw: RIGHT.test(t) ? 4 : 6 }); });
+    tileGrid(root, tiles, 'live');
+  }
+  /* même mise en page libre pour tous les autres onglets */
+  function gridify(root, tab) {
+    const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });
+    const tiles = kids.map((k, i) => { const t = tileTitle(k); return { key: t || ('t' + i), node: k, dw: 6 }; });
+    tileGrid(root, tiles, tab);
   }
 
   /* ----- mise en page de l'écran projeté ----- */
@@ -358,4 +367,5 @@
   }
   const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [npCard(), tempoCard(), alertsCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard()].forEach((c) => c && root.appendChild(c)); relayout(root); };
   const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [screenLayoutCard(), teamsCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].forEach((c) => c && root.appendChild(c)); };
+  ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); try { gridify(root, tab); } catch (e) { /* mise en page par défaut */ } }; });
 })();

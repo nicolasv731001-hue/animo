@@ -160,3 +160,5 @@ Dans la carte Régie, la liste des réponses des joueurs (✅/❌, réponse, tem
 
 ## Direct : tuiles libres
 Bouton « ✥ Disposer les tuiles » en haut de l'onglet Direct : glisse une tuile par sa poignée ⠿ pour la déplacer, tire le coin ◢ pour changer sa largeur (grille de 12 colonnes) et sa hauteur ; double-clic sur ◢ = taille automatique ; « ↺ Disposition par défaut » remet tout à zéro. La disposition est mémorisée dans le navigateur de l'ordinateur de l'animateur.
+
+Tuiles libres : la disposition (« ✥ Disposer les tuiles ») est disponible sur TOUS les onglets de l'animateur (Direct, Jour J, Programme, Sport, Buvette, Soirée, Résultats) ; chaque onglet garde sa propre disposition.
