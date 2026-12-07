@@ -13,7 +13,7 @@ function init(db) {
 }
 const pubKey = () => DB && DB.vapid && DB.vapid.pub;
 function jwt(aud) {
-  const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), c = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: process.env.PUSH_CONTACT || 'mailto:animo@example.com' }));
+  const h = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' })), c = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: process.env.PUSH_CONTACT || 'mailto:contact@animo-soiree.fr' }));
   const key = crypto.createPrivateKey({ key: DB.vapid.priv, format: 'jwk' });
   return h + '.' + c + '.' + b64u(crypto.sign('sha256', Buffer.from(h + '.' + c), { key, dsaEncoding: 'ieee-p1363' }));
 }

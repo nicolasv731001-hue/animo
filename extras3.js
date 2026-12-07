@@ -12,9 +12,10 @@ function wallAdd(ev, p, id) {
 }
 const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok');
 /* ---------- Livre d'or ---------- */
-function gbAdd(ev, p, text) {
-  text = clean(text, 300); if (text.length < 2) return; if (now() - (p._lastGb || 0) < 15000) return; p._lastGb = now();
-  const g = ev.gb || (ev.gb = []); g.push({ id: X.rid(3), pid: p.id, name: p.name, av: p.av, text, t: now(), state: ev.settings.gbMod ? 'pending' : 'ok' }); if (g.length > 300) g.shift();
+function gbAdd(ev, p, text, img) {
+  text = clean(text, 300); if (text.length < 2 && !img) return { err: 'Message trop court' }; if (now() - (p._lastGb || 0) < (img ? 8000 : 15000)) return { err: 'Doucement : attends quelques secondes' }; p._lastGb = now();
+  if (text.length < 2) text = '';
+  const g = ev.gb || (ev.gb = []); g.push({ id: X.rid(3), pid: p.id, name: p.name, av: p.av, text, img: img || '', t: now(), state: ev.settings.gbMod ? 'pending' : 'ok' }); if (g.length > 300) g.shift(); return { ok: true };
 }
 const gbOk = (ev) => (ev.gb || []).filter((x) => x.state === 'ok');
 /* ---------- Équipes : nom + cri ---------- */
@@ -90,7 +91,7 @@ function hostData(ev) {
 function screenData(ev) {
   const mode = ev.live.lobby, out = {}; out.band = resultsBand(ev);
   if (mode === 'wall') out.wall = wallOk(ev).slice(-12).map((w) => ({ id: w.id, name: w.name, av: w.av }));
-  if (mode === 'gb') out.gb = gbOk(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text }));
+  if (mode === 'gb') out.gb = gbOk(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '' }));
   if (mode === 'draw') out.draw = drawView(ev);
   return out;
 }

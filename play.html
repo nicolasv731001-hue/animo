@@ -29,7 +29,7 @@
 <div class="bye hidden" id="bye"></div>
 <div class="reacts" id="reacts"></div>
 <div class="toast hidden" id="offline">Reconnexion…</div>
-<script src="catalog.js"></script><script src="common.js"></script>
+<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
 <script>
 (function(){
   const code=(A.q('e')||'').toUpperCase(), K='p.'+code, $=A.$, el=A.el;
@@ -76,22 +76,59 @@
   function showTab(){ TABS.forEach(t=>$('#t-'+t[0]).classList.toggle('hidden',t[0]!==tab)) }
   /* ---- moi ---- */
   function drawMe(s){
-    const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.mission,s.canName,s.wallOn,s.gbOn]); if(box._s===sig)return; box._s=sig; box.textContent='';
+    const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.wallet,s.mission,s.canName,s.wallOn,s.gbOn]); if(box._s===sig)return; box._s=sig; box.textContent='';
     const c=el('div','card mine'); c.appendChild(el('h3',null,'Mon avatar')); const g=el('div','avgrid'); window.CATALOG.AVATARS.forEach(a=>{const b=el('button',s.me&&s.me.av===a?'on':'',a);b.onclick=()=>act('profile',{av:a});g.appendChild(b)}); c.appendChild(g);
     if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
-    box.appendChild(c); drawMe3(s,box); drawMe2(s,box);
+    box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.insertBefore(wc,box.firstChild)}
     if(s.ev.photos){ const pc=el('div','card mine');pc.style.marginTop='.8em';pc.appendChild(el('h3',null,'Mes photos (pour les jeux)'));
       [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}
         const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn sm ghost',have?'Changer':'Ajouter');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],900);await ctx.upload(k,bl);A.toast('Photo enregistrée ✔')}catch(e){A.toast(e.message)}b.textContent='Changer'};r.append(b,f);row.appendChild(r);pc.appendChild(row)});box.appendChild(pc)}
     if(s.ev.messages){const mc=el('div','card');mc.style.marginTop='.8em';mc.appendChild(el('h3',null,'💬 Message sur l\'écran'));const f=el('form','inp');const i=el('input');i.maxLength=100;i.placeholder='Un petit mot pour tout le monde…';const b=el('button','btn','Envoyer');b.type='submit';f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('say',{text:i.value});i.value='';A.toast('Envoyé !')}};f.append(i,b);mc.appendChild(f);box.appendChild(mc)}
   }
+  function drawPad(txt){
+    const m=el('div','modal'),bx=el('div','box');m.appendChild(bx);bx.appendChild(el('h3',null,'✏️ Ton dessin pour le livre d\'or'));
+    const cv=el('canvas','drawpad');cv.width=600;cv.height=420;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,420);g.lineCap='round';g.lineJoin='round';
+    let col='#111',sz=6,drawing=false,hist=[],snapI=null;const COL=['#111111','#e74c3c','#f39c12','#2ecc71','#3498db','#9b59b6','#ffffff'];
+    const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*600/r.width,(e.clientY-r.top)*420/r.height]};
+    cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);hist.push(g.getImageData(0,0,600,420));if(hist.length>15)hist.shift();drawing=true;const[x,y]=pos(e);g.strokeStyle=col;g.lineWidth=col==='#ffffff'?sz*3:sz;g.beginPath();g.moveTo(x,y);g.lineTo(x+.1,y+.1);g.stroke()};
+    cv.onpointermove=e=>{if(!drawing)return;const[x,y]=pos(e);g.lineTo(x,y);g.stroke()};cv.onpointerup=cv.onpointercancel=()=>{drawing=false};
+    const cs=el('div','dcol');COL.forEach(c=>{const b=el('button');b.style.background=c;if(c==='#ffffff')b.textContent='🧽';b.className=c===col?'on':'';b.onclick=()=>{col=c;[...cs.children].forEach(x=>x.className='');b.className='on'};cs.appendChild(b)});
+    const sl=el('input');sl.type='range';sl.min=2;sl.max=24;sl.value=sz;sl.oninput=()=>{sz=+sl.value};
+    const bt=el('div','row');bt.style.cssText='display:flex;gap:.4em;margin-top:.5em;flex-wrap:wrap';
+    const un=el('button','btn ghost','↩ Annuler');un.onclick=()=>{const h=hist.pop();if(h)g.putImageData(h,0,0)};
+    const cl=el('button','btn ghost','🗑 Tout effacer');cl.onclick=()=>{hist.push(g.getImageData(0,0,600,420));g.fillStyle='#fff';g.fillRect(0,0,600,420)};
+    const ok=el('button','btn','📖 Envoyer');ok.onclick=()=>{ok.textContent='…';cv.toBlob(async b=>{try{await A.upload(b,{kind:'gb',txt:txt||'',e:code,pid:sess.pid,t:sess.token});A.toast('Merci pour ton dessin ! 💌');m.remove()}catch(e){A.toast(e.message);ok.textContent='📖 Envoyer'}},'image/png')};
+    const no=el('button','btn ghost','Fermer');no.onclick=()=>m.remove();
+    bt.append(un,cl,ok,no);bx.append(cv,cs,sl,bt);m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);
+  }
+  function drawMe4(s,box){
+    const x=s.x4p; if(!x)return; const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
+    if(x.door){ const c=card('✅ Tu es enregistré(e) à l\'entrée'); c.appendChild(el('div','small muted','Bienvenue !')) }
+    if(x.kar){ const c=card('🎤 Karaoké'); if(x.kar.cur) c.appendChild(el('div',null,'🎶 En scène : '+x.kar.cur.name+' — '+x.kar.cur.title+' · 👏 '+x.kar.cur.claps)); if(x.kar.cur&&!x.kar.cur.me){const b=el('button','btn block','👏 Applaudir');b.onclick=()=>act('kar.clap');c.appendChild(b)}
+      x.kar.queue.forEach((q,i)=>{ const r=el('div','small',(i+1)+'. '+q.name+' — '+q.title+(q.me?' (toi)':'')); if(q.me){const b=el('button','btn sm ghost','Retirer');b.style.marginLeft='.5em';b.onclick=()=>act('kar.leave',{id:q.id});r.appendChild(b)} c.appendChild(r) });
+      if(x.kar.open){ c.appendChild(el('div','small muted','Je veux chanter :')); x.kar.songs.forEach(sg=>{const b=el('button','btn block ghost','🎵 '+sg.title+(sg.artist?' — '+sg.artist:''));b.onclick=()=>{act('kar.sign',{id:sg.id});A.toast('Tu es dans la file ✔')};c.appendChild(b)}) } }
+    if(x.req&&(x.req.open||x.req.list.length)){ const c=card('🎧 Demandes pour le DJ'); if(x.req.open){ const f=el('form','inp'); const i=el('input'); i.placeholder='Titre – artiste'; i.maxLength=80; const b=el('button','btn','Proposer'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault(); if(!i.value.trim())return; act('req.add',{title:i.value}); i.value=''; A.toast('Proposé ✔')}; c.appendChild(f) }
+      x.req.list.forEach(r=>{ const b=el('button','btn block '+(r.mine?'':'ghost'),(r.mine?'👍 ':'☆ ')+r.n+' · '+r.title+' ('+r.name+')'); b.onclick=()=>act('req.vote',{id:r.id}); c.appendChild(b) }) }
+    if(x.booth){ const c=card('📸 Photo-booth'); const b=x.booth;
+      if(b.photographer){ if(b.state==='count') c.appendChild(el('div','wbal','⏱ '+b.left)); else if(b.state==='shoot'){ const f=el('input');f.type='file';f.accept='image/*';f.setAttribute('capture','environment');f.hidden=true; const bt=el('button','btn block','📸 PRENDS LA PHOTO MAINTENANT !'); bt.onclick=()=>f.click(); f.onchange=async()=>{ if(!f.files[0])return; bt.textContent='…'; try{ const bl=await A.resize(f.files[0],1400); await ctx.upload('booth',bl); A.toast('Photo sur l\'écran ✔') }catch(e){A.toast(e.message||'Échec')} bt.textContent='📸 PRENDS LA PHOTO MAINTENANT !' }; c.append(bt,f) } else c.appendChild(el('div','small muted','Tu es le photographe : garde ton téléphone en main, l\'animateur lance le compte à rebours.'));
+        const r=el('button','btn sm ghost','Je ne suis plus photographe'); r.onclick=()=>act('booth.release'); c.appendChild(r) }
+      else if(!b.taken){ const t=el('button','btn block','📸 Je prends la photo (mon téléphone = appareil)'); t.onclick=()=>act('booth.claim'); c.appendChild(t) }
+      else c.appendChild(el('div','small muted','Un photographe est prêt : regarde l\'écran géant et souris ! 😄')) }
+  }
   function drawMe3(s,box){
     const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
+    if(s.wallet){ const c=card('🪙 Mon portefeuille'); const b=el('div','wbal',s.wallet.bal+' jeton'+(s.wallet.bal>1?'s':'')); b.style.cssText='font-size:2.4em;font-weight:900;text-align:center;color:var(--ac2)'; const q=el('div'); q.style.cssText='width:min(70vw,260px);margin:.4em auto;background:#fff;padding:8px;border-radius:.6em'; A.qr(q,'W:'+s.wallet.wid); const t=el('div','small muted','Montre ce QR à la buvette (ou dis ton n° de ticket : '+(s.me&&s.me.n!=null?s.me.n:'')+'). Code : '+s.wallet.wid); t.style.textAlign='center'; c.append(b,q,t);
+      (s.wallet.hist||[]).slice(0,5).forEach(x=>c.appendChild(el('div','small',new Date(x.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · '+(x.d>0?'+':'')+x.d+' · '+x.why))); }
     if(s.mission){ const c=card('🎯 Ta mission secrète'); c.appendChild(el('div',null,s.mission.text)); c.appendChild(el('div','small muted','+'+s.mission.pts+' pts si l\'animateur valide'));
       if(s.mission.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b)} else c.appendChild(el('div','pill',s.mission.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
     if(s.canName&&s.teamInfo){ const c=card('🚩 Nom et cri de mon équipe'); const f=el('form','inp'); f.style.cssText='display:flex;flex-direction:column;gap:.4em'; const n=el('input'); n.maxLength=22; n.placeholder='Nom de l\'équipe'; n.value=s.teamInfo.n||''; const cr=el('input'); cr.maxLength=60; cr.placeholder='Notre cri de guerre'; cr.value=s.teamInfo.cry||''; const b=el('button','btn','Valider'); b.type='submit'; f.append(n,cr,b); f.onsubmit=e=>{e.preventDefault();act('team.set',{n:n.value,cry:cr.value});A.toast('Envoyé !')}; c.appendChild(f) }
     if(s.wallOn!==false&&s.ev.wall){ const c=card('📸 Mur de photos'); const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn block','📸 Envoyer une photo sur l\'écran');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],1000);await ctx.upload('wall',bl);A.toast('Photo envoyée ✔')}catch(e){A.toast(e.message)}b.textContent='📸 Envoyer une photo sur l\'écran'}; c.append(b,f) }
-    if(s.gbOn!==false&&s.ev.gb){ const c=card('📖 Livre d\'or'); const f=el('form','inp'); const i=el('input'); i.maxLength=300; i.placeholder='Un petit mot pour les organisateurs…'; const b=el('button','btn','Envoyer'); b.type='submit'; f.append(i,b); f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('gb.add',{text:i.value});i.value='';A.toast('Merci ! 💌')}}; c.appendChild(f) }
+    if(s.gbOn!==false&&s.ev.gb){ const c=card('📖 Livre d\'or'); const f=el('form','inp'); const i=el('input'); i.maxLength=300; i.placeholder='Un petit mot pour les organisateurs…'; const b=el('button','btn','Envoyer'); b.type='submit'; f.append(i,b); f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('gb.add',{text:i.value});i.value='';A.toast('Merci ! 💌')}}; c.appendChild(f);
+      const r=el('div','row');r.style.cssText='display:flex;gap:.4em;margin-top:.5em;flex-wrap:wrap';
+      const db=el('button','btn ghost','✏️ Faire un dessin');db.onclick=()=>drawPad(i.value);
+      const pf=el('input');pf.type='file';pf.accept='image/*';pf.hidden=true;const pb=el('button','btn ghost','📷 Envoyer une image');pb.onclick=()=>pf.click();
+      pf.onchange=async()=>{if(!pf.files[0])return;pb.textContent='…';try{const bl=await A.resize(pf.files[0],900);await A.upload(bl,{kind:'gb',txt:i.value,e:code,pid:sess.pid,t:sess.token});i.value='';A.toast('Merci ! 💌')}catch(e){A.toast(e.message)}pb.textContent='📷 Envoyer une image';pf.value=''};
+      r.append(db,pb,pf);c.appendChild(r) }
   }
   function drawMe2(s,box){
     if(s.recap&&s.recap.badges&&s.recap.badges.length){const bc=el('div','card');bc.style.marginTop='.8em';bc.appendChild(el('h3',null,'🏅 '+tr('Tes badges')));const bd=el('div','badges');bd.style.cssText='display:flex;flex-wrap:wrap;gap:.4em';s.recap.badges.forEach(b=>bd.appendChild(el('span','pill',b)));bc.appendChild(bd);box.appendChild(bc)}
@@ -112,13 +149,21 @@
   async function togglePush(s){
     try{ const reg=await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
       const cur=await reg.pushManager.getSubscription();
-      if(cur){ await cur.unsubscribe(); await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,off:true}); pushState='off'; A.toast('Notifications désactivées') }
-      else{ const perm=await Notification.requestPermission(); if(perm!=='granted'){pushState='denied';A.toast('Notifications refusées');return}
+      if(cur){ try{localStorage.setItem('animo.pushOff','1')}catch(x){} await cur.unsubscribe(); await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,off:true}); pushState='off'; A.toast('Notifications désactivées') }
+      else{ try{localStorage.removeItem('animo.pushOff')}catch(x){} const perm=await Notification.requestPermission(); if(perm!=='granted'){pushState='denied';A.toast('Notifications refusées');return}
         const key=Uint8Array.from(atob(s.ev.vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
         const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
         await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,sub:sub.toJSON()}); pushState='on'; A.toast('Notifications activées ✔') }
     }catch(e){ A.toast('Impossible : '+(e.message||e)) }
     $('#t-me')._s=''; if(snap)drawMe(snap);
+  }
+  /* notifications activées d'office : on s'abonne dès que possible, l'invité peut les couper dans « Moi » */
+  let autoPushTried=false;
+  async function autoPush(s){
+    if(autoPushTried||!s||!s.ev||!s.ev.vapid||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return; let off=false; try{off=localStorage.getItem('animo.pushOff')==='1'}catch(x){}
+    if(off||Notification.permission==='denied')return; autoPushTried=true; await refreshPush(); if(pushState==='on')return;
+    if(Notification.permission==='granted'){ await togglePush(s); return }
+    const go=()=>{ removeEventListener('pointerdown',go,true); togglePush(s) }; addEventListener('pointerdown',go,true);
   }
   /* ---- fin de soirée : tout le monde est déconnecté ---- */
   async function bye(){
@@ -132,8 +177,8 @@
   }
   /* ---- instantané ---- */
   function onSnap(s){
-    snap=s; A.themeEv(s.ev); document.title=s.ev.name;
-    if(s.me){$('#av').textContent=s.me.av;$('#me').textContent=s.me.name;$('#sc').textContent=s.me.score+' pts · '+s.me.rank+'/'+s.me.of; const t=$('#tm'); if(s.teamInfo){t.classList.remove('hidden');t.style.setProperty('--c',s.teamInfo.c);t.textContent=s.teamInfo.e+' '+s.teamInfo.n}else t.classList.add('hidden')}
+    snap=s; A.themeEv(s.ev); document.title=s.ev.name; autoPush(s);
+    if(s.me){$('#av').textContent=s.me.av;$('#me').textContent=s.me.name;$('#sc').textContent=s.me.score+' pts · '+s.me.rank+'/'+s.me.of+(s.wallet?' · 🪙 '+s.wallet.bal:''); const t=$('#tm'); if(s.teamInfo){t.classList.remove('hidden');t.style.setProperty('--c',s.teamInfo.c);t.textContent=s.teamInfo.e+' '+s.teamInfo.n}else t.classList.add('hidden')}
     A.render($('#b-game'),(s.goals||[]).slice(0,2).map(g=>({t:'goal',g})).concat(s.view||[]),ctx);
     const ex=s.extra||{}, pb=$('#pollbox');
     if(ex.poll){ if(!pb.firstChild){const c=el('div','pollcard');c.id='pc';pb.appendChild(c)} A.render($('#pc'),ex.poll,ctx) } else pb.textContent='';

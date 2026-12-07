@@ -310,6 +310,10 @@
     schema: 'songs', cfgf: [PTS(30)], cfg: { pts: 30 },
     sample: ['Billie Jean – Michael Jackson', 'Dancing Queen – ABBA', 'Stayin\' Alive – Bee Gees', 'Wonderwall – Oasis', 'Mr. Brightside – The Killers', 'September – Earth, Wind & Fire', 'I Will Survive – Gloria Gaynor', 'Sweet Dreams – Eurythmics', 'Don\'t Stop Me Now – Queen', 'Africa – Toto', 'Single Ladies – Beyoncé', 'Uptown Funk – Bruno Mars'].map(t => ({ t }))
   });
+  g('loto', 'Loto (boules et cartons)', '🎱', 'fun', 1, 'loto', 'Boules de 1 à 90 et cartons de 15 numéros : quine, double quine, carton plein. Lots avec photo et remerciement.', {
+    schema: 'none', cfgf: [{ k: 'mode', l: 'Cartons', t: 'sel', o: ['Sur les téléphones', 'Cartons papier (je tire juste les boules)'], v: ['online', 'real'] }, { k: 'maxCards', l: 'Cartons max par joueur', t: 'num', d: 6 }, { k: 'claim', l: 'Les gagnants', t: 'sel', o: ['Appuient sur « Quine ! » (vérifié)', 'Sont détectés automatiquement'], v: ['button', 'auto'] }, { k: 'mark', l: 'Les numéros', t: 'sel', o: ['Se cochent à la main', 'Se cochent tout seuls'], v: ['manual', 'auto'] }, { k: 'every', l: 'Tirage automatique toutes les N s (0 = à la main)', t: 'num', d: 0 }, { k: 'voice', l: 'Annonce vocale des boules (écran)', t: 'sel', o: ['Oui', 'Non'], v: ['on', 'off'] }, { k: 'pts', l: 'Points de la quine (×1,5 double, ×2,5 plein)', t: 'num', d: 20 }],
+    cfg: { mode: 'online', maxCards: 6, claim: 'button', mark: 'manual', every: 0, voice: 'on', pts: 20, prizes: ['Un apéro offert 🍹', 'Un panier garni 🧺', 'Le gros lot 🎁'] }
+  });
   g('karaokebattle', 'Karaoké battle', '🎤', 'music', 3, 'perform', 'Deux chanteurs s\'affrontent, le public vote sur son téléphone pour désigner le gagnant.', {
     schema: 'kb', cfgf: [{ k: 'time', l: 'Durée de passage (s)', t: 'num', d: 60 }, PTS(30)], cfg: { kind: 'kbattle', time: 60, pts: 30 },
     sample: [{ song: 'Chanson libre' }, { song: 'Chanson libre' }]
@@ -443,7 +447,7 @@
 
   // ---------- Animations à côté ----------
   const ANIMS = [
-    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: 'Cases « texte|points » (une par ligne)', t: 'list' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
+    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: '🎡 Contenu de la roue : une case par ligne, écrite « texte|points » (ex : Un verre offert 🍹|0). Mets autant de cases que tu veux.', t: 'list' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
     { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: 'Lots (un par ligne, dans l\'ordre des tirages)', t: 'list' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
     { key: 'tournament', name: 'Tournoi (écran)', emoji: '🏆', desc: 'Affiche le tournoi en direct : classements, tableau, matchs et résultats.', cfgf: [], cfg: {} },
     { key: 'scoreboard', name: 'Tableau de marque', emoji: '📟', desc: 'Score, chrono, périodes et exclusions en grand sur l\'écran.', cfgf: [], cfg: {} },

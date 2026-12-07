@@ -20,12 +20,12 @@
   function gbPdf() {
     const g = (X3().gb || []).filter((x) => x.state === 'ok').reverse(), w = window.open('', '_blank'); if (!w) { A.toast('Autorise les fenêtres pop-up'); return; }
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    w.document.write('<!doctype html><meta charset="utf-8"><title>Livre d\'or</title><style>@page{size:A4;margin:16mm}body{font-family:Georgia,serif}h1{text-align:center}.m{border-bottom:1px solid #bbb;padding:6mm 0;break-inside:avoid;font-size:14pt}.n{color:#555;font-size:10pt;margin-top:2mm}</style><h1>📖 Livre d\'or — ' + esc(SNAP().ev.name) + '</h1>' + g.map((x) => '<div class="m">« ' + esc(x.text) + ' »<div class="n">' + esc((x.av || '') + ' ' + x.name) + ' · ' + new Date(x.t).toLocaleString('fr-FR') + '</div></div>').join('') + '<script>setTimeout(function(){print()},400)<\/script>'); w.document.close();
+    w.document.write('<!doctype html><meta charset="utf-8"><title>Livre d\'or</title><style>@page{size:A4;margin:16mm}body{font-family:Georgia,serif}h1{text-align:center}.m{border-bottom:1px solid #bbb;padding:6mm 0;break-inside:avoid;font-size:14pt}.n{color:#555;font-size:10pt;margin-top:2mm}</style><h1>📖 Livre d\'or — ' + esc(SNAP().ev.name) + '</h1>' + g.map((x) => '<div class="m">' + (x.img ? '<img src="' + location.origin + '/m/' + x.img + '" style="max-height:90mm;max-width:100%"><br>' : '') + (x.text ? '« ' + esc(x.text) + ' »' : '') + '<div class="n">' + esc((x.av || '') + ' ' + x.name) + ' · ' + new Date(x.t).toLocaleString('fr-FR') + '</div></div>').join('') + '<script>setTimeout(function(){print()},400)<\/script>'); w.document.close();
   }
   function gbBox() {
     const g = X3().gb || [], box = el('div'), cur = HS().lobby === 'gb';
     box.append(tog('gb', 'Livre d\'or ouvert aux invités', true), tog('gbMod', 'Valider les messages avant affichage'), row(btn(cur ? '✔ Livre affiché — revenir' : '📖 Afficher sur l\'écran', () => H('lobby', { mode: cur ? 'join' : 'gb' }), cur ? 'ghost' : 'ok'), btn('📄 Exporter en PDF', gbPdf, 'ghost sm')));
-    g.slice(0, 30).forEach((x) => { const r = el('div', 'card'); r.append(el('div', null, ({ ok: '✅', pending: '⏳', no: '🚫' }[x.state]) + ' ' + (x.av || '') + ' ' + x.name + ' : ' + x.text), row(btn('✔', () => H('gb.ok', { id: x.id }), 'ghost sm'), btn('✖', () => H('gb.no', { id: x.id }), 'ghost sm'), btn('🗑', () => H('gb.del', { id: x.id }), 'ghost sm'))); box.appendChild(r); });
+    g.slice(0, 30).forEach((x) => { const r = el('div', 'card'); r.append(el('div', null, ({ ok: '✅', pending: '⏳', no: '🚫' }[x.state]) + ' ' + (x.av || '') + ' ' + x.name + (x.text ? ' : ' + x.text : '')), (x.img ? (() => { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-height:7em;max-width:100%;border-radius:.4em;background:#fff'; return im; })() : null), row(btn('✔', () => H('gb.ok', { id: x.id }), 'ghost sm'), btn('✖', () => H('gb.no', { id: x.id }), 'ghost sm'), btn('🗑', () => H('gb.del', { id: x.id }), 'ghost sm'))); box.appendChild(r); });
     return box;
   }
   /* ---------- Équipes : noms & cris ---------- */
@@ -106,6 +106,60 @@
   }
   const prog0 = V.prog;
   V.prog = (root) => { prog0(root); if (window._H.ME && window._H.ME.role !== 'host') return; root.insertBefore(sect('🧠 Quiz express', row(btn('📥 Coller une liste de questions / générer sur un thème', quizModal)), el('div', 'small muted', 'Plus rapide que le tableur : colle tes questions, Animo les range.')), root.firstChild.nextSibling || null); root.appendChild(pauseBox()); };
+
+  /* ---------- Lots (tombola & loto) ---------- */
+  function prizesCard() {
+    const E = EVD(); E.prizes = E.prizes || []; const P = E.prizes, box = el('div');
+    const save = async () => { await A.api('/api/event', { e: CODE(), patch: { prizes: P } }); };
+    P.forEach((p, i) => { const r = el('div', 'edit'), nm = input('pzn' + p.id, 'Nom du lot', { v: p.name }), dn = input('pzd' + p.id, 'Offert par (ex : Boulangerie Dupont)', { v: p.donor }), tx = input('pzt' + p.id, 'Petit texte (facultatif)', { v: p.text });
+      nm.oninput = () => { p.name = nm.value; }; dn.oninput = () => { p.donor = dn.value; }; tx.oninput = () => { p.text = tx.value; };
+      const lg = el('span'), shw = () => { lg.textContent = ''; if (p.img) { const im = el('img'); im.src = '/m/' + p.img; im.style.cssText = 'height:3em;border-radius:.4em;background:#fff'; lg.appendChild(im); } }; shw();
+      r.append(row(el('b', null, '#' + (i + 1)), nm, (() => { const k = el('select'); [['', '🎟️ Tombola'], ['loto', '🎱 Loto']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; k.appendChild(o); }); k.value = p.kind || ''; k.onchange = () => { p.kind = k.value; }; return k; })(), lg, filePick(p.img ? 'Changer la photo' : '📷 Photo', 'image/*', async (f) => { const x = await uploadImg(f, 'prize'); p.img = x.id; shw(); })), row(dn), row(tx),
+        row(btn('↑', () => { if (i) { [P[i - 1], P[i]] = [P[i], P[i - 1]]; save().then(() => window._H.paint(true)); } }, 'ghost sm'), btn('↓', () => { if (i < P.length - 1) { [P[i + 1], P[i]] = [P[i], P[i + 1]]; save().then(() => window._H.paint(true)); } }, 'ghost sm'), btn('🗑', () => { P.splice(i, 1); save().then(() => window._H.paint(true)); }, 'danger sm'))); box.appendChild(r); });
+    if (!P.length) box.appendChild(el('div', 'muted', 'Aucun lot : la tombola utilise sa liste de texte simple.'));
+    box.append(row(btn('➕ Ajouter un lot', () => { P.push({ id: Math.random().toString(36).slice(2, 5), name: 'Nouveau lot', donor: '', text: '', img: '' }); window._H.paint(true); }), btn('💾 Enregistrer les lots', async () => { await save(); A.toast('Lots enregistrés ✔'); }, 'ok')),
+      el('div', 'small muted', 'La tombola tire ses lots dans cet ordre ; le loto prend les siens dans l\'ordre (quine, double quine, carton plein, puis partie suivante). Sur l\'écran : la photo, le nom du lot et « Merci à … pour ce lot ».'));
+    return sect('🎁 Lots (tombola & loto) — photo + remerciement', box);
+  }
+  const prog1 = V.prog; V.prog = (root) => { prog1(root); if (window._H.ME && window._H.ME.role !== 'host') return; root.appendChild(prizesCard()); };
+
+  /* ---------- Portefeuille de jetons (buvette) ---------- */
+  function walletCard() {
+    const W = HS().wallet; if (!W) return null; const box = el('div');
+    box.append(check('wl_on', 'Portefeuille de jetons actif', { v: W.on, on: (v) => H('wallet.set', { on: v }) }));
+    const st = input('wl_st', 'Jetons offerts à l\'arrivée', { type: 'number', min: 0, v: W.start }); st.style.width = '7em';
+    box.append(row(el('span', null, 'Jetons offerts à chaque nouvel invité :'), st, btn('OK', () => H('wallet.set', { start: +st.value }), 'ghost sm')));
+    const ca = input('wl_all', 'Jetons', { type: 'number', v: 2 }); ca.style.width = '6em'; box.append(row(btn('🎁 Offrir à tout le monde', async () => { const r = await H('wallet.creditAll', { n: +ca.value }); if (r && r.err) A.toast(r.err); else A.toast('Jetons ajoutés à tous'); }, 'ghost'), ca, el('span', null, 'jeton(s)')));
+    const sn = input('wl_sn', 'Nom de l\'accès (ex : Marie – bar 1)'), stp = check('wl_stp', 'Peut recharger (encaisser) des jetons', { v: true }), smg = check('wl_smg', 'Responsable : valide les demandes d\'annulation', { v: false });
+    (W.reqs || []).forEach((r) => { const c = el('div', 'card'); c.style.borderColor = 'var(--ac2)'; c.append(el('div', null, '⚠️ ' + r.by + ' demande d\'annuler « ' + r.op + ' » (' + (r.d > 0 ? '+' : '') + r.d + ') pour ' + r.name + (r.why ? ' — ' + r.why : '')), row(btn('✔ Valider', async () => { const x = await H('wallet.reqOk', { id: r.id }); if (x && x.err) A.toast(x.err); }), btn('✖ Refuser', () => H('wallet.reqNo', { id: r.id }), 'ghost sm'))); box.appendChild(c); });
+    box.append(el('h4', null, '👥 Accès buvette (un par personne)'), row(sn, btn('➕ Créer l\'accès', async () => { const r = await H('wallet.staffAdd', { name: sn.value, topup: D.wl_stp !== false, manager: !!D.wl_smg }); if (r && r.err) A.toast(r.err); else { D.wl_sn = ''; } })), stp, smg);
+    W.staff.forEach((s) => { const url = location.origin + '/bar.html?e=' + CODE() + '&k=' + s.key, c = el('div', 'card'), q = el('div'); q.style.cssText = 'width:120px;background:#fff;padding:5px;border-radius:.5em;margin:.3em 0'; A.qr(q, url);
+      c.append(el('div', null, (s.on ? '🟢 ' : '⚪ ') + (s.manager ? '👑 ' : '') + s.name + ' — ' + s.n + ' vente(s), ' + s.jt + ' jeton(s)'), q, row(el('code', null, url.replace(location.origin, ''))),
+        row(btn('📋 Copier le lien', () => { navigator.clipboard && navigator.clipboard.writeText(url); A.toast('Lien copié'); }, 'ghost sm'), btn(s.on ? '⏸ Suspendre' : '▶ Réactiver', () => H('wallet.staffSet', { id: s.id, on: !s.on }), 'ghost sm'), btn(s.topup ? '💶 Recharge : oui' : '💶 Recharge : non', () => H('wallet.staffSet', { id: s.id, topup: !s.topup }), 'ghost sm'), btn(s.manager ? '👑 Responsable : oui' : '👑 Responsable : non', () => H('wallet.staffSet', { id: s.id, manager: !s.manager }), 'ghost sm'), btn('♻️ Nouveau lien', () => { if (confirm('L\'ancien lien de ' + s.name + ' ne fonctionnera plus.')) H('wallet.staffKey', { id: s.id }); }, 'ghost sm'), btn('🗑', () => { if (confirm('Supprimer l\'accès de ' + s.name + ' ?')) H('wallet.staffDel', { id: s.id }); }, 'danger sm'))); box.appendChild(c); });
+    if (!W.staff.length) box.appendChild(el('div', 'muted', 'Aucun accès : crée-en un par personne qui tient la buvette. Chacun reçoit son lien (ou QR) et n\'a accès qu\'à la page buvette.'));
+    box.append(el('div', 'small muted', '🪙 ' + W.given + ' jeton(s) distribués · ' + W.spent + ' dépensés · ' + W.left + ' restants dans les portefeuilles.'));
+    const fl = input('wl_f', 'Chercher un invité…'); box.appendChild(fl); const list = el('div'); list.style.cssText = 'max-height:16em;overflow:auto'; const draw = () => { list.textContent = ''; const f = (fl.value || '').toLowerCase(); W.players.filter((p) => !f || p.name.toLowerCase().includes(f) || String(p.n) === f).slice(0, 40).forEach((p) => list.appendChild(row(el('span', null, p.av + ' ' + p.name + ' (n°' + p.n + ')'), el('b', null, '🪙 ' + p.bal), btn('+1', () => H('wallet.credit', { pid: p.id, n: 1 }), 'ghost sm'), btn('+5', () => H('wallet.credit', { pid: p.id, n: 5 }), 'ghost sm'), btn('−1', () => H('wallet.credit', { pid: p.id, n: -1 }), 'ghost sm')))); }; fl.addEventListener('input', draw); draw(); box.appendChild(list);
+    if (W.log.length) { box.appendChild(el('div', 'small muted', 'Derniers mouvements :')); W.log.slice(0, 8).forEach((x) => box.appendChild(el('div', 'small', new Date(x.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + x.name + ' · ' + (x.d > 0 ? '+' : '') + x.d + ' · ' + x.why))); }
+    return sect('🪙 Portefeuille de jetons', box);
+  }
+  function closingCard() {
+    const W = HS().wallet; if (!W || !W.closing) return null; const C = W.closing, box = el('div');
+    (W.alerts || []).forEach((a) => box.appendChild(el('div', 'card', (a.stock <= 0 ? '❌ ' : '⚠️ Il reste ' + a.stock + ' · ') + a.emoji + ' ' + a.name + (a.stock <= 0 ? ' : épuisé' : ''))));
+    if ((W.conflicts || []).length) { const c = el('div', 'card'); c.style.borderColor = '#e74c3c'; c.appendChild(el('div', null, '⚠️ Opérations refusées à la synchronisation hors-ligne :')); W.conflicts.forEach((x) => c.appendChild(el('div', 'small', (x.by || '') + ' · ' + (x.msg || x.err || JSON.stringify(x))))); c.appendChild(btn('Effacer la liste', () => H('wallet.clearConflicts'), 'ghost sm')); box.appendChild(c); }
+    const tb = el('table'); tb.style.cssText = 'width:100%;border-collapse:collapse'; tb.innerHTML = '<tr><th align=left>Barman</th><th>Articles</th><th>Jetons encaissés</th><th>Recharges</th><th>Jetons rechargés</th><th>Annulées</th></tr>';
+    C.staff.forEach((s) => { const r = el('tr'); r.innerHTML = '<td></td><td align=center>' + s.qty + '</td><td align=center>' + s.jt + '</td><td align=center>' + s.topups + '</td><td align=center>' + s.topupJt + '</td><td align=center>' + (s.undone || 0) + '</td>'; r.firstChild.textContent = s.name; tb.appendChild(r); });
+    box.appendChild(tb);
+    box.appendChild(el('div', 'small muted', '🪙 Non dépensés : ' + C.left.reduce((a, x) => a + x.bal, 0) + ' jeton(s) chez ' + C.left.length + ' invité(s) · remboursés : ' + (C.refunded || 0) + ' · donnés : ' + (C.donated || 0)));
+    C.left.forEach((x) => box.appendChild(row(el('span', null, x.name + ' (n°' + x.n + ') : 🪙 ' + x.bal), btn('💶 Remboursé', () => H('wallet.settle', { pid: x.id, how: 'refund' }), 'ghost sm'), btn('🎁 Don', () => H('wallet.settle', { pid: x.id, how: 'donate' }), 'ghost sm'))));
+    if (C.left.length) box.appendChild(row(btn('💶 Tout rembourser', () => confirm('Marquer tous les jetons restants comme remboursés ?') && H('wallet.settleAll', { how: 'refund' }), 'ghost'), btn('🎁 Tout donner', () => confirm('Marquer tous les jetons restants comme donnés ?') && H('wallet.settleAll', { how: 'donate' }), 'ghost')));
+    box.appendChild(btn('🖨 Clôture de caisse (PDF)', () => {
+      const w = window.open('', '_blank'); if (!w) return A.toast('Autorise les fenêtres pop-up');
+      const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      w.document.write('<title>Clôture de caisse</title><body style="font-family:sans-serif"><h1>Clôture de caisse — ' + esc((SNAP().ev || {}).name || '') + '</h1><p>' + new Date().toLocaleString('fr-FR') + '</p><h2>Par barman</h2><table border=1 cellpadding=6 style="border-collapse:collapse"><tr><th>Barman</th><th>Articles vendus</th><th>Jetons encaissés</th><th>Recharges</th><th>Jetons rechargés</th></tr>' + C.staff.map((s) => '<tr><td>' + esc(s.name) + '</td><td>' + s.qty + '</td><td>' + s.jt + '</td><td>' + s.topups + '</td><td>' + s.topupJt + '</td></tr>').join('') + '</table><h2>Par article</h2><ul>' + (C.items || []).map((i) => '<li>' + esc(i.name) + ' : ' + i.qty + ' vendu(s)</li>').join('') + '</ul><h2>Stock restant</h2><ul>' + (C.stock || []).map((i) => '<li>' + esc(i.name) + ' : ' + i.stock + '</li>').join('') + '</ul><h2>Jetons non dépensés</h2><table border=1 cellpadding=6 style="border-collapse:collapse"><tr><th>Invité</th><th>Solde</th></tr>' + C.left.map((x) => '<tr><td>' + esc(x.name) + '</td><td>' + x.bal + '</td></tr>').join('') + '</table><p>Remboursés : ' + (C.refunded || 0) + ' · Donnés : ' + (C.donated || 0) + '</p><script>setTimeout(function(){print()},300)<\/script></body>'); w.document.close();
+    }, 'ok'));
+    return sect('🧾 Clôture de caisse & stock', box);
+  }
+  const bar1 = V.bar; V.bar = (root) => { const w = walletCard(); if (w) root.appendChild(w); const c = closingCard(); if (c) root.appendChild(c); bar1(root); };
 
   /* ---------- Mode entreprise ---------- */
   function brandCard() {

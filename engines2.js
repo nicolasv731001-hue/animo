@@ -410,16 +410,19 @@ R['anim:wheel'] = anim({
 });
 function retarget(ev, st) { st.next = st.cfg.target === 'random' && online(ev).length ? pick(online(ev)).id : null; }
 
+const rafflePrizes = (ev) => (ev.prizes || []).filter((p) => p.kind !== 'loto');
+function prizeOf(ev, st, i) { const P = rafflePrizes(ev)[i]; if (P) return { name: P.name || 'Lot ' + (i + 1), img: P.img || '', donor: P.donor || '', text: P.text || '' }; if (rafflePrizes(ev).length) return { name: null, img: '', donor: '', text: '' }; return { name: (st.cfg.prizes || [])[i] || 'Un lot surprise 🎁', img: '', donor: '', text: '' }; }
 R['anim:raffle'] = anim({
   init(ev, st) { st.drawn = []; st.spin = null; st.shown = true; st.n = 0; },
-  tick(ev, st, t) { if (st.spin && !st.shown && t >= st.spin.startedAt + st.spin.dur) { st.shown = true; st.drawn.push({ pid: st.spin.winner, prize: st.spin.prize }); fx(ev, 'tada'); return true; } return false; },
+  tick(ev, st, t) { if (st.spin && !st.shown && t >= st.spin.startedAt + st.spin.dur) { st.shown = true; st.drawn.push({ pid: st.spin.winner, prize: st.spin.prize, pi: st.spin.pi }); fx(ev, 'tada'); return true; } return false; },
   controls: () => [{ a: 'draw', l: '🎟️ Tirer au sort !', primary: 1 }, { a: 'reset', l: '↺ Remettre tous les billets' }],
   host(ev, st, a) {
-    if (a === 'draw' && st.shown) { const el = allPlayers(ev).filter((p) => !st.drawn.some((d) => d.pid === p.id) && L.isOnline(p)); if (!el.length) return; st.n++; st.spin = { id: st.n, startedAt: now(), dur: 4500, winner: pick(el).id, prize: (st.cfg.prizes || [])[st.drawn.length] || 'Un lot surprise 🎁' }; st.shown = false; fx(ev, 'drum'); }
+    if (a === 'draw' && st.shown) { if (!prizeOf(ev, st, st.drawn.length).name) { fx(ev, 'ding'); return; } const el = allPlayers(ev).filter((p) => !st.drawn.some((d) => d.pid === p.id) && L.isOnline(p)); if (!el.length) return; st.n++; st.spin = { id: st.n, startedAt: now(), dur: 4500, winner: pick(el).id, prize: prizeOf(ev, st, st.drawn.length).name, pi: st.drawn.length }; st.shown = false; fx(ev, 'drum'); }
     else if (a === 'reset') { st.drawn = []; st.spin = null; st.shown = true; }
   },
   play(ev, st) {
-    const bl = [{ t: 'slot', names: shuffle(allPlayers(ev).map((p) => '🎟️ ' + (p.n || '?') + ' · ' + p.name)).slice(0, 30), spin: st.spin ? { id: st.spin.id, startedAt: st.spin.startedAt, dur: st.spin.dur, win: '🎟️ ' + ev.players[st.spin.winner].n + ' · ' + pname(ev, st.spin.winner) } : null }];
+    const spinning = st.spin && !st.shown, idx = spinning ? st.spin.pi : (st.spin && st.shown ? st.spin.pi : st.drawn.length), pz = prizeOf(ev, st, idx), bl = pz.name ? [Object.assign({ t: 'prize', label: spinning ? '🎁 Le lot en jeu' : st.spin && st.shown ? '🎁 Lot gagné' : '🎁 Prochain lot' }, pz)] : [];
+    bl.push({ t: 'slot', names: shuffle(allPlayers(ev).map((p) => '🎟️ ' + (p.n || '?') + ' · ' + p.name)).slice(0, 30), spin: st.spin ? { id: st.spin.id, startedAt: st.spin.startedAt, dur: st.spin.dur, win: '🎟️ ' + ev.players[st.spin.winner].n + ' · ' + pname(ev, st.spin.winner) } : null });
     if (st.spin && st.shown) bl.push({ t: 'title', text: '🏆 ' + pname(ev, st.spin.winner), sub: 'billet n°' + ev.players[st.spin.winner].n + ' — ' + st.spin.prize });
     if (st.drawn.length) bl.push({ t: 'chips', items: st.drawn.map((d) => ({ label: '🎁 ' + pname(ev, d.pid) + ' → ' + d.prize, cls: 'ok' })) });
     return bl;

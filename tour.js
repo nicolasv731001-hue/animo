@@ -121,11 +121,21 @@
       const minSize = Math.min.apply(null, names.map((g) => t.groups[g].length));
       t.adv = Math.max(1, Math.min(parseInt(o.adv, 10) || 2, minSize, 4));
       names.forEach((g) => roundRobin(t.groups[g], t.ar).forEach((x) => newMatch(t, { stage: 'G', grp: g, rnd: x.rnd, name: 'Poule ' + g + ' · J' + x.rnd, h: x.h, a: x.a, nd: ndL })));
-      // têtes de série de la phase finale : 1ers de poule, puis 2es, etc. (en évitant les chocs de la même poule au 1er tour)
-      const tiers = [];
-      for (let p = 1; p <= t.adv; p++) tiers.push(names.map((g) => ({ t: 'grp', g, pos: p })));
-      const seeds = bestSeeding(tiers);
-      const rounds = buildBracket(t, seeds, 'K', true);
+      t.bestN = Math.max(0, Math.min(8, parseInt(o.bestN, 10) || 0)); t.bestPos = t.adv + 1;
+      if (t.bestN && names.some((g) => t.groups[g].length < t.bestPos)) throw new Error('Meilleurs ' + t.bestPos + 'es : chaque poule doit avoir au moins ' + t.bestPos + ' équipes');
+      if (t.bestN > names.length) throw new Error('Il n\'y a que ' + names.length + ' équipes classées ' + t.bestPos + 'es');
+      t.koMode = ['cross', 'custom'].includes(o.koMode) ? o.koMode : 'auto';
+      let rounds;
+      if (t.koMode === 'custom') { const ps = (Array.isArray(o.pairs) ? o.pairs : []).map((p) => [parseSlot(p[0], names), parseSlot(p[1], names)]); const seen = new Set(); ps.forEach((p) => p.forEach((s) => { const k = s.t + s.pos + (s.g || '') + (s.rank || ''); if (seen.has(k)) throw new Error('Une même place est utilisée deux fois : ' + slotLabel(s)); seen.add(k); })); rounds = buildPairs(t, ps, 'K'); }
+      else if (t.koMode === 'cross' && !t.bestN) rounds = buildPairs(t, crossPairs(names, t.adv), 'K');
+      else {
+        // têtes de série de la phase finale : 1ers de poule, puis 2es, etc. (en évitant les chocs de la même poule au 1er tour)
+        const tiers = [];
+        for (let p = 1; p <= t.adv; p++) tiers.push(names.map((g) => ({ t: 'grp', g, pos: p })));
+        if (t.bestN) tiers.push(Array.from({ length: t.bestN }, (_, i) => ({ t: 'best', pos: t.bestPos, rank: i + 1 })));
+        rounds = buildBracket(t, bestSeeding(tiers), 'K', true);
+      }
+      rounds[0].forEach((m) => { if (!m.srcL) m.srcL = m.src.map((s) => (s.t === 'grp' || s.t === 'best' ? slotLabel(s) : null)); });
       finishNames(rounds);
       if (t.third && rounds.length >= 2) addThird(t, rounds);
     } else if (fmt === 'ko') {
@@ -139,6 +149,28 @@
     return t;
   };
 
+  // « 1A » = 1er de la poule A ; « 3#2 » = 2e meilleur des 3es de poule
+  function parseSlot(x, names) {
+    if (x && typeof x === 'object') x = x.best ? x.pos + '#' + x.rank : x.pos + x.g;
+    const s = String(x || '').trim().toUpperCase().replace(/\s+/g, ''); let m;
+    if ((m = /^(\d)#(\d+)$/.exec(s))) return { t: 'best', pos: +m[1], rank: +m[2] };
+    if ((m = /^(\d)([A-H])$/.exec(s)) && names.includes(m[2])) return { t: 'grp', g: m[2], pos: +m[1] };
+    throw new Error('Place de qualifié inconnue : ' + x);
+  }
+  const slotLabel = (s) => (s.t === 'best' ? 'Meilleur ' + s.pos + 'e n°' + s.rank : s.pos + (s.pos === 1 ? 'er' : 'e') + ' Poule ' + s.g);
+  function buildPairs(t, pairs, stage) {
+    const P = pairs.length; if (P < 1 || (P & (P - 1))) throw new Error('Le tableau doit avoir 1, 2, 4 ou 8 matchs au 1er tour (' + P + ' indiqué' + (P > 1 ? 's' : '') + ')');
+    const rounds = []; let cur = pairs.map((p) => { const m = newMatch(t, { stage, rnd: 1, src: [p[0], p[1]], nd: true }); m.srcL = [slotLabel(p[0]), slotLabel(p[1])]; return m; }); rounds.push(cur);
+    while (cur.length > 1) { const nx = []; for (let j = 0; j < cur.length; j += 2) nx.push(newMatch(t, { stage, rnd: rounds.length + 1, src: [win(cur[j]), win(cur[j + 1])], nd: true })); rounds.push(nx); cur = nx; }
+    return rounds;
+  }
+  function crossPairs(names, adv) {
+    if (names.length % 2) throw new Error('Tableau croisé : il faut un nombre pair de poules');
+    const A = [], B = [];
+    for (let i = 0; i < names.length; i += 2) { const X = names[i], Y = names[i + 1];
+      for (let p = 1; p <= Math.ceil(adv / 2); p++) { const q = adv + 1 - p; const g = (pos, gg) => ({ t: 'grp', g: gg, pos }); A.push([g(p, X), g(q, Y)]); if (p !== q) B.push([g(p, Y), g(q, X)]); else B.push(null); } }
+    return A.concat(B.filter(Boolean));
+  }
   function finishNames(rounds) { rounds.forEach((r) => r.forEach((m) => { m.name = koName(r.length); })); }
   function addThird(t, rounds) {
     const sf = rounds[rounds.length - 2];
@@ -234,6 +266,11 @@
       if (!ms.length || !ms.every((x) => x.done)) return { st: 'wait' };
       const r = T.standings(t, { grp: s.g })[s.pos - 1];
       return r ? { st: 'ok', v: r.team } : { st: 'none' };
+    }
+    if (s.t === 'best') {
+      const gs = Object.keys(t.groups || {}); if (!gs.every((g) => t.matches.filter((x) => x.stage === 'G' && x.grp === g).every((x) => x.done))) return { st: 'wait' };
+      const rows = gs.map((g) => T.standings(t, { grp: g })[s.pos - 1]).filter(Boolean).sort((a, b) => (b.pts - a.pts) || (b.diff - a.diff) || (b.bp - a.bp) || (a.team < b.team ? -1 : 1));
+      return rows[s.rank - 1] ? { st: 'ok', v: rows[s.rank - 1].team } : { st: 'none' };
     }
     const m = idx[s.m];
     if (!m || m.skip) return { st: 'none' };
@@ -372,6 +409,7 @@
       let r = 0;
       m.src.forEach((s) => {
         if (s.t === 'win' || s.t === 'lose') { const x = idx[s.m]; if (x) r = Math.max(r, x.bye || x.skip ? ready(x, depth + 1) : (x.slot != null ? x.slot + 1 : 0)); }
+        else if (s.t === 'best') t.matches.forEach((x) => { if (x.stage === 'G' && x.slot != null) r = Math.max(r, x.slot + 1); });
         else if (s.t === 'grp') t.matches.forEach((x) => { if (x.stage === 'G' && x.grp === s.g && x.slot != null) r = Math.max(r, x.slot + 1); });
       });
       return r;
@@ -410,7 +448,7 @@
     return out;
   };
   T.teamMatches = (t, team) => t.matches.filter((m) => real(m) && (m.h === team || m.a === team));
-  T.label = (m) => (m.h || '?') + ' – ' + (m.a || '?');
+  T.label = (m) => (m.h || (m.srcL && m.srcL[0]) || '?') + ' – ' + (m.a || (m.srcL && m.srcL[1]) || '?');
 
   // colonnes d'un tableau (arbre) pour l'affichage
   T.bracket = function (t) {

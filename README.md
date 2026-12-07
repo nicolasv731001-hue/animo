@@ -73,3 +73,32 @@ node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fix
 - **Télécommande tablette** : `/remote.html?e=CODE`. **Page publique du tournoi** : `/t.html?e=CODE` (à activer dans Soirée).
 - **Mode entreprise** (Soirée) : thème sobre, couleur et logo de marque.
 - Équipes de tournoi : effectifs, capitaine, remplaçant, postes, coachs, logo ; poules au choix manuel ou aléatoire.
+
+## Loto, lots et livre d'or illustré
+- **Loto** (jeu « Loto (boules et cartons) ») : boules 1–90 avec annonce vocale sur l'écran, cartons 3×9 de 15 numéros sur les téléphones (ou cartons papier : l'animateur tire juste les boules), quine / double quine / carton plein vérifiés par le serveur, tirage manuel ou automatique, nouvelle partie avec le lot suivant.
+- **Lots** (onglet Programme) : nom, photo, donateur (« Merci à … pour ce lot »), pour la tombola ou pour le loto.
+- **Livre d'or** : message au clavier, dessin au doigt ou envoi d'une image ; validation possible, export PDF avec les images.
+
+## Portefeuille de jetons et buvette
+- Chaque invité a un portefeuille (onglet « Moi ») avec un QR unique, son n° de ticket et son solde.
+- L'animateur règle les jetons offerts à l'arrivée, peut en offrir à tous ou créditer une personne (onglet Buvette).
+- L'animateur crée un accès par personne de la buvette (nom + lien + QR). Cette personne ouvre `/bar.html` : scan du QR (si le navigateur le permet) ou n° / nom, puis un clic sur « Bière » décompte les jetons. Recharge sur place, annulation, ventes par personne ; accès suspendable ou renouvelable.
+- **Annulations** : un vendeur ne peut pas annuler seul. Il envoie une demande ; un accès « responsable » (ou l'animateur) la valide ou la refuse. Un responsable peut aussi annuler directement.
+
+## Nouveautés : buvette avancée, entrée, karaoké, DJ, photo-booth
+
+- **Stock buvette** : champ « Stock » par article (vide = illimité), bouton « +stock », alerte « il reste N » et « épuisé » grisé chez tous les barmans.
+- **Clôture de caisse** (onglet Buvette) : tableau par barman, jetons non dépensés par invité, boutons Remboursé / Don (un par un ou tous), PDF via l'impression du navigateur.
+- **Buvette hors-ligne** : la page `bar.html` garde le solde des invités en mémoire, continue à vendre/recharger sans Wi-Fi et synchronise au retour du réseau (opérations refusées → liste « conflits » chez l'animateur). Nécessite d'avoir ouvert la page une fois avec du réseau.
+- **Check-in** (onglet Soirée) : lien/QR `checkin.html` pour le videur, import de liste « Nom;ticket », compteur de présents, invités non listés.
+- **Points → jetons** (onglet Buvette) : « tous les X points = Y jeton(s) » (relançable sans doublon) ou « les N premiers reçoivent Y jetons ».
+- **Karaoké** : l'animateur colle les paroles, les invités s'inscrivent depuis leur téléphone, défilement sur l'écran, applaudissements → points au chanteur.
+- **Demandes DJ** : propositions + votes des invités, liste classée sur l'écran et chez l'animateur.
+- **Photo-booth** : un téléphone « photographe », compte à rebours sur l'écran, photo envoyée sur le mur et affichée.
+- **Messages modérés** : option « messages à valider » avant affichage.
+- **Emojis** : le nom de l'envoyeur s'affiche, durée réglable (par envoi et par défaut).
+- **Vérification avant la soirée** et **modèles de soirée** enregistrables (onglet Soirée).
+- **Alerte match** : délai réglable (10 min par défaut). **Stats tournoi** : meilleure attaque / défense.
+
+## Notifications
+Elles sont activées d'office : à l'arrivée sur l'appli (au premier toucher, car les navigateurs l'exigent), l'invité reçoit la demande d'autorisation et s'abonne. Il peut les couper dans l'onglet « Moi » (ou dans les réglages du téléphone). Variable Render facultative `PUSH_CONTACT` (ex. `mailto:toi@tondomaine.fr`) : Apple peut refuser les notifications si l'adresse de contact est fictive. Sur iPhone, l'appli doit être ajoutée à l'écran d'accueil.

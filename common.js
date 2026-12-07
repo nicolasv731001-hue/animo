@@ -172,6 +172,20 @@
   const B = {
     head(b) { const d = el('div', 'head'); d.append(el('span', null, (b.emoji || '') + ' ' + (b.name || '')), el('span', null, b.sub || '')); return d; },
     big(b) { return el('div', 'big', b.text); },
+    lotoboard(b) {
+      const d = el('div', 'lotoboard'), top = el('div', 'lbtop'); const ball = el('div', 'lball' + (b.last ? ' pop' : ''), b.last ? String(b.last) : '🎱'); top.appendChild(ball);
+      const rec = el('div', 'lrec'); (b.balls || []).slice(-8, -1).reverse().forEach((n) => rec.appendChild(el('span', 'lmini', String(n)))); top.appendChild(rec); d.appendChild(top);
+      if (b.compact) d.classList.add('cpt'); const g = el('div', 'lgrid'), ds = new Set(b.balls || []); for (let n = 1; n <= 90; n++) g.appendChild(el('span', ds.has(n) ? (n === b.last ? 'on last' : 'on') : '', String(n))); if (!b.compact) d.appendChild(g);
+      if (b.voice && b.last && A._lb !== b.seq && 'speechSynthesis' in window) { A._lb = b.seq; try { const u = new SpeechSynthesisUtterance((b.last < 10 ? 'Le ' : 'Le ') + b.last + (b.last > 9 ? ', ' + String(b.last).split('').join(' ') : '')); u.lang = 'fr-FR'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } }
+      return d;
+    },
+    lotocards(b) {
+      const w = el('div', 'lcards'), mk = b.marks || {}, ds = new Set(b.drawn || []);
+      (b.cards || []).forEach((card, ci) => { const t = el('div', 'lcard'); if (b.rowsDone && b.rowsDone[ci]) t.appendChild(el('div', 'lrd', b.rowsDone[ci] === 3 ? '🔥 carton plein !' : b.rowsDone[ci] + ' ligne(s) complète(s)'));
+        const gr = el('div', 'lrows'); card.forEach((row) => row.forEach((n) => { const x = el('span', 'lc' + (n ? '' : ' blank') + ((mk[n] || (b.auto && ds.has(n))) && n ? ' mk' : '') + (b.act && n ? ' act' : ''), n ? String(n) : ''); if (b.act && n) x.onclick = () => send('mark', { n }); gr.appendChild(x); })); t.appendChild(gr); w.appendChild(t); });
+      return w;
+    },
+    prize(b) { const d = el('div', 'prizecard'); if (b.img) { const im = el('img'); im.src = '/m/' + b.img; d.appendChild(im); } const t = el('div', 'pz'); t.append(el('div', 'pzl', b.label || '🎁 Le lot'), el('h2', 'title', b.name)); if (b.donor) t.append(el('div', 'thx', '🙏 Merci à ' + b.donor + ' pour ce lot')); if (b.text) t.append(el('div', 'small', b.text)); d.appendChild(t); return d; },
     title(b) { const d = el('div'); d.append(el('h2', 'title', b.text)); if (b.sub) d.append(el('div', 'sub', b.sub)); return d; },
     text(b) { return el('div', 'text', b.text); },
     note(b) { return el('div', 'note', b.text); },
@@ -405,7 +419,7 @@
     let im = $('#ov-img'); const showI = s.img && A.now() < s.img.until && !s.img.gone;
     if (showI) { if (!im) { im = el('div', 'imgov'); im.id = 'ov-img'; document.body.appendChild(im); } if (im._id !== s.img.id) { im._id = s.img.id; im.textContent = ''; im.appendChild(img(s.img.src)); if (s.img.caption) im.appendChild(el('p', null, s.img.caption)); } im._until = s.img.until; } else if (im) im.remove();
     if (!A._ovTick) { A._ovTick = setInterval(() => { ['ov-msg', 'ov-img'].forEach((id) => { const n = document.getElementById(id); if (n && n._until && A.now() > n._until) n.remove(); }); }, 500); }
-    if (s.reacts && o.reacts) { s.reacts.forEach((r) => { if (seen['r' + r.id]) return; seen['r' + r.id] = 1; if (first) return; const f = el('span', null, r.e); f.style.left = 5 + Math.random() * 90 + '%'; o.reacts.appendChild(f); setTimeout(() => f.remove(), 5200); }); }
+    if (s.reacts && o.reacts) { s.reacts.forEach((r) => { if (seen['r' + r.id]) return; seen['r' + r.id] = 1; if (first) return; const f = el('span', null, r.e); if (r.name) { const nm = el('small', null, ((r.av || '') + ' ' + r.name).trim()); f.appendChild(nm); } f.style.left = 5 + Math.random() * 82 + '%'; const rsec = r.secs || s.reactSecs || 5; f.style.animationDuration = rsec + 's'; o.reacts.appendChild(f); setTimeout(() => f.remove(), (rsec + 0.2) * 1000); }); }
   };
   A.tickerNode = (text, speed, st) => { const t = el('div', 'ticker'); if (st) { if (st.bg) t.style.background = st.bg; if (st.color) t.style.color = st.color; if (st.size) t.style.fontSize = st.size + 'em'; }
     const s = el('span', 'tk', text); s.style.animationDuration = Math.max(8, text.length * 160 / (speed || 60)) + 's'; t.appendChild(s); return t; };

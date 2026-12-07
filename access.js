@@ -115,7 +115,7 @@ function tick(ev, t) {
   if (t - (ev._accT || 0) < 20000) return false; ev._accT = t; ev._alerted = ev._alerted || {};
   const d = new Date(t - ev.settings.tz * 60000), nm = d.getUTCHours() * 60 + d.getUTCMinutes();
   tour.matches.forEach((m) => { if (m.done || m.bye || m.skip || !m.h || !m.a || ev._alerted[m.id]) return; let tm = ''; try { tm = T.timeOf(tour, m); } catch (e) { return; } const r = /^(\d{2}):(\d{2})$/.exec(tm || ''); if (!r) return; const left = +r[1] * 60 + +r[2] - nm;
-    if (left >= 0 && left <= 5) { ev._alerted[m.id] = 1; const body = '⏰ ' + m.h + ' – ' + m.a + ' à ' + tm + (tour.fields > 1 && m.field != null ? ' · ' + T.fieldName(tour, m.field) : '') + ' — présentez-vous !'; [m.h, m.a].forEach((tn) => { const x = A.teams[tn]; if (x && x.push && x.push.length) PUSH.notify([{ push: x.push }], { title: ev.name, body, url: '/team.html?e=' + ev.code + '&k=' + x.cap, tag: 'match-' + m.id }).catch(() => {}); }); }
+    if (left >= 0 && left <= (ev.settings.alertMin || 10)) { ev._alerted[m.id] = 1; const body = '⏰ ' + m.h + ' – ' + m.a + ' à ' + tm + (tour.fields > 1 && m.field != null ? ' · ' + T.fieldName(tour, m.field) : '') + ' — présentez-vous !'; [m.h, m.a].forEach((tn) => { const x = A.teams[tn]; if (x && x.push && x.push.length) PUSH.notify([{ push: x.push }], { title: ev.name, body, url: '/team.html?e=' + ev.code + '&k=' + x.cap, tag: 'match-' + m.id }).catch(() => {}); }); }
   });
   return false;
 }

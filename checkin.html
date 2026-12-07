@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Entrée</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg">
+<style>.cnt{font-size:4em;font-weight:900;text-align:center;color:var(--ac2)}#vid{width:100%;max-height:40vh;border-radius:.8em;background:#000}.flash{position:fixed;left:0;right:0;top:0;padding:.8em;text-align:center;font-weight:800;font-size:1.3em;z-index:30}.flash.ok{background:#1e9e5a;color:#fff}.flash.ko{background:#c0392b;color:#fff}</style></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:40em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div><div id="fl"></div>
+<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const e=(A.q('e')||'').toUpperCase(), k=A.q('k')||'', $=A.$, el=A.el; let S=null, matches=[], stream=null, timer=null;
+  const call=(a,d)=>A.api('/api/door/act',{e,k,a,d:d||{}});
+  const flash=(t,ok)=>{const f=el('div','flash '+(ok?'ok':'ko'),t);$('#fl').replaceChildren(f);setTimeout(()=>f.remove(),ok?1800:3500); try{navigator.vibrate&&navigator.vibrate(ok?40:[80,60,80])}catch(x){}};
+  async function load(){ try{ S=await A.api('/api/door/snap?e='+e+'&k='+encodeURIComponent(k)); A.themeEv&&A.themeEv(S.ev) }catch(x){ if(!S){ $('#app').innerHTML='<div class="card">Lien d\'entrée invalide. Redemande-le à l\'animateur.</div>'; return } } const ae=document.activeElement; if(!(ae&&ae.tagName==='INPUT')) draw() }
+  async function find(q){ q=String(q||'').trim(); if(!q)return; stopCam(); try{ const r=await call('find',{q}); S.stats=r.stats; matches=r.matches; if(!matches.length) flash('Personne trouvé(e) pour « '+q+' »',false); else if(matches.length===1) await mark(matches[0]); }catch(x){flash(x.message,false)} draw() }
+  async function mark(g){ try{ const r=await call('in',{id:g.id}); S.stats=r.stats; flash(r.already?'⚠️ '+g.name+' est déjà entré(e)':'✅ '+g.name+' — bienvenue !',!r.already); matches=[]; load() }catch(x){flash(x.message,false)} }
+  async function undo(g){ try{ const r=await call('out',{id:g.id}); S.stats=r.stats; matches=[]; flash(g.name+' retiré(e)',true); load() }catch(x){flash(x.message,false)} }
+  function stopCam(){ if(stream){stream.getTracks().forEach(t=>t.stop());stream=null} clearInterval(timer); const v=$('#vid'); if(v)v.remove() }
+  async function cam(){ if(!('BarcodeDetector' in window)){ flash('Scan non géré par ce navigateur : tape le nom ou le n° de ticket',false); return }
+    try{ const bd=new BarcodeDetector({formats:['qr_code']}); stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); const v=el('video'); v.id='vid'; v.playsInline=true; v.muted=true; v.srcObject=stream; await v.play(); $('#cam').appendChild(v); timer=setInterval(async()=>{ try{ const c=await bd.detect(v); if(c.length){ const t=c[0].rawValue; stopCam(); find(t) } }catch(x){} },300) }catch(x){ flash('Caméra indisponible : '+x.message,false) } }
+  function draw(){ const app=$('#app'); app.textContent=''; const st=S.stats||{};
+    app.append(el('h2',null,'🚪 Entrée — '+S.ev.name), el('div','cnt',(st.present||0)+(st.total?' / '+st.total:'')), el('div','small muted',st.total?(st.missing||0)+' attendu(s) pas encore arrivé(s)':'présent(s)'));
+    const sc=el('button','btn block','📷 Scanner un QR (portefeuille ou ticket)'); sc.onclick=cam; const f=el('form','inp'); const i=el('input'); i.placeholder='Nom ou n° de ticket'; i.autocomplete='off'; const b=el('button','btn','Chercher'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault();find(i.value)};
+    app.append(el('div','card',[sc]),el('div','card',[f])); const cc=el('div'); cc.id='cam'; app.appendChild(cc);
+    matches.forEach(g=>{ const r=el('div','card'); r.append(el('div',null,(g.present?'✅ ':'⬜ ')+g.name+(g.ticket?' · '+g.ticket:''))); const bt=el('button','btn',g.present?'Déjà entré(e) — retirer':'✅ Faire entrer'); bt.onclick=()=>g.present?undo(g):mark(g); r.appendChild(bt); app.appendChild(r) });
+    const add=el('button','btn ghost block','➕ Invité non listé'); add.onclick=async()=>{ const nm=prompt('Nom de l\'invité ?'); if(!nm)return; try{ const r=await call('add',{name:nm}); S.stats=r.stats; flash('✅ '+nm+' ajouté(e)',true); load() }catch(x){flash(x.message,false)} }; app.appendChild(add);
+    if(S.recent&&S.recent.length){ const c=el('div','card'); c.appendChild(el('h3',null,'Derniers entrés')); S.recent.forEach(g=>c.appendChild(el('div','small',new Date(g.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · '+g.name))); app.appendChild(c) } }
+  load(); setInterval(load,10000);
+})();
+</script></body></html>

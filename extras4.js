@@ -1,0 +1,185 @@
+'use strict';
+/* Extras 4 : check-in à l'entrée, points → jetons, karaoké (file de chanteurs), demandes DJ,
+   photo-booth, mur de messages modéré, vérification avant soirée, modèles de soirée. */
+const WAL = require('./wallet'), X3 = require('./extras3'), C = require('./catalog');
+let rid = () => Math.random().toString(36).slice(2, 8), DB = null;
+const now = () => Date.now(), clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').trim().slice(0, n);
+const PL = (ev) => Object.values(ev.players || {});
+function init(o) { if (o.rid) rid = o.rid; if (o.DB) DB = o.DB; }
+
+/* ---------- Check-in ---------- */
+const door = (ev) => ev.door || (ev.door = { key: '', guests: [] });
+function doorKey(ev) { const d = door(ev); if (!d.key) d.key = rid(8); return d.key; }
+function importGuests(ev, text) {
+  const d = door(ev); let n = 0; const have = new Set(d.guests.map((g) => g.name.toLowerCase() + '|' + (g.ticket || '')));
+  String(text || '').split(/\r?\n/).slice(0, 2000).forEach((l) => { const [nm, tk] = l.split(/[;\t,]/).map((x) => clean(x, 60)); if (!nm) return; const k = nm.toLowerCase() + '|' + (tk || ''); if (have.has(k)) return; have.add(k); d.guests.push({ id: rid(4), name: nm, ticket: tk || '', present: false, t: 0 }); n++; });
+  return n;
+}
+function doorStats(ev) { const d = door(ev), pres = d.guests.filter((g) => g.present).length; return { total: d.guests.length, present: pres, walk: d.guests.filter((g) => g.present && g.walk).length, missing: d.guests.length - pres }; }
+function doorFind(ev, q) {
+  q = clean(q, 80); if (!q) return []; const d = door(ev), U = q.replace(/^W:/i, '').toUpperCase(), l = q.toLowerCase(), out = [];
+  const p = PL(ev).find((x) => x.wid && x.wid === U); if (p) { let g = d.guests.find((x) => x.pid === p.id || x.name.toLowerCase() === p.name.toLowerCase()); if (!g) { g = { id: rid(4), name: p.name, ticket: '', present: false, t: 0, walk: true, pid: p.id }; d.guests.push(g); } g.pid = p.id; return [g]; }
+  d.guests.forEach((g) => { if ((g.ticket && g.ticket.toLowerCase() === l) || g.name.toLowerCase().includes(l)) out.push(g); });
+  return out.slice(0, 8);
+}
+function doorAct(ev, key, a, d) {
+  const D = door(ev); if (!D.key || D.key !== key) return { err: 'Accès invalide' }; d = d || {};
+  if (a === 'find') return { ok: true, matches: doorFind(ev, d.q), stats: doorStats(ev) };
+  if (a === 'in' || a === 'out') { const g = D.guests.find((x) => x.id === d.id); if (!g) return { err: 'Invité inconnu' }; if (a === 'in') { if (g.present) return { ok: true, already: true, g, stats: doorStats(ev) }; g.present = true; g.t = now(); } else { g.present = false; g.t = 0; } const p = g.pid && ev.players[g.pid]; if (p) p.present = g.present; return { ok: true, g, stats: doorStats(ev) }; }
+  if (a === 'add') { const nm = clean(d.name, 60); if (!nm) return { err: 'Nom requis' }; const g = { id: rid(4), name: nm, ticket: clean(d.ticket, 20), present: true, t: now(), walk: true }; D.guests.push(g); return { ok: true, g, stats: doorStats(ev) }; }
+  return { err: 'Action inconnue' };
+}
+const doorSnap = (ev, key) => { const D = door(ev); if (!D.key || D.key !== key) return null; return { ev: { name: ev.name, theme: ev.theme, code: ev.code }, stats: doorStats(ev), recent: D.guests.filter((g) => g.present).sort((a, b) => b.t - a.t).slice(0, 8) }; };
+
+/* ---------- Points → jetons ---------- */
+function convert(ev, d) {
+  const mode = d.mode === 'top' ? 'top' : 'ratio', jt = Math.max(1, Math.round(+d.jt || 1)); let n = 0, tot = 0; const rank = PL(ev).filter((p) => (p.score || 0) > 0).sort((a, b) => (b.score || 0) - (a.score || 0));
+  if (!rank.length) return { err: 'Personne n\'a encore de points' };
+  if (mode === 'top') { const top = Math.max(1, Math.min(50, Math.round(+d.n || 3))); const ex = rank.slice(0, top).filter((p) => (p.jtTop || 0) < 1); ex.forEach((p) => { WAL.credit(ev, p, jt, 'Récompense : top ' + top + ' des points', 'animateur'); p.jtTop = 1; n++; tot += jt; }); }
+  else { const per = Math.max(1, Math.round(+d.per || 10)); rank.forEach((p) => { const k = Math.floor(((p.score || 0) - (p.jtBase || 0)) / per); if (k <= 0) return; const g = k * jt; WAL.credit(ev, p, g, 'Points → jetons (' + k * per + ' pts)', 'animateur'); p.jtBase = (p.jtBase || 0) + k * per; n++; tot += g; }); }
+  return n ? { ok: true, n, tot } : { err: 'Rien à convertir (déjà fait, ou pas assez de points)' };
+}
+
+/* ---------- Karaoké ---------- */
+const kar = (ev) => ev.kar || (ev.kar = { songs: [], queue: [], cur: null, open: true, speed: 30 });
+const karElapsed = (k) => { const c = k.cur; if (!c) return 0; return c.base + (c.running ? now() - c.stamp : 0); };
+function karHost(ev, a, d) {
+  const K = kar(ev);
+  if (a === 'kar.song') { const title = clean(d.title, 80), lyrics = String(d.lyrics || '').replace(/[<>]/g, '').slice(0, 6000); if (!title) return { err: 'Titre requis' }; if (d.id) { const s = K.songs.find((x) => x.id === d.id); if (s) { s.title = title; s.artist = clean(d.artist, 60); s.lyrics = lyrics; } } else { if (K.songs.length >= 80) return { err: 'Trop de chansons' }; K.songs.push({ id: rid(3), title, artist: clean(d.artist, 60), lyrics }); } return { ok: true }; }
+  if (a === 'kar.songDel') { K.songs = K.songs.filter((x) => x.id !== d.id); K.queue = K.queue.filter((q) => q.song !== d.id); return { ok: true }; }
+  if (a === 'kar.open') { K.open = !!d.on; return { ok: true }; }
+  if (a === 'kar.next') { const q = K.queue.shift(); if (!q) return { err: 'Personne dans la file' }; const s = K.songs.find((x) => x.id === q.song); if (!s) return { err: 'Chanson supprimée' }; K.cur = { song: s.id, title: s.title, artist: s.artist, lyrics: s.lyrics, pid: q.pid, name: q.name, av: q.av, base: 0, stamp: now(), running: true, claps: 0, clappers: {} }; ev.live.lobby = 'karaoke'; return { ok: true }; }
+  if (a === 'kar.pause') { const c = K.cur; if (!c) return { err: 'Aucun chanteur' }; if (c.running) { c.base = karElapsed(K); c.running = false; } else { c.stamp = now(); c.running = true; } return { ok: true }; }
+  if (a === 'kar.restart') { const c = K.cur; if (c) { c.base = 0; c.stamp = now(); c.running = true; } return { ok: true }; }
+  if (a === 'kar.speed') { K.speed = Math.max(8, Math.min(120, Math.round(+d.v || 30))); return { ok: true }; }
+  if (a === 'kar.end') { const c = K.cur; if (!c) return { err: 'Aucun chanteur' }; const p = ev.players[c.pid], pts = Math.min(30, Math.round(c.claps / 2)); if (p && pts > 0) p.score = (p.score || 0) + pts; K.cur = null; ev.live.lobby = K.queue.length ? 'karaoke' : 'ranking'; return { ok: true, pts }; }
+  if (a === 'kar.rm') { K.queue = K.queue.filter((q) => q.id !== d.id); return { ok: true }; }
+  if (a === 'kar.screen') { ev.live.lobby = d.on === false ? 'ranking' : 'karaoke'; return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+function karPlayer(ev, p, a, d) {
+  const K = kar(ev);
+  if (a === 'kar.sign') { if (!K.open) return true; const s = K.songs.find((x) => x.id === d.id); if (!s) return true; if (K.queue.filter((q) => q.pid === p.id).length >= 2) return true; if (K.queue.some((q) => q.pid === p.id && q.song === s.id)) return true; K.queue.push({ id: rid(3), pid: p.id, name: p.name, av: p.av, song: s.id, title: s.title }); return true; }
+  if (a === 'kar.leave') { K.queue = K.queue.filter((q) => !(q.pid === p.id && q.id === d.id)); return true; }
+  if (a === 'kar.clap') { const c = K.cur; if (!c || c.pid === p.id) return true; const t = now(); if (t - (p._lastClap || 0) < 400) return true; p._lastClap = t; c.claps++; return true; }
+  return false;
+}
+
+/* ---------- Demandes de morceaux (DJ) ---------- */
+const reqs = (ev) => ev.songReq || (ev.songReq = { open: true, list: [] });
+function reqPlayer(ev, p, a, d) {
+  const R = reqs(ev);
+  if (a === 'req.add') { if (!R.open) return true; const title = clean(d.title, 80); if (!title) return true; if (R.list.filter((x) => x.pid === p.id && x.state === 'open').length >= 3) return true; const same = R.list.find((x) => x.state === 'open' && x.title.toLowerCase() === title.toLowerCase()); if (same) same.votes[p.id] = 1; else R.list.push({ id: rid(3), title, pid: p.id, name: p.name, av: p.av, votes: { [p.id]: 1 }, state: 'open', t: now() }); return true; }
+  if (a === 'req.vote') { const r = R.list.find((x) => x.id === d.id && x.state === 'open'); if (!r) return true; if (r.votes[p.id]) delete r.votes[p.id]; else r.votes[p.id] = 1; return true; }
+  return false;
+}
+function reqHost(ev, a, d) {
+  const R = reqs(ev);
+  if (a === 'req.open') { R.open = !!d.on; return { ok: true }; }
+  if (a === 'req.state') { const r = R.list.find((x) => x.id === d.id); if (!r) return { err: 'Introuvable' }; r.state = ['open', 'played', 'hidden'].includes(d.state) ? d.state : 'open'; return { ok: true }; }
+  if (a === 'req.clear') { R.list = R.list.filter((x) => x.state === 'open'); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+const reqView = (ev, pid) => { const R = reqs(ev); return { open: R.open, list: R.list.filter((x) => x.state === 'open').map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, mine: !!(pid && x.votes[pid]) })).sort((a, b) => b.n - a.n).slice(0, 30) }; };
+
+/* ---------- Photo-booth ---------- */
+const booth = (ev) => ev.booth || (ev.booth = { state: 'idle', photographer: null, left: 0 });
+function boothHost(ev, a, d) {
+  const B = booth(ev);
+  if (a === 'booth.start') { if (!B.photographer || !ev.players[B.photographer]) return { err: 'Aucun téléphone photographe : un invité doit toucher « 📸 Je prends la photo » dans l\'appli.' }; const secs = Math.max(3, Math.min(10, Math.round(+d.secs || 5))); B.state = 'count'; B.end = now() + secs * 1000; B.left = secs; B.img = null; ev.live.lobby = 'booth'; return { ok: true }; }
+  if (a === 'booth.screen') { ev.live.lobby = d.on === false ? 'ranking' : 'booth'; if (d.on === false) { B.state = 'idle'; B.img = null; } return { ok: true }; }
+  if (a === 'booth.free') { B.photographer = null; B.state = 'idle'; return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+function boothPlayer(ev, p, a) {
+  const B = booth(ev);
+  if (a === 'booth.claim') { if (!B.photographer || !ev.players[B.photographer] || B.photographer === p.id) B.photographer = p.id; return true; }
+  if (a === 'booth.release') { if (B.photographer === p.id) { B.photographer = null; B.state = 'idle'; } return true; }
+  return false;
+}
+function boothPhoto(ev, p, id) { const B = booth(ev); if (B.photographer !== p.id) return { err: 'Tu n\'es pas le photographe' }; const r = X3.wallAdd(ev, p, id); if (r.err) return r; X3.host(ev, 'wall.ok', { id }); B.state = 'done'; B.img = id; B.n = (B.n || 0) + 1; ev.live.lobby = 'booth'; return { ok: true }; }
+function boothTick(ev, t) { const B = ev.booth; if (!B || B.state !== 'count') return false; const left = Math.max(0, Math.ceil((B.end - t) / 1000)); if (left !== B.left) { B.left = left; if (left === 0) B.state = 'shoot'; return true; } return false; }
+
+/* ---------- Mur de messages modéré ---------- */
+function msgPlayer(ev, p, a, d) {
+  if (a !== 'say' || !ev.settings.msgMod) return false; if (!ev.settings.messages) return true; const text = clean(d.text, 100); if (!text || now() - (p._lastSay || 0) < 4000) return true; p._lastSay = now();
+  const Q = ev.msgQ || (ev.msgQ = []); Q.push({ id: rid(4), name: p.name, av: p.av, text, t: now() }); if (Q.length > 100) Q.shift(); return true;
+}
+function msgHost(ev, a, d) {
+  const Q = ev.msgQ || (ev.msgQ = []), m = Q.find((x) => x.id === d.id);
+  if (a === 'msgq.ok') { if (!m) return { err: 'Introuvable' }; Q.splice(Q.indexOf(m), 1); ev.live.chat.push({ id: ++ev.live.seq, name: m.name, av: m.av, text: m.text, t: now() }); if (ev.live.chat.length > 60) ev.live.chat.shift(); return { ok: true }; }
+  if (a === 'msgq.no') { if (m) Q.splice(Q.indexOf(m), 1); return { ok: true }; }
+  if (a === 'msgq.okAll') { Q.splice(0).forEach((x) => { ev.live.chat.push({ id: ++ev.live.seq, name: x.name, av: x.av, text: x.text, t: now() }); }); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+
+/* ---------- Vérification avant la soirée ---------- */
+function audit(ev) {
+  const out = [], add = (lvl, text, tab) => out.push({ lvl, text, tab: tab || '' }), prog = ev.program || [];
+  if (!prog.length) add('ko', 'Le programme est vide : ajoute au moins un jeu ou une animation.', 'prog');
+  prog.forEach((it) => { if (it.kind !== 'game') return; const def = C.GAMES.find((g) => g.key === it.key); if (!def) return; if (def.schema && def.schema !== 'none' && !(it.rounds || []).length) add('ko', '« ' + it.title + ' » n\'a aucun contenu (questions, manches…).', 'prog'); });
+  const pz = ev.prizes || []; pz.filter((p) => !p.img).forEach((p) => add('warn', 'Le lot « ' + p.name + ' » n\'a pas de photo.', 'setup')); pz.filter((p) => !p.donor).forEach((p) => add('info', 'Le lot « ' + p.name + ' » n\'a pas de donateur à remercier.', 'setup'));
+  if (prog.some((i) => i.key === 'raffle' || i.key === 'tombola' || i.key === 'loto') && !pz.length) add('warn', 'Tombola ou loto au programme, mais aucun lot dans la liste des lots.', 'setup');
+  const w = ev.wallet; if (w && w.on) { if (!(ev.bar && ev.bar.items && ev.bar.items.length)) add('ko', 'Portefeuille de jetons actif mais la buvette n\'a aucun article.', 'bar'); if (!w.staff.length) add('warn', 'Portefeuille de jetons actif mais aucun accès buvette créé.', 'bar'); }
+  else if (ev.bar && ev.bar.items && !ev.bar.items.length && prog.some((i) => /buvette|bar/i.test(i.title || ''))) add('warn', 'Une buvette est prévue mais sans articles.', 'bar');
+  if (ev.bar && (ev.bar.items || []).some((i) => i.stock != null && i.stock <= 0)) add('warn', 'Un article de la buvette a un stock à 0.', 'bar');
+  if (ev.settings.teams && !PL(ev).length && !prog.length) add('info', 'Des équipes sont activées : pense à vérifier les effectifs le jour J.', 'setup');
+  if (!(ev.sponsors || []).length) add('info', 'Aucun sponsor ou logo renseigné (facultatif).', 'setup');
+  if (ev.tour && (ev.tour.matches || []).length && !ev.tour.fields) add('info', 'Tournoi : le nombre de terrains n\'est pas renseigné.', 'sport');
+  if (ev.kar && ev.kar.songs && ev.kar.songs.some((s) => !s.lyrics)) add('warn', 'Karaoké : une chanson n\'a pas de paroles.', 'live');
+  if (!out.some((x) => x.lvl !== 'info')) add('ok', 'Tout est en ordre : programme, lots et buvette vérifiés.');
+  return out;
+}
+
+/* ---------- Modèles de soirée ---------- */
+const tpls = () => (DB && (DB.templates || (DB.templates = {}))) || {};
+function tplSave(ev, name) {
+  name = clean(name, 50); if (!name) return { err: 'Nom du modèle requis' }; const id = rid(4);
+  tpls()[id] = { id, name, t: now(), from: ev.name, data: JSON.parse(JSON.stringify({ program: (ev.program || []).map((x) => Object.assign({}, x, { done: false })), sponsors: ev.sponsors || [], theme: ev.theme, settings: ev.settings, prizes: ev.prizes || [], bar: ev.bar ? { items: ev.bar.items.map((i) => Object.assign({}, i)) } : null, wallet: ev.wallet ? { on: ev.wallet.on, start: ev.wallet.start } : null, kar: ev.kar ? { songs: ev.kar.songs } : null, door: null })) };
+  return { ok: true, id };
+}
+const tplList = () => Object.values(tpls()).sort((a, b) => b.t - a.t).map((t) => ({ id: 'u:' + t.id, name: t.name, emoji: '💾', desc: 'Ton modèle · créé d\'après « ' + t.from + ' »', n: (t.data.program || []).length, mins: (t.data.program || []).reduce((a, i) => a + (+i.mins || 0), 0), user: true }));
+function tplApply(ev, id) {
+  const t = tpls()[String(id).replace(/^u:/, '')]; if (!t) return false; const d = JSON.parse(JSON.stringify(t.data));
+  ev.program = (d.program || []).map((x) => Object.assign(x, { id: rid(4), done: false })); ev.sponsors = d.sponsors || []; if (d.theme) ev.theme = d.theme; Object.assign(ev.settings, d.settings || {}); ev.prizes = d.prizes || [];
+  if (d.bar) { ev.bar = ev.bar || { items: [], sales: [], vouchers: [] }; ev.bar.items = d.bar.items; }
+  if (d.wallet) { ev.wallet = ev.wallet || {}; if (WAL.cfg) { const w = WAL.cfg(ev); w.on = d.wallet.on; w.start = d.wallet.start; } }
+  if (d.kar) kar(ev).songs = d.kar.songs; return true;
+}
+const tplDel = (id) => { const T = tpls(), k = String(id).replace(/^u:/, ''); if (!T[k]) return { err: 'Introuvable' }; delete T[k]; return { ok: true }; };
+
+/* ---------- Routage ---------- */
+function host(ev, a, d) {
+  d = d || {};
+  if (a === 'door.init') { doorKey(ev); return { ok: true }; }
+  if (a === 'door.newKey') { door(ev).key = rid(8); return { ok: true }; }
+  if (a === 'door.import') { const n = importGuests(ev, d.text); return n ? { ok: true, n } : { err: 'Aucun nom trouvé (un invité par ligne : « Nom;ticket »)' }; }
+  if (a === 'door.in' || a === 'door.out') return doorAct(ev, door(ev).key, a.slice(5), d);
+  if (a === 'door.clear') { door(ev).guests = []; return { ok: true }; }
+  if (a === 'pts.convert') return convert(ev, d);
+  if (a.startsWith('kar.')) return karHost(ev, a, d);
+  if (a.startsWith('req.')) return reqHost(ev, a, d);
+  if (a.startsWith('booth.')) return boothHost(ev, a, d);
+  if (a.startsWith('msgq.')) return msgHost(ev, a, d);
+  if (a === 'tpl.save') return tplSave(ev, d.name);
+  if (a === 'tpl.del') return tplDel(d.id);
+  return { err: 'Action inconnue' };
+}
+const player = (ev, p, a, d) => { d = d || {}; return msgPlayer(ev, p, a, d) || karPlayer(ev, p, a, d) || reqPlayer(ev, p, a, d) || boothPlayer(ev, p, a); };
+const tick = (ev, t) => boothTick(ev, t);
+function hostData(ev) {
+  const K = ev.kar, D = door(ev), R = reqs(ev), B = booth(ev);
+  return { door: { key: D.key, stats: doorStats(ev), guests: D.guests.slice(0, 400) }, kar: K ? { songs: K.songs, queue: K.queue, cur: K.cur ? { title: K.cur.title, name: K.cur.name, claps: K.cur.claps, running: K.cur.running } : null, open: K.open, speed: K.speed } : { songs: [], queue: [], cur: null, open: true, speed: 30 }, req: { open: R.open, list: R.list.map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, state: x.state })).sort((a, b) => b.n - a.n) }, booth: { state: B.state, photographer: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '', n: B.n || 0, left: B.left }, msgQ: (ev.msgQ || []).slice(-30), audit: audit(ev), tpls: tplList() };
+}
+function screenData(ev) {
+  const m = ev.live.lobby, out = {};
+  if (m === 'karaoke') { const K = kar(ev); out.kar = { cur: K.cur ? { title: K.cur.title, artist: K.cur.artist, lyrics: K.cur.lyrics, name: K.cur.name, av: K.cur.av, elapsed: karElapsed(K), running: K.cur.running, claps: K.cur.claps } : null, speed: K.speed, next: K.queue.slice(0, 5).map((q) => ({ name: q.name, av: q.av, title: q.title })) }; }
+  if (m === 'booth') { const B = booth(ev); out.booth = { state: B.state, left: B.left, img: B.img || '', who: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '' }; }
+  if (m === 'requests') out.req = reqView(ev, null);
+  return out;
+}
+function playerView(ev, p) {
+  const K = ev.kar, B = booth(ev), pid = p && p.id;
+  return { kar: K && (K.songs.length || K.cur) ? { open: K.open, songs: K.songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist })), queue: K.queue.map((q) => ({ id: q.id, name: q.name, title: q.title, me: q.pid === pid })), cur: K.cur ? { title: K.cur.title, name: K.cur.name, me: K.cur.pid === pid, claps: K.cur.claps } : null } : null, req: reqView(ev, pid), booth: { photographer: B.photographer === pid, taken: !!B.photographer, state: B.state, left: B.left }, door: !!(p && p.present) };
+}
+module.exports = { init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };

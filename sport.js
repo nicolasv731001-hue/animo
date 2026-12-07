@@ -19,7 +19,7 @@ function tourCreate(ev, d) {
   const pts = Array.isArray(d.pts) && d.pts.length === 3 ? d.pts.map((x) => parseInt(x, 10) || 0) : sp.pts;
   try {
     const t = T.create({
-      format: d.format, teams, pts, groupsN: num(d.groupsN, 2, 2, 8), groupMode: ['random', 'manual', 'seed'].includes(d.groupMode) ? d.groupMode : 'seed', groupsMap: d.groupsMap && typeof d.groupsMap === 'object' ? d.groupsMap : null, adv: num(d.adv, 2, 1, 8), third: !!d.third, ar: !!d.ar,
+      format: d.format, teams, pts, groupsN: num(d.groupsN, 2, 2, 8), groupMode: ['random', 'manual', 'seed'].includes(d.groupMode) ? d.groupMode : 'seed', groupsMap: d.groupsMap && typeof d.groupsMap === 'object' ? d.groupsMap : null, bestN: num(d.bestN, 0, 0, 8), koMode: d.koMode, pairs: Array.isArray(d.pairs) ? d.pairs.slice(0, 16) : null, adv: num(d.adv, 2, 1, 8), third: !!d.third, ar: !!d.ar,
       rounds: num(d.rounds, 3, 1, 12), fields: num(d.fields, 1, 1, 8), fieldNames: Array.isArray(d.fieldNames) ? d.fieldNames.map((x) => clean(x, 20)) : [],
       tiebreak: ['diff', 'gf'], drawMode: d.drawMode, noDrawLeague: d.noDraw != null ? !!d.noDraw : !sp.draw,
       sched: { start: /^\d{1,2}:\d{2}$/.test(d.start) ? d.start : '20:00', dur: num(d.dur, sp.mode === 'time' ? sp.dur * sp.periods + 5 : 15, 1, 240), gap: num(d.gap, 3, 0, 60), breaks: [] }
@@ -75,6 +75,11 @@ function statsBlocks(ev, t) {
   const teams = (t && t.teams) || Object.keys(st.cards), fp = teams.map((tm) => { const c = st.cards[tm] || { y: 0, r: 0 }; return [tm, c.y, c.r, c.y + 3 * c.r]; }).sort((a, b) => a[3] - b[3] || a[0].localeCompare(b[0])).map((x, i) => [i + 1, x[0], '🟨 ' + x[1], '🟥 ' + x[2]]);
   const out = []; if (g.length) out.push({ t: 'table', title: '⚽ Meilleurs buteurs', cols: ['#', 'Joueur', 'Équipe', 'Buts'], hl: [0, 1, 2].filter((i) => i < g.length), logos: [], rows: g });
   if (fp.length && Object.keys(st.cards).length) out.push({ t: 'table', title: '🤝 Fair-play (moins de cartons = mieux)', cols: ['#', 'Équipe', 'Jaunes', 'Rouges'], hl: [0], logos: fp.map((r) => logoUrl(logoOfTeam(ev, r[1]))), rows: fp });
+  const gf = {}, ga = {}, pl = {}; ((t && t.matches) || []).forEach((m) => { if (!m.done || m.bye || !m.h || !m.a) return; [[m.h, m.sh, m.sa], [m.a, m.sa, m.sh]].forEach(([tm, f, a]) => { gf[tm] = (gf[tm] || 0) + f; ga[tm] = (ga[tm] || 0) + a; pl[tm] = (pl[tm] || 0) + 1; }); });
+  const tms = Object.keys(pl); if (tms.length) {
+    const att = tms.map((x) => [x, gf[x], pl[x]]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 5).map((x, i) => [i + 1, x[0], x[1], x[2]]), def = tms.map((x) => [x, ga[x], pl[x]]).sort((a, b) => a[1] - b[1] || b[2] - a[2]).slice(0, 5).map((x, i) => [i + 1, x[0], x[1], x[2]]);
+    out.push({ t: 'table', title: '🔥 Meilleure attaque', cols: ['#', 'Équipe', 'Buts pour', 'Matchs'], hl: [0], logos: att.map((r) => logoUrl(logoOfTeam(ev, r[1]))), rows: att });
+    out.push({ t: 'table', title: '🛡 Meilleure défense', cols: ['#', 'Équipe', 'Buts contre', 'Matchs'], hl: [0], logos: def.map((r) => logoUrl(logoOfTeam(ev, r[1]))), rows: def }); }
   return out;
 }
 const logoOfTeam = (ev, name) => (ev.tour && ev.tour.logos && ev.tour.logos[name]) || '';

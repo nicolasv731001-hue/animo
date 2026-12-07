@@ -35,4 +35,87 @@ ev.settings.resBand = true; assert(X3.resultsBand(ev) === null || typeof X3.resu
 const sn = S.snapFor(ev, { role: 'player', pid: ps[0].id }); assert(sn.mission && 'canName' in sn, 'snap joueur');
 // sauvegarde / restauration
 const bk = S.backupOf ? S.backupOf(ev) : null; if (bk) assert(bk.id || bk.code);
+// phase finale : croisé, meilleurs 3es, personnalisé
+{ const T = require('./tour.js'), L = (m) => T.label(m), mk = (n) => Array.from({ length: n }, (_, i) => 'E' + (i + 1)), r1 = (t) => t.matches.filter((m) => m.stage === 'K' && m.rnd === 1).map(L);
+  let t = T.create({ format: 'groups', teams: mk(16), groupsN: 4, adv: 2, koMode: 'cross' }); assert(r1(t)[0] === '1er Poule A – 2e Poule B' && r1(t).includes('1er Poule B – 2e Poule A'), 'croisé');
+  t = T.create({ format: 'groups', teams: mk(18), groupsN: 6, adv: 2, bestN: 4 }); assert(r1(t).length === 8, '6 poules + 4 meilleurs 3es');
+  t.matches.filter((m) => m.stage === 'G').forEach((m, i) => T.record(t, m.id, { sh: (i % 3) + 1, sa: i % 2, done: true })); T.resolve(t); assert(r1(t).every((x) => !x.includes('?')), 'meilleurs 3es résolus ' + r1(t));
+  t = T.create({ format: 'groups', teams: mk(8), groupsN: 2, adv: 2, koMode: 'custom', pairs: [['1A', '2B'], ['1B', '2A']] }); assert(r1(t).join() === '1er Poule A – 2e Poule B,1er Poule B – 2e Poule A', 'personnalisé');
+  assert.throws(() => T.create({ format: 'groups', teams: mk(8), groupsN: 2, adv: 2, koMode: 'custom', pairs: [['1A', '2B'], ['1A', '2A']] }), /deux fois/); }
+// lots de tombola avec photo + donateur
+{ const ev2 = S.newEvent('Tombola'); S.hostAction(ev2, 'bots.add', { n: 4 }, H); ev2.prizes = [{ id: 'a', name: 'Panier garni', donor: 'Boulangerie Dupont', img: 'abc', text: '' }, { id: 'b', name: 'Bon resto', donor: 'Chez Luigi', img: '', text: '' }];
+  ok(S.hostAction(ev2, 'launchAdhoc', { kind: 'anim', key: 'raffle' }, H), 'raffle'); const cur = ev2.live.cur; let v = JSON.stringify(S.snapFor(ev2, { role: 'screen' }).view); assert(/Boulangerie Dupont/.test(v) && /"t":"prize"/.test(v), 'lot affiché avant tirage');
+  S.hostAction(ev2, 'g', { a: 'draw' }, H); assert(cur.st.spin.prize === 'Panier garni', 'premier lot'); cur.st.spin.startedAt -= 99999; require('./server.js').tick && 0; cur.st.shown = true; cur.st.drawn.push({ pid: cur.st.spin.winner, prize: cur.st.spin.prize, pi: 0 });
+  S.hostAction(ev2, 'g', { a: 'draw' }, H); assert(cur.st.spin.prize === 'Bon resto', 'deuxième lot'); cur.st.shown = true; cur.st.drawn.push({ pid: cur.st.spin.winner, prize: cur.st.spin.prize, pi: 1 });
+  const n = cur.st.n; S.hostAction(ev2, 'g', { a: 'draw' }, H); assert(cur.st.n === n, 'plus de lot : pas de tirage'); }
+// livre d'or : dessin / image
+{ const ev3 = S.newEvent('GB'); S.hostAction(ev3, 'bots.add', { n: 2 }, H); const q = Object.values(ev3.players)[0]; assert(X3.gbAdd(ev3, q, '', 'img9').ok, 'image seule'); assert(ev3.gb[0].img === 'img9' && ev3.gb[0].text === ''); q._lastGb = 0; assert(X3.gbAdd(ev3, q, '').err, 'vide refusé'); assert(X3.screenData(Object.assign(ev3, { live: Object.assign(ev3.live, { lobby: 'gb' }) })).gb[0].img === 'img9', 'écran'); }
+// loto : boules, cartons, quine / double / plein
+{ const evL = S.newEvent('Loto'); S.hostAction(evL, 'bots.add', { n: 3 }, H); evL.prizes = [{ id: 'q', name: 'Panier', donor: 'Boulangerie', img: '', text: '', kind: 'loto' }, { id: 't', name: 'Tombola lot', donor: '', img: '', text: '', kind: '' }];
+  ok(S.hostAction(evL, 'launchAdhoc', { kind: 'game', key: 'loto' }, H), 'loto'); const cur = evL.live.cur, st = cur.st, pl = Object.values(evL.players); 
+  S.hostAction(evL, 'g', { a: 'start' }, H); assert(st.phase === 'play', 'start');
+  const pid = pl[0].id; const v0 = JSON.stringify(S.snapFor(evL, { role: 'player', pid }).view); assert(/lotocards/.test(v0) && /lotoboard/.test(v0), 'vue joueur');
+  assert(/Panier/.test(JSON.stringify(S.snapFor(evL, { role: 'screen' }).view)), 'lot loto affiché');
+  assert(st.cards[pid] === undefined || true); const cs = require('./loto').genCard; 
+  // claim invalide
+  S.playerAction(evL, evL.players[pid], 'claim', {}); assert(st.ph === 0 && st.fb[pid] && !st.fb[pid].ok, 'claim refusé');
+  // tirage jusqu'à la quine d'un joueur
+  let guard = 0; while (st.ph === 0 && guard++ < 95) { S.hostAction(evL, 'g', { a: 'draw' }, H); st.hold = 0; pl.forEach((q) => { st.cool[q.id] = 0; S.playerAction(evL, q, 'claim', {}); }); }
+  assert(st.ph === 1 && st.wins.length === 1, 'quine gagnée à la boule ' + st.balls.length); assert(st.wins[0].lot && st.wins[0].lot.name === 'Panier', 'lot de la quine');
+  const w = evL.players[st.wins[0].pids[0]]; assert(w.score > 0, 'points');
+  // numéro non tiré refusé
+  const q0 = pl[1]; const card = st.cards[q0.id] ? st.cards[q0.id][0] : null; if (card) { const nn = card.flat().find((n) => n && !st.balls.includes(n)); if (nn) { S.playerAction(evL, q0, 'mark', { n: nn }); assert(!(st.marks[q0.id] || {})[nn] && /pas encore sorti/.test(st.fb[q0.id].text), 'non tiré'); } }
+  while (st.ph <= 2 && guard++ < 400) { S.hostAction(evL, 'g', { a: 'draw' }, H); st.hold = 0; pl.forEach((q) => { st.cool[q.id] = 0; S.playerAction(evL, q, 'claim', {}); }); } assert(st.ph === 3 && st.wins.length === 3, 'carton plein');
+  S.hostAction(evL, 'g', { a: 'again' }, H); assert(st.round === 1 && st.ph === 0 && st.balls.length === 0, 'nouvelle partie'); }
+// demandes d'annulation (vendeur -> responsable)
+{ const W = require('./wallet'), e5 = S.newEvent('Annul'); S.hostAction(e5, 'bots.add', { n: 1 }, H); const a = Object.values(e5.players)[0]; S.hostAction(e5, 'wallet.set', { start: 4 }, H); S.hostAction(e5, 'bar.item', { name: 'Bière', price: 4, jt: 2 }, H); const it = e5.bar.items[0];
+  S.hostAction(e5, 'wallet.staffAdd', { name: 'Vendeur' }, H); S.hostAction(e5, 'wallet.staffAdd', { name: 'Chef', manager: true }, H); const [v, m] = e5.wallet.staff;
+  W.barAct(e5, v.key, 'sell', { pid: a.id, id: it.id, qty: 1 }); assert(a.jt === 2); const op = W.barAct(e5, v.key, 'ops', { pid: a.id }).ops[0];
+  assert(W.barAct(e5, v.key, 'undo', { pid: a.id, tx: op.id }).err, 'vendeur ne peut pas annuler seul');
+  assert(W.barAct(e5, v.key, 'reqUndo', { pid: a.id, tx: op.id, why: 'erreur' }).ok, 'demande'); assert(W.barAct(e5, v.key, 'reqUndo', { pid: a.id, tx: op.id }).err, 'doublon refusé');
+  assert(W.barSnap(e5, m.key).pending.length === 1 && W.barSnap(e5, v.key).pending.length === 0, 'visible du responsable seulement');
+  assert(W.barAct(e5, v.key, 'reqOk', { id: W.barSnap(e5, m.key).pending[0].id }).err, 'vendeur ne valide pas');
+  assert(W.barAct(e5, m.key, 'reqNo', { id: W.barSnap(e5, m.key).pending[0].id }).ok && a.jt === 2 && W.barSnap(e5, v.key).mine[0].state === 'no', 'refus');
+  assert(W.barAct(e5, v.key, 'reqUndo', { pid: a.id, tx: op.id }).ok, 'nouvelle demande'); const rid2 = W.hostData(e5).reqs[0].id; ok(S.hostAction(e5, 'wallet.reqOk', { id: rid2 }, CH), 'animateur/cohost valide'); assert(a.jt === 4 && e5.bar.sales.length === 0, 'vente annulée, jetons rendus');
+  const op2 = W.barAct(e5, m.key, 'sell', { pid: a.id, id: it.id, qty: 1 }); assert(W.barAct(e5, m.key, 'undo', { pid: a.id, tx: W.barAct(e5, m.key, 'ops', { pid: a.id }).ops[0].id }).ok && a.jt === 4, 'responsable annule direct'); }
+// portefeuille de jetons + buvette
+{ const W = require('./wallet'), evW = S.newEvent('Bar'); S.hostAction(evW, 'bots.add', { n: 2 }, H); const [a, b2] = Object.values(evW.players);
+  ok(S.hostAction(evW, 'wallet.set', { start: 3 }, H), 'start'); ok(S.hostAction(evW, 'bar.item', { name: 'Bière', price: 4, jt: 2, emoji: '🍺' }, H), 'item'); const it = evW.bar.items[0];
+  assert(W.playerView(evW, a).bal === 3 && W.playerView(evW, a).wid.length === 8, 'jetons offerts + QR');
+  assert(S.hostAction(evW, 'wallet.staffAdd', { name: '' }, H).err, 'nom requis'); ok(S.hostAction(evW, 'wallet.staffAdd', { name: 'Marie bar 1', topup: false }, H), 'staff'); ok(S.hostAction(evW, 'wallet.staffAdd', { name: 'Luc bar 2' }, H), 'staff2');
+  const [m1, m2] = evW.wallet.staff; assert(W.barSnap(evW, 'nope') === null, 'clé invalide'); assert(W.barSnap(evW, m1.key).me === 'Marie bar 1');
+  assert(W.barAct(evW, m1.key, 'find', { q: a.wid }).matches[0].pid === a.id, 'scan QR'); assert(W.barAct(evW, m1.key, 'find', { q: String(b2.n) }).matches[0].pid === b2.id, 'par n°');
+  let r = W.barAct(evW, m1.key, 'sell', { pid: a.id, id: it.id, qty: 1 }); assert(r.ok && r.bal === 1, 'vente 1 bière'); r = W.barAct(evW, m1.key, 'sell', { pid: a.id, id: it.id, qty: 1 }); assert(r.err && /Solde/.test(r.err) && a.jt === 1, 'solde insuffisant');
+  assert(W.barAct(evW, m1.key, 'topup', { pid: a.id, n: 5 }).err, 'recharge interdite pour Marie'); r = W.barAct(evW, m2.key, 'topup', { pid: a.id, n: 5 }); assert(r.ok && a.jt === 6, 'Luc peut recharger');
+  r = W.barAct(evW, m2.key, 'sell', { pid: a.id, id: it.id, qty: 2 }); assert(r.ok && a.jt === 2 && evW.bar.sales.length === 2, 'vente ×2'); evW.wallet.staff[1].manager = true; assert(W.barAct(evW, m2.key, 'undo', { pid: a.id, tx: W.barAct(evW, m2.key, 'ops', { pid: a.id }).ops[0].id }).ok && a.jt === 6, 'annulation');
+  const hd = W.hostData(evW); assert(hd.staff.find((x) => x.name === 'Marie bar 1').n === 1, 'ventes par personne'); ok(S.hostAction(evW, 'wallet.staffSet', { id: m1.id, on: false }, H), 'suspendre'); assert(W.barSnap(evW, m1.key) === null, 'accès suspendu');
+  ok(S.hostAction(evW, 'wallet.credit', { pid: b2.id, n: 4 }, CH), 'crédit cohost'); assert(b2.jt === 7 && !S.hostAction(evW, 'wallet.staffAdd', { name: 'x' }, CH).err === false, 'cohost ne crée pas d\'accès'); }
+// stock / clôture / hors-ligne
+{ const W = require('./wallet'), e6 = S.newEvent('Stock'); S.hostAction(e6, 'bots.add', { n: 2 }, H); const [a, b] = Object.values(e6.players);
+  S.hostAction(e6, 'wallet.set', { start: 10 }, H); S.hostAction(e6, 'bar.item', { name: 'Coca', price: 2, jt: 1, stock: 12, low: 10 }, H); const it = e6.bar.items[0];
+  S.hostAction(e6, 'wallet.staffAdd', { name: 'Zoé', manager: true }, H); const z = e6.wallet.staff[0];
+  let r = W.barAct(e6, z.key, 'sell', { pid: a.id, id: it.id, qty: 3 }); assert(r.ok && it.stock === 9, 'stock baisse'); assert(W.barSnap(e6, z.key).alerts.some((x) => x.stock === 9), 'alerte il reste 9');
+  r = W.barAct(e6, z.key, 'sell', { pid: a.id, id: it.id, qty: 10 }); assert(r.err && /Plus que 9/.test(r.err), 'stock insuffisant');
+  W.barAct(e6, z.key, 'sell', { pid: b.id, id: it.id, qty: 9 }); assert(it.stock === 0 && /épuisé/.test(W.barAct(e6, z.key, 'sell', { pid: a.id, id: it.id, qty: 1 }).err), 'épuisé');
+  ok(S.hostAction(e6, 'bar.restock', { id: it.id, n: 5 }, H), 'restock'); assert(it.stock === 5);
+  const cid = 'c1'; r = W.barAct(e6, z.key, 'sync', { ops: [{ cid, a: 'sell', d: { pid: a.id, id: it.id, qty: 1 } }, { cid, a: 'sell', d: { pid: a.id, id: it.id, qty: 1 } }, { cid: 'c2', a: 'sell', d: { pid: a.id, id: it.id, qty: 99 } }] });
+  assert(r.results[0].ok && it.stock === 4, 'sync applique'); assert(r.results[1].ok && it.stock === 4, 'idempotent'); assert(!r.results[2].ok && e6.wallet.conflicts.length === 1, 'conflit signalé');
+  const C = W.hostData(e6).closing; assert(C.staff.find((s) => s.name === 'Zoé').qty >= 13 && C.left.length >= 1, 'clôture');
+  const left = a.jt; ok(S.hostAction(e6, 'wallet.settle', { pid: a.id, how: 'refund' }, H), 'settle'); assert(a.jt === 0 && W.hostData(e6).closing.refunded === left, 'remboursé'); }
+console.log('✅ stock/clôture OK');
+// extras4
+{ const X4 = require('./extras4'), e7 = S.newEvent('X4'); S.hostAction(e7, 'bots.add', { n: 4 }, H); const ps7 = Object.values(e7.players);
+  ok(S.hostAction(e7, 'door.init', {}, H), 'door.init'); const key = e7.door.key; ok(S.hostAction(e7, 'door.import', { text: 'Alice;T1\nBob;T2\nChloé' }, H), 'import'); assert(e7.door.guests.length === 3);
+  let r = X4.doorAct(e7, key, 'find', { q: 't2' }); assert(r.matches[0].name === 'Bob'); r = X4.doorAct(e7, key, 'in', { id: r.matches[0].id }); assert(r.stats.present === 1);
+  assert(X4.doorAct(e7, 'bad', 'find', { q: 'x' }).err, 'clé'); require('./wallet').ensure(e7, ps7[0]); r = X4.doorAct(e7, key, 'find', { q: 'W:' + ps7[0].wid }); assert(r.matches.length === 1 && r.matches[0].pid === ps7[0].id, 'scan QR'); X4.doorAct(e7, key, 'in', { id: r.matches[0].id }); assert(ps7[0].present && X4.doorAct(e7, key, 'add', { name: 'Zed' }).stats.present === 3);
+  ps7.forEach((p, i) => { p.score = [100, 55, 20, 5][i]; }); ok(S.hostAction(e7, 'pts.convert', { mode: 'ratio', per: 10, jt: 1 }, H), 'ratio'); assert(ps7[0].jt >= 10 && ps7[3].jt === 0 || ps7[3].jt === undefined || ps7[3].jt === 0); assert(S.hostAction(e7, 'pts.convert', { mode: 'ratio', per: 10, jt: 1 }, H).err, 'pas deux fois');
+  ok(S.hostAction(e7, 'pts.convert', { mode: 'top', n: 2, jt: 3 }, H), 'top');
+  ok(S.hostAction(e7, 'kar.song', { title: 'Chanson', lyrics: 'la la\nlà lé' }, H), 'song'); const sid = e7.kar.songs[0].id; S.playerAction(e7, ps7[1], 'kar.sign', { id: sid }); assert(e7.kar.queue.length === 1, 'file');
+  ok(S.hostAction(e7, 'kar.next', {}, H), 'kar.next'); assert(e7.live.lobby === 'karaoke' && e7.kar.cur.name === ps7[1].name); S.playerAction(e7, ps7[2], 'kar.clap', {}); assert(e7.kar.cur.claps === 1); e7.kar.cur.claps = 20; const sc = ps7[1].score; ok(S.hostAction(e7, 'kar.end', {}, H), 'end'); assert(ps7[1].score === sc + 10, 'points claps');
+  S.playerAction(e7, ps7[0], 'req.add', { title: 'Daft Punk' }); S.playerAction(e7, ps7[1], 'req.add', { title: 'daft punk' }); S.playerAction(e7, ps7[2], 'req.add', { title: 'ABBA' }); assert(e7.songReq.list.length === 2 && Object.keys(e7.songReq.list[0].votes).length === 2, 'votes fusionnés');
+  assert(S.hostAction(e7, 'booth.start', {}, H).err, 'pas de photographe'); S.playerAction(e7, ps7[3], 'booth.claim', {}); ok(S.hostAction(e7, 'booth.start', { secs: 3 }, H), 'booth'); assert(e7.booth.state === 'count'); assert(X4.boothPhoto(e7, ps7[0], 'img9').err, 'pas photographe'); assert(X4.boothPhoto(e7, ps7[3], 'img9').ok && e7.booth.state === 'done' && X3.wallOk(e7).some((w) => w.id === 'img9'), 'photo → mur');
+  e7.settings.messages = true; e7.settings.msgMod = true; S.playerAction(e7, ps7[0], 'say', { text: 'Salut' }); assert(e7.msgQ.length === 1 && !e7.live.chat.length, 'modération'); ok(S.hostAction(e7, 'msgq.ok', { id: e7.msgQ[0].id }, CH), 'msg ok'); assert(e7.live.chat.length === 1);
+  const au = X4.audit(e7); assert(au.some((x) => x.lvl === 'ko'), 'programme vide signalé'); S.hostAction(e7, 'bar.item', { name: 'X', price: 1 }, H);
+  ok(S.hostAction(e7, 'tpl.save', { name: 'Fête de club' }, H), 'tpl.save'); const tl = X4.tplList(); assert(tl.length === 1 && tl[0].id.startsWith('u:')); const e8 = S.newEvent('Copie'); assert(X4.tplApply(e8, tl[0].id) && e8.bar.items.length === 1, 'tpl apply'); }
+console.log('✅ extras4 OK');
 console.log('✅ test_extra3 OK'); process.exit(0);
