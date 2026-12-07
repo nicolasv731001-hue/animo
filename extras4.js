@@ -32,11 +32,13 @@ function doorAct(ev, key, a, d) {
 const doorSnap = (ev, key) => { const D = door(ev); if (!D.key || D.key !== key) return null; return { ev: { name: ev.name, theme: ev.theme, code: ev.code }, stats: doorStats(ev), recent: D.guests.filter((g) => g.present).sort((a, b) => b.t - a.t).slice(0, 8) }; };
 
 /* ---------- Points → jetons ---------- */
+function giveTo(ev, p, jt, why) { WAL.ensure(ev, p); if (p.wOpen === false && WAL.cfg(ev).manual) WAL.open(ev, p, 'animateur'); const r = WAL.credit(ev, p, jt, why, 'animateur'); return !r.err; }
 function convert(ev, d) {
+  if (d.mode === 'pick' || d.mode === 'team') { const jt = Math.max(1, Math.min(1000, Math.round(+d.jt || 1))); let list; if (d.mode === 'team') { const t = +d.team; if (!(t >= 0)) return { err: 'Choisis une équipe' }; list = PL(ev).filter((p) => p.team === t && !p.kicked); } else list = (Array.isArray(d.pids) ? d.pids : []).map((id) => ev.players[id]).filter((p) => p && !p.kicked); if (!list.length) return { err: d.mode === 'team' ? 'Cette équipe est vide' : 'Coche au moins un joueur' }; let n = 0; const why = String(d.why || (d.mode === 'team' ? 'Récompense équipe' : 'Récompense de l\'animateur')).slice(0, 60); list.forEach((p) => { if (giveTo(ev, p, jt, why)) n++; }); return n ? { ok: true, n, tot: n * jt } : { err: 'Aucun portefeuille crédité' }; }
   const mode = d.mode === 'top' ? 'top' : 'ratio', jt = Math.max(1, Math.round(+d.jt || 1)); let n = 0, tot = 0; const rank = PL(ev).filter((p) => (p.score || 0) > 0).sort((a, b) => (b.score || 0) - (a.score || 0));
   if (!rank.length) return { err: 'Personne n\'a encore de points' };
-  if (mode === 'top') { const top = Math.max(1, Math.min(50, Math.round(+d.n || 3))); const ex = rank.slice(0, top).filter((p) => (p.jtTop || 0) < 1); ex.forEach((p) => { WAL.credit(ev, p, jt, 'Récompense : top ' + top + ' des points', 'animateur'); p.jtTop = 1; n++; tot += jt; }); }
-  else { const per = Math.max(1, Math.round(+d.per || 10)); rank.forEach((p) => { const k = Math.floor(((p.score || 0) - (p.jtBase || 0)) / per); if (k <= 0) return; const g = k * jt; WAL.credit(ev, p, g, 'Points → jetons (' + k * per + ' pts)', 'animateur'); p.jtBase = (p.jtBase || 0) + k * per; n++; tot += g; }); }
+  if (mode === 'top') { const top = Math.max(1, Math.min(50, Math.round(+d.n || 3))); const ex = rank.slice(0, top).filter((p) => (p.jtTop || 0) < 1); ex.forEach((p) => { const r = WAL.credit(ev, p, jt, 'Récompense : top ' + top + ' des points', 'animateur'); if (r.err) return; p.jtTop = 1; n++; tot += jt; }); }
+  else { const per = Math.max(1, Math.round(+d.per || 10)); rank.forEach((p) => { const k = Math.floor(((p.score || 0) - (p.jtBase || 0)) / per); if (k <= 0) return; const g = k * jt; const r = WAL.credit(ev, p, g, 'Points → jetons (' + k * per + ' pts)', 'animateur'); if (r.err) return; p.jtBase = (p.jtBase || 0) + k * per; n++; tot += g; }); }
   return n ? { ok: true, n, tot } : { err: 'Rien à convertir (déjà fait, ou pas assez de points)' };
 }
 

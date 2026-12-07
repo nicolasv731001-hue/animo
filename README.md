@@ -162,3 +162,9 @@ Dans la carte Régie, la liste des réponses des joueurs (✅/❌, réponse, tem
 Bouton « ✥ Disposer les tuiles » en haut de l'onglet Direct : glisse une tuile par sa poignée ⠿ pour la déplacer, tire le coin ◢ pour changer sa largeur (grille de 12 colonnes) et sa hauteur ; double-clic sur ◢ = taille automatique ; « ↺ Disposition par défaut » remet tout à zéro. La disposition est mémorisée dans le navigateur de l'ordinateur de l'animateur.
 
 Tuiles libres : la disposition (« ✥ Disposer les tuiles ») est disponible sur TOUS les onglets de l'animateur (Direct, Jour J, Programme, Sport, Buvette, Soirée, Résultats) ; chaque onglet garde sa propre disposition.
+
+Buvette : « 🖨 Imprimer les QR de tous les accès » (une carte par personne : nom, rôle, QR) ou « 🖨 Imprimer » sur un accès précis. Deux cartes par page A4, à découper.
+
+## Portefeuilles : création manuelle + récompenses ciblées
+- Buvette → Portefeuille : case « Création manuelle » : un invité n'a pas de portefeuille tant que l'animateur ou un accès buvette autorisé (« Création de portefeuille : oui ») ne l'a pas créé (bouton 🆕 Créer, ou « Créer tous les portefeuilles »). Les jetons offerts à l'arrivée sont donnés à la création. Sur la page buvette, une personne sans portefeuille affiche « 🆕 Créer le portefeuille ». Le téléphone de l'invité indique que le portefeuille n'est pas encore créé. Les crédits « pour tous » et les conversions de points sautent les portefeuilles non créés.
+- Nouvelle tuile « 🏅 Récompenser des joueurs ou une équipe (jetons) » : tu coches les joueurs, ou tu choisis une équipe entière. La tuile « Points → jetons » (par points / top N) reste inchangée.

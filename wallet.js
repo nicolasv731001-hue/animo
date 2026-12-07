@@ -6,11 +6,14 @@ const cfg = (ev) => { const w = ev.wallet || (ev.wallet = { on: true, start: 0, 
 const auth = (ev, key) => { const w = cfg(ev); return w.on && key ? w.staff.find((s) => s.on !== false && s.key === key) || null : null; };
 function ensure(ev, p) {
   const w = cfg(ev); if (!p.wid) { let id; do { id = rs(8); } while (allPlayers(ev).some((x) => x.wid === id)); p.wid = id; }
-  if (p.jt == null) { p.jt = w.start || 0; if (p.jt) w.log.push({ t: now(), pid: p.id, d: p.jt, why: 'Jetons offerts à l\'arrivée' }); } return p;
+  if (p.jt == null) { if (w.manual) { p.jt = 0; p.wOpen = false; } else { p.wOpen = true; p.jt = w.start || 0; if (p.jt) w.log.push({ t: now(), pid: p.id, d: p.jt, why: 'Jetons offerts à l\'arrivée' }); } } else if (p.wOpen == null) p.wOpen = true; return p;
 }
+const isOpen = (ev, p) => !cfg(ev).manual || p.wOpen !== false;
+const CLOSED = 'Portefeuille non créé : il doit être créé par l\'animateur ou par une personne de la buvette autorisée';
+function openW(ev, p, by, staff) { ensure(ev, p); if (p.wOpen !== false) return { ok: true, bal: p.jt, msg: 'Portefeuille déjà créé' }; const w = cfg(ev); p.wOpen = true; const g = w.start || 0; if (g) { p.jt += g; } addLog(ev, p, g, 'Portefeuille créé' + (g ? ' · jetons offerts' : ''), by || '', '', staff || ''); return { ok: true, bal: p.jt, msg: 'Portefeuille créé' + (g ? ' (+' + g + ' jeton(s))' : '') }; }
 function addLog(ev, p, d, why, by, item, staff) { const w = cfg(ev); const id = rs(4); w.log.push({ id, t: now(), pid: p.id, d, why, by: by || '', item: item || '', staff: staff || '' }); if (w.log.length > 4000) w.log.shift(); return id; }
-function credit(ev, p, n, why, by) { ensure(ev, p); n = Math.round(+n || 0); if (!n) return { err: 'Nombre de jetons invalide' }; if (p.jt + n < 0) return { err: 'Solde insuffisant (' + p.jt + ')' }; p.jt += n; addLog(ev, p, n, why || (n > 0 ? 'Crédit' : 'Retrait'), by); return { ok: true, bal: p.jt }; }
-const info = (p) => ({ pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor });
+function credit(ev, p, n, why, by) { ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; n = Math.round(+n || 0); if (!n) return { err: 'Nombre de jetons invalide' }; if (p.jt + n < 0) return { err: 'Solde insuffisant (' + p.jt + ')' }; p.jt += n; addLog(ev, p, n, why || (n > 0 ? 'Crédit' : 'Retrait'), by); return { ok: true, bal: p.jt }; }
+const info = (p) => ({ open: p.wOpen !== false, pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor });
 function find(ev, q) {
   q = String(q || '').trim(); if (!q) return []; const ps = allPlayers(ev).filter((p) => !p.kicked); ps.forEach((p) => ensure(ev, p));
   const code = q.replace(/^W:/i, '').toUpperCase(); let m = ps.filter((p) => p.wid === code); if (m.length) return m.map(info);
@@ -42,7 +45,7 @@ function sync(ev, sf, ops) {
 }
 function barSnap(ev, key) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return null; const b = ev.bar || { items: [] };
-  return { me: sf.name, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
+  return { me: sf.name, create: sf.create === undefined ? !!sf.topup : !!sf.create, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
     recent: w.log.filter((x) => x.staff).slice(-12).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function barAct(ev, key, a, d) {
@@ -51,6 +54,8 @@ function barAct(ev, key, a, d) {
   if (a === 'sync') return sync(ev, sf, d.ops);
   if (a === 'reqOk' || a === 'reqNo') { if (!sf.manager) return { err: 'Réservé aux responsables' }; return decide(ev, d.id, a === 'reqOk', sf.name); }
   const p = ev.players[d.pid]; if (!p || p.kicked) return { err: 'Invité inconnu' }; ensure(ev, p);
+  if (a === 'open') { if (!(sf.create === undefined ? sf.topup : sf.create)) return { err: 'Création de portefeuille non autorisée pour ton accès' }; const r = openW(ev, p, 'buvette', sf.name); return r; }
+  if ((a === 'sell' || a === 'topup') && !isOpen(ev, p)) return { err: CLOSED, closed: true };
   if ((a === 'sell' || a === 'topup') && ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
@@ -68,16 +73,18 @@ function barAct(ev, key, a, d) {
 /* ----- animateur ----- */
 function host(ev, a, d) {
   const w = cfg(ev); d = d || {};
-  if (a === 'wallet.set') { if ('on' in d) w.on = !!d.on; if ('start' in d) w.start = Math.max(0, Math.min(1000, Math.round(+d.start || 0))); if ('barTopup' in d) w.barTopup = !!d.barTopup; return { ok: true }; }
-  if (a === 'wallet.staffAdd') { const name = String(d.name || '').trim().slice(0, 30); if (!name) return { err: 'Donne un nom à cet accès (ex : Marie – bar 1)' }; if (w.staff.length >= 20) return { err: '20 accès maximum' }; w.staff.push({ id: rs(3), name, key: rs(14), topup: d.topup !== false, manager: !!d.manager, on: true }); return { ok: true }; }
+  if (a === 'wallet.set') { if ('on' in d) w.on = !!d.on; if ('start' in d) w.start = Math.max(0, Math.min(1000, Math.round(+d.start || 0))); if ('barTopup' in d) w.barTopup = !!d.barTopup; if ('manual' in d) { w.manual = !!d.manual; allPlayers(ev).forEach((p) => { if (p.jt != null && p.wOpen == null) p.wOpen = true; }); } return { ok: true }; }
+  if (a === 'wallet.open') { const p = ev.players[d.pid]; if (!p) return { err: 'Invité inconnu' }; return openW(ev, p, 'animateur'); }
+  if (a === 'wallet.openAll') { let n = 0; allPlayers(ev).filter((p) => !p.kicked).forEach((p) => { ensure(ev, p); if (p.wOpen === false) { openW(ev, p, 'animateur'); n++; } }); return { ok: true, n }; }
+  if (a === 'wallet.staffAdd') { const name = String(d.name || '').trim().slice(0, 30); if (!name) return { err: 'Donne un nom à cet accès (ex : Marie – bar 1)' }; if (w.staff.length >= 20) return { err: '20 accès maximum' }; w.staff.push({ id: rs(3), name, key: rs(14), topup: d.topup !== false, create: d.create !== undefined ? !!d.create : d.topup !== false, manager: !!d.manager, on: true }); return { ok: true }; }
   if (a === 'wallet.staffDel') { w.staff = w.staff.filter((s) => s.id !== d.id); return { ok: true }; }
   if (a === 'wallet.staffKey') { const s = w.staff.find((x) => x.id === d.id); if (!s) return { err: 'Inconnu' }; s.key = rs(14); return { ok: true }; }
-  if (a === 'wallet.staffSet') { const s = w.staff.find((x) => x.id === d.id); if (!s) return { err: 'Inconnu' }; if ('topup' in d) s.topup = !!d.topup; if ('manager' in d) s.manager = !!d.manager; if ('on' in d) s.on = !!d.on; if (d.name) s.name = String(d.name).slice(0, 30); return { ok: true }; }
-  if (a === 'wallet.credit') { const p = ev.players[d.pid]; if (!p) return { err: 'Invité inconnu' }; return credit(ev, p, d.n, d.why || 'Crédit par l\'animateur', 'animateur'); }
+  if (a === 'wallet.staffSet') { const s = w.staff.find((x) => x.id === d.id); if (!s) return { err: 'Inconnu' }; if ('topup' in d) s.topup = !!d.topup; if ('create' in d) s.create = !!d.create; if ('manager' in d) s.manager = !!d.manager; if ('on' in d) s.on = !!d.on; if (d.name) s.name = String(d.name).slice(0, 30); return { ok: true }; }
+  if (a === 'wallet.credit') { const p = ev.players[d.pid]; if (!p) return { err: 'Invité inconnu' }; ensure(ev, p); if (p.wOpen === false && cfg(ev).manual) openW(ev, p, 'animateur'); return credit(ev, p, d.n, d.why || 'Crédit par l\'animateur', 'animateur'); }
   if (a === 'wallet.reqOk' || a === 'wallet.reqNo') return decide(ev, d.id, a === 'wallet.reqOk', 'animateur');
   if (a === 'wallet.settle' || a === 'wallet.settleAll') { const how = d.how === 'donate' ? 'donate' : 'refund'; const list = a === 'wallet.settle' ? [ev.players[d.pid]].filter(Boolean) : allPlayers(ev).filter((p) => p.jt > 0); let n = 0, tot = 0; list.forEach((p) => { ensure(ev, p); if (p.jt <= 0) return; const j = p.jt; p.jt = 0; addLog(ev, p, -j, how === 'donate' ? 'Don des jetons restants' : 'Jetons remboursés', 'animateur'); w.log[w.log.length - 1].cancel = true; (w.settled || (w.settled = {}))[p.id] = { how, n: j, t: now() }; n++; tot += j; }); return { ok: true, n, tot }; }
   if (a === 'wallet.clearConflicts') { w.conflicts = []; return { ok: true }; }
-  if (a === 'wallet.creditAll') { const n = Math.round(+d.n || 0); if (!n) return { err: 'Nombre invalide' }; allPlayers(ev).filter((p) => !p.kicked).forEach((p) => { ensure(ev, p); if (p.jt + n >= 0) { p.jt += n; addLog(ev, p, n, d.why || 'Crédit pour tous', 'animateur'); } }); return { ok: true }; }
+  if (a === 'wallet.creditAll') { const n = Math.round(+d.n || 0); if (!n) return { err: 'Nombre invalide' }; allPlayers(ev).filter((p) => !p.kicked).forEach((p) => { ensure(ev, p); if (isOpen(ev, p) && p.jt + n >= 0) { p.jt += n; addLog(ev, p, n, d.why || 'Crédit pour tous', 'animateur'); } }); return { ok: true }; }
   return { err: 'Action inconnue' };
 }
 function closing(ev) {
@@ -91,9 +98,9 @@ function closing(ev) {
 function hostData(ev) {
   const w = cfg(ev), ps = allPlayers(ev).filter((p) => !p.kicked); ps.forEach((p) => ensure(ev, p));
   const spent = w.log.filter((x) => x.item && x.d < 0 && !x.undone).reduce((a, x) => a - x.d, 0), given = w.log.filter((x) => x.d > 0).reduce((a, x) => a + x.d, 0);
-  const sales = (ev.bar && ev.bar.sales) || []; return { on: w.on, start: w.start, staff: w.staff.map((s) => ({ id: s.id, name: s.name, key: s.key, topup: !!s.topup, manager: !!s.manager, on: s.on !== false, n: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.qty, 0), jt: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.jt, 0) })), closing: closing(ev), conflicts: (w.conflicts || []).slice(-20).reverse(), alerts: stockAlerts(ev), reqs: w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)), spent, given, left: ps.reduce((a, p) => a + (p.jt || 0), 0), players: ps.map(info), log: w.log.slice(-40).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
+  const sales = (ev.bar && ev.bar.sales) || []; return { on: w.on, start: w.start, manual: !!w.manual, staff: w.staff.map((s) => ({ id: s.id, name: s.name, key: s.key, topup: !!s.topup, create: s.create === undefined ? !!s.topup : !!s.create, manager: !!s.manager, on: s.on !== false, n: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.qty, 0), jt: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.jt, 0) })), closing: closing(ev), conflicts: (w.conflicts || []).slice(-20).reverse(), alerts: stockAlerts(ev), reqs: w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)), spent, given, left: ps.reduce((a, p) => a + (p.jt || 0), 0), players: ps.map(info), log: w.log.slice(-40).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function playerView(ev, p) {
-  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); return { bal: p.jt || 0, wid: p.wid, hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
+  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); return { open: isOpen(ev, p), bal: p.jt || 0, wid: p.wid, hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
 }
-module.exports = { ensure, credit, find, barSnap, barAct, host, hostData, playerView, cfg };
+module.exports = { open: openW, ensure, credit, find, barSnap, barAct, host, hostData, playerView, cfg };

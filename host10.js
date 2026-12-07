@@ -286,6 +286,16 @@
     box.appendChild(el('div', 'small muted', "Automatique avec VirtualDJ : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README). Le titre s'affiche sur l'écran projeté et sur les téléphones, et coche « joué » la demande de morceau correspondante."));
     return sect('🔊 Musique en cours (VirtualDJ)', box);
   }
+  function rewardCard() {
+    const box = el('div'), jt = input('rw_jt', 'Jetons', { type: 'number', min: 1, v: 2 }); jt.style.width = '5em';
+    box.appendChild(el('div', 'small muted', "Toi seul décides : coche les joueurs à récompenser, ou choisis une équipe entière. Si les portefeuilles sont en création manuelle, ils sont créés au passage."));
+    const to = teamOpts(); if (to.length) { const sel = el('select'); to.forEach(([v, l]) => { const o = el('option', null, l); o.value = v; sel.appendChild(o); }); box.appendChild(row(el('span', null, '👥 Équipe :'), sel, jt, el('span', null, 'jeton(s) à chaque membre'), btn('🏅 Récompenser l\'équipe', async () => { const r = await act('pts.convert', { mode: 'team', team: +sel.value, jt: +jt.value }); if (r && r.ok) A.toast(r.n + ' joueur(s) · ' + r.tot + ' jeton(s)'); else if (r && r.err) A.toast(r.err); }, 'ok'))); }
+    const pls = (HS().players || []).slice().sort((a, b) => b.score - a.score), chosen = new Set(), list = el('div'); list.style.cssText = 'max-height:14em;overflow:auto;margin:.4em 0';
+    pls.forEach((p) => { const lb = el('label'); lb.style.cssText = 'display:flex;gap:.5em;align-items:center;padding:.15em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.onchange = () => { cb.checked ? chosen.add(p.id) : chosen.delete(p.id); }; lb.append(cb, el('span', null, p.av + ' ' + p.name + ' · ' + p.score + ' pts')); list.appendChild(lb); });
+    if (pls.length) { box.appendChild(list); box.appendChild(row(el('span', null, '🙋 Joueurs cochés :'), el('span', 'small muted', 'avec'), btn('🏅 Récompenser les joueurs cochés', async () => { const r = await act('pts.convert', { mode: 'pick', pids: Array.from(chosen), jt: +jt.value }); if (r && r.ok) A.toast(r.n + ' joueur(s) · ' + r.tot + ' jeton(s)'); else if (r && r.err) A.toast(r.err); }, 'ok'))); box.appendChild(el('div', 'small muted', 'Le nombre de jetons est celui du champ ci-dessus.')); }
+    else box.appendChild(el('div', 'muted', 'Aucun joueur pour l\'instant.'));
+    return sect('🏅 Récompenser des joueurs ou une équipe (jetons)', box);
+  }
   /* ----- Direct : tuiles libres (déplacer / redimensionner), mémorisées sur cet ordinateur ----- */
   let editTiles = false; const TK = 'animo.tiles.v2';
   const loadT = (tab) => { try { return JSON.parse(localStorage.getItem(tab === 'live' ? TK : TK + '.' + tab) || '{}') || {}; } catch (e) { return {}; } };
@@ -367,5 +377,6 @@
   }
   const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [npCard(), tempoCard(), alertsCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard()].forEach((c) => c && root.appendChild(c)); relayout(root); };
   const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [screenLayoutCard(), teamsCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].forEach((c) => c && root.appendChild(c)); };
+  const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) root.appendChild(rewardCard()); };
   ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); try { gridify(root, tab); } catch (e) { /* mise en page par défaut */ } }; });
 })();

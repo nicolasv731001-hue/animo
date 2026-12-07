@@ -266,3 +266,4 @@ body.hostpage{height:auto!important;overflow:auto!important}
 @media(max-width:900px){.tgrid>.tile{grid-column:1/-1!important}}
 .hbody.livemode>.tgrid{display:grid!important;width:100%!important;vertical-align:initial}
 .hbody.tiles .tgrid>.tile{display:block!important;width:auto!important;margin:0!important}
+.hbody .big{font-size:1.5em;text-align:left;line-height:1.3}

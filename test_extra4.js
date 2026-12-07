@@ -51,3 +51,15 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
 { const e3 = S.newEvent('T'); const a = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() }, b2 = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() }; e3.players.a1 = a; e3.players.b1 = b2; e3.settings.invite = true; const it = S.mkItem('game', 'quiz'); it.rounds = [{ q: 'q', opts: ['1', '2'], correct: 0 }]; e3.program = [it]; S.startCur(e3, it); S.playerAction(e3, a, 'optin', { ok: true }); S.playerAction(e3, b2, 'optin', { ok: false });
   const sn = S.snapFor(e3, { role: 'host', perm: 'host', last: '' }); assert(sn.host.live.optin.yes.length === 1 && sn.host.live.optin.no[0].includes('Bob'), 'optin ' + JSON.stringify(sn.host.live.optin)); ok(S.hostAction(e3, 'settime', { secs: 33 }, H), 'settime'); S.hostAction(e3, 'g', { a: 'start' }, H); const st3 = e3.live.cur.st; assert(Math.round((st3.endsAt - Date.now()) / 1000) >= 32 && st3.total === 33, 'temps imposé ' + st3.total); assert(e3.program[0].cfg.timeForce === 33); }
 console.log('test_extra4 OK'); process.exit(0);
+{ const S2 = S, e7 = S2.newEvent('W7'), H7 = { role: 'host' }; const mk7 = (id, team) => { const p = { id, token: 't' + id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now(), team }; e7.players[id] = p; return p; };
+  const a7 = mk7('a7', 0), b7 = mk7('b7', 0), c7 = mk7('c7', 1); e7.settings.teams = 2;
+  assert(S2.hostAction(e7, 'wallet.set', { manual: true, start: 3 }, H7).ok); const d7 = mk7('d7', 1);
+  S2.hostAction(e7, 'wallet.creditAll', { n: 2 }, H7); assert(!d7.jt, 'creditAll saute les portefeuilles non créés');
+  assert(S2.hostAction(e7, 'wallet.credit', { pid: 'd7', n: 1 }, H7).ok && d7.jt === 4 && d7.wOpen === true, 'crédit animateur crée le portefeuille ' + d7.jt);
+  const sf = S2.hostAction(e7, 'wallet.staffAdd', { name: 'Bar', topup: true, create: false }, H7); const key = e7.wallet.staff[0].key; const W7 = require('./wallet');
+  const r1 = W7.barAct(e7, key, 'open', { pid: 'c7' }); assert(r1.err, 'accès sans droit de création refusé');
+  const r0 = W7.barAct(e7, key, 'topup', { pid: 'c7', n: 2 }); assert(r0.err, 'recharge sur portefeuille non créé refusée');
+  S2.hostAction(e7, 'wallet.staffSet', { id: e7.wallet.staff[0].id, create: true }, H7); const r2 = W7.barAct(e7, key, 'open', { pid: 'c7' }); assert(r2.ok && c7.wOpen === true && c7.jt === 3, 'création par accès autorisé ' + JSON.stringify(r2));
+  assert(W7.barAct(e7, key, 'topup', { pid: 'c7', n: 2 }).ok && c7.jt === 5);
+  const mk8 = mk7('e8', 1); const rt = S2.hostAction(e7, 'pts.convert', { mode: 'team', team: 1, jt: 2 }, H7); assert(rt.ok && rt.n === 3 && mk8.jt === 5 && mk8.wOpen === true, 'récompense équipe ' + JSON.stringify(rt));
+  const rp = S2.hostAction(e7, 'pts.convert', { mode: 'pick', pids: ['a7', 'b7'], jt: 4 }, H7); assert(rp.ok && rp.n === 2 && a7.jt === 7, 'récompense joueurs cochés ' + JSON.stringify(rp)); }
