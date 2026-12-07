@@ -267,3 +267,17 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .hbody.livemode>.tgrid{display:grid!important;width:100%!important;vertical-align:initial}
 .hbody.tiles .tgrid>.tile{display:block!important;width:auto!important;margin:0!important}
 .hbody .big{font-size:1.5em;text-align:left;line-height:1.3}
+
+.tgrid [title="Glisser pour déplacer"]{display:none!important}
+.tgrid.editing>.tile{outline:1px dashed transparent}.tgrid.editing>.tile:hover{outline:2px dashed var(--ac2,#a855f7);outline-offset:2px}
+.tmove{font-size:.7em!important;padding:.1em .6em!important;margin:0 0 .25em!important;opacity:.75}.tgrid>.tile:hover .tmove{opacity:1}
+.tsize{opacity:.7}.tgrid>.tile:hover .tsize{opacity:1}
+
+/* ===== Mise en page libre (tuiles placées où on veut) ===== */
+.tcanvas{position:relative;width:100%;min-height:200px}
+.tcanvas>.tile{position:absolute;margin:0!important;box-sizing:border-box;display:block!important;overflow-wrap:anywhere}
+.tcanvas>.tile.regie{position:absolute}
+.tcanvas>.tile:hover{z-index:20}
+.tmove{touch-action:none}
+@media(max-width:900px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
+.tcanvas>.tile{background-color:var(--bgs,#1b1740)!important;background-image:linear-gradient(var(--card,rgba(255,255,255,.08)),var(--card,rgba(255,255,255,.08)))!important}

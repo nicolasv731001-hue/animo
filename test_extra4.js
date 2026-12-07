@@ -63,3 +63,9 @@ console.log('test_extra4 OK'); process.exit(0);
   assert(W7.barAct(e7, key, 'topup', { pid: 'c7', n: 2 }).ok && c7.jt === 5);
   const mk8 = mk7('e8', 1); const rt = S2.hostAction(e7, 'pts.convert', { mode: 'team', team: 1, jt: 2 }, H7); assert(rt.ok && rt.n === 3 && mk8.jt === 5 && mk8.wOpen === true, 'récompense équipe ' + JSON.stringify(rt));
   const rp = S2.hostAction(e7, 'pts.convert', { mode: 'pick', pids: ['a7', 'b7'], jt: 4 }, H7); assert(rp.ok && rp.n === 2 && a7.jt === 7, 'récompense joueurs cochés ' + JSON.stringify(rp)); }
+{ const e9 = S.newEvent('W9'), H9 = { role: 'host' }; const W9 = require('./wallet'); S.hostAction(e9, 'wallet.set', { manual: true, start: 2 }, H9);
+  const r = S.hostAction(e9, 'wallet.person', { name: 'Marcel' }, H9); assert(r.ok && r.person.name === 'Marcel' && r.person.open && r.person.bal === 2 && r.person.walkin, 'personne créée ' + JSON.stringify(r));
+  assert(S.hostAction(e9, 'wallet.person', { name: 'marcel' }, H9).err, 'doublon refusé'); assert(S.hostAction(e9, 'wallet.person', { name: 'a' }, H9).err, 'nom trop court');
+  S.hostAction(e9, 'wallet.staffAdd', { name: 'Bar', topup: true, create: false }, H9); const k = e9.wallet.staff[0].key; assert(W9.barAct(e9, k, 'person', { name: 'Odile' }).err, 'accès sans droit refusé');
+  S.hostAction(e9, 'wallet.staffSet', { id: e9.wallet.staff[0].id, create: true }, H9); const r2 = W9.barAct(e9, k, 'person', { name: 'Odile' }); assert(r2.ok && r2.person.bal === 2, 'création par accès autorisé');
+  assert(W9.barAct(e9, k, 'topup', { pid: r2.person.pid, n: 3 }).ok && e9.players[r2.person.pid].jt === 5, 'recharge de la personne créée'); }

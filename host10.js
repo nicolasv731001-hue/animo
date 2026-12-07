@@ -297,35 +297,50 @@
     return sect('🏅 Récompenser des joueurs ou une équipe (jetons)', box);
   }
   /* ----- Direct : tuiles libres (déplacer / redimensionner), mémorisées sur cet ordinateur ----- */
-  let editTiles = false; const TK = 'animo.tiles.v2';
-  const loadT = (tab) => { try { return JSON.parse(localStorage.getItem(tab === 'live' ? TK : TK + '.' + tab) || '{}') || {}; } catch (e) { return {}; } };
-  const saveT = (tab, m) => { try { localStorage.setItem(tab === 'live' ? TK : TK + '.' + tab, JSON.stringify(m)); } catch (e) { /* ignore */ } };
-  const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴]\s*$/, '').trim() : '');
+  let editTiles = true; const TK = 'animo.tiles.v2';
+  const loadT = (tab) => { try { return JSON.parse(localStorage.getItem(TK + '.f.' + tab) || '{}') || {}; } catch (e) { return {}; } };
+  const saveT = (tab, m) => { try { localStorage.setItem(TK + '.f.' + tab, JSON.stringify(m)); } catch (e) { /* ignore */ } };
+  const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴▸]\s*$/, '').trim() : '');
+  /* Mise en page LIBRE : chaque tuile se place où on veut (x et largeur en % de la page, y et hauteur en px). */
   function tileGrid(root, tiles, tab) {
-    const M = loadT(tab), grid = el('div', 'tgrid' + (editTiles ? ' editing' : '')), bar = el('div', 'tbar');
-    bar.append(btn(editTiles ? '✔ Terminer la disposition' : '✥ Disposer les tuiles', () => { editTiles = !editTiles; window._H.paint(true); }, editTiles ? 'ok sm' : 'ghost sm'));
-    if (editTiles) bar.append(el('span', 'small muted', ' Glisse une tuile par sa poignée ⠿ pour la déplacer ; tire le coin ◢ pour changer sa taille. Double-clic sur ◢ = taille automatique.'), btn('↺ Disposition par défaut de cet onglet', () => { saveT(tab, {}); window._H.paint(true); }, 'ghost sm'));
-    root.textContent = ''; root.append(bar, grid);
+    if (root._tob) { root._tob.disconnect(); root._tob = null; }
+    const M = loadT(tab), cv = el('div', 'tcanvas'), bar = el('div', 'tbar');
+    bar.append(el('span', 'small muted', '✥ Glisse ⠿ pour placer une tuile où tu veux, tire le coin ◢ pour changer sa taille (double-clic sur ◢ = taille automatique).'), btn('↺ Disposition par défaut de cet onglet', () => { saveT(tab, {}); window._H.paint(true); }, 'ghost sm'));
+    root.textContent = ''; root.append(bar, cv);
+    tiles = tiles.filter((t) => !(t.node.tagName === 'BUTTON' && /Disposition par défaut/.test(t.node.textContent)));
     const seen = {}; tiles.forEach((t) => { if (seen[t.key]) t.key += '#' + (seen[t.key]++); else seen[t.key] = 1; });
-    const order = tiles.map((t, i) => ({ t, o: M[t.key] && M[t.key].o != null ? M[t.key].o : i })).sort((x, y) => x.o - y.o).map((x) => x.t);
-    const apply = (t) => { const c = M[t.key] || {}, n = t.node; n.style.gridColumn = 'span ' + Math.max(2, Math.min(12, c.w || t.dw)); if (c.h) { n.style.height = c.h + 'px'; n.style.overflow = 'auto'; } else { n.style.height = ''; n.style.overflow = ''; } };
-    const persistOrder = () => { Array.from(grid.children).forEach((n, i) => { const k = n._tk; M[k] = Object.assign(M[k] || {}, { o: i }); }); saveT(tab, M); };
-    order.forEach((t) => {
-      const n = t.node; n._tk = t.key; n.classList.add('tile'); apply(t); grid.appendChild(n);
-      if (!editTiles) return;
-      n.classList.add('tedit');
-      const mv = el('div', 'tmove', '⠿ ' + (t.key === 'regie' ? 'Régie' : t.key.slice(0, 28))); mv.draggable = true;
-      mv.ondragstart = (e) => { window._holdPaint = 1; n.classList.add('tdrag'); try { e.dataTransfer.setData('text/plain', t.key); e.dataTransfer.setDragImage(n, 20, 10); } catch (x) { /* */ } };
-      mv.ondragend = () => { n.classList.remove('tdrag'); window._holdPaint = 0; persistOrder(); };
-      n.ondragover = (e) => { const d = grid.querySelector('.tdrag'); if (!d || d === n) return; e.preventDefault(); const r = n.getBoundingClientRect(), after = (e.clientY - r.top) > r.height / 2 && (e.clientX - r.left) > r.width / 2 || e.clientY > r.bottom - 8; grid.insertBefore(d, after ? n.nextSibling : n); };
-      n.ondrop = (e) => e.preventDefault();
-      const rz = el('div', 'tsize', '◢');
-      rz.ondblclick = () => { if (M[t.key]) { delete M[t.key].w; delete M[t.key].h; } saveT(tab, M); apply(t); };
-      rz.onpointerdown = (e) => { e.preventDefault(); window._holdPaint = 1; rz.setPointerCapture(e.pointerId); const g = grid.getBoundingClientRect(), colw = (g.width + 10) / 12, r0 = n.getBoundingClientRect();
-        rz.onpointermove = (m) => { const w = Math.max(2, Math.min(12, Math.round((m.clientX - r0.left) / colw))), h = Math.max(70, Math.round(m.clientY - r0.top)); M[t.key] = Object.assign(M[t.key] || {}, { w, h }); apply(t); };
-        rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; saveT(tab, M); }; };
-      n.append(mv, rz);
+    const all = []; let stored = 0;
+    const fit = () => { let bt = 0; all.forEach((n) => { bt = Math.max(bt, (parseFloat(n.style.top) || 0) + n.offsetHeight); }); cv.style.height = Math.ceil(bt + 12) + 'px'; };
+    const put = (n) => { const c = M[n._tk]; if (!c) return; n.style.left = c.x + '%'; n.style.width = c.w + '%'; n.style.top = c.y + 'px'; if (c.h) { n.style.height = c.h + 'px'; n.style.overflow = 'auto'; } else { n.style.height = ''; n.style.overflow = ''; } };
+    const freeze = () => { const cw = cv.clientWidth || 1; all.forEach((n) => { const c = M[n._tk] || {}; M[n._tk] = { x: Math.round((n.offsetLeft / cw) * 1000) / 10, w: Math.round((n.offsetWidth / cw) * 1000) / 10, y: n.offsetTop, h: c.h || 0, z: c.z || 0 }; }); saveT(tab, M); };
+    const shelf = (list) => { /* placement automatique en rangées pour les tuiles sans position mémorisée */
+      let x = 0, y = all.reduce((m, n) => Math.max(m, n._placed ? n.offsetTop + n.offsetHeight + 12 : 0), 0), rowH = 0;
+      list.forEach((n) => { const w = n._dw; if (x + w > 100.1) { x = 0; y += rowH + 12; rowH = 0; } n.style.left = x + '%'; n.style.width = w + '%'; n.style.top = y + 'px'; n._placed = true; const h = n.offsetHeight; rowH = Math.max(rowH, h); x += w + 1; }); };
+    const addTile = (t) => {
+      const n = t.node; n._tk = t.key; n._dw = Math.max(20, Math.min(100, Math.round((t.dw || 6) * 100 / 12) - 1)); n.classList.add('tile', 'tedit'); n.style.position = 'absolute'; cv.appendChild(n); all.push(n);
+      const mv = el('div', 'tmove', '⠿ déplacer'), rz = el('div', 'tsize', '◢');
+      mv.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); mv.setPointerCapture(e.pointerId); window._holdPaint = 1; if (!Object.keys(M).length) freeze(); const cw = cv.clientWidth, sx = e.clientX, sy = e.clientY, x0 = n.offsetLeft, y0 = n.offsetTop; n.style.zIndex = 70; n.style.opacity = '.85';
+        mv.onpointermove = (m) => { const nx = Math.max(0, Math.min(cw - 60, x0 + m.clientX - sx)), ny = Math.max(0, y0 + m.clientY - sy); n.style.left = (Math.round(nx / cw * 1000) / 10) + '%'; n.style.top = Math.round(ny / 4) * 4 + 'px'; fit(); };
+        mv.onpointerup = () => { mv.onpointermove = null; mv.onpointerup = null; window._holdPaint = 0; n.style.zIndex = ''; n.style.opacity = ''; const c = M[n._tk] || {}; M[n._tk] = Object.assign(c, { x: parseFloat(n.style.left), y: parseInt(n.style.top, 10), w: parseFloat(n.style.width) || Math.round(n.offsetWidth / cw * 1000) / 10 }); freeze(); fit(); }; };
+      rz.ondblclick = () => { if (M[n._tk]) M[n._tk].h = 0; n.style.height = ''; n.style.overflow = ''; freeze(); fit(); };
+      rz.onpointerdown = (e) => { e.preventDefault(); window._holdPaint = 1; rz.setPointerCapture(e.pointerId); if (!Object.keys(M).length) freeze(); const cw = cv.clientWidth, r0 = n.getBoundingClientRect();
+        rz.onpointermove = (m) => { const w = Math.max(14, Math.min(100, (m.clientX - r0.left) / cw * 100)), h = Math.max(60, Math.round(m.clientY - r0.top)); n.style.width = Math.round(w * 10) / 10 + '%'; n.style.height = h + 'px'; n.style.overflow = 'auto'; fit(); };
+        rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; const c = M[n._tk] || {}; M[n._tk] = Object.assign(c, { w: parseFloat(n.style.width), h: parseInt(n.style.height, 10) }); freeze(); M[n._tk].h = parseInt(n.style.height, 10); saveT(tab, M); fit(); }; };
+      n.prepend(mv); n.append(rz);
+      if (M[t.key]) { put(n); n._placed = true; stored++; }
+    };
+    tiles.forEach(addTile);
+    const pending = all.filter((n) => !n._placed); shelf(pending); fit();
+    const ro = new ResizeObserver(() => fit()); all.forEach((n) => ro.observe(n)); root._ro && root._ro.disconnect(); root._ro = ro;
+    const ob = new MutationObserver(() => {
+      Array.from(root.children).forEach((k) => {
+        if (k === cv || k === bar) return;
+        if (k.tagName === 'BUTTON' && /Disposition par défaut/.test(k.textContent)) { k.remove(); return; }
+        let key = tileTitle(k) || ('x' + all.length); if (all.some((g) => g._tk === key)) key += '#' + all.length;
+        addTile({ key, node: k, dw: 6 }); const n = all[all.length - 1]; if (!n._placed) { shelf([n]); } ro.observe(n); fit();
+      });
     });
+    ob.observe(root, { childList: true }); root._tob = ob;
   }
   function relayout(root) {
     const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });

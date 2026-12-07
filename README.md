@@ -159,7 +159,7 @@ Points par niveau : dans les mêmes réglages, « ⭐ Points d'une question FACI
 Dans la carte Régie, la liste des réponses des joueurs (✅/❌, réponse, temps de réponse) s'affiche en direct, plus les joueurs en ligne qui n'ont pas encore répondu. Visible seulement par l'animateur. Dans l'éditeur de questions, les boutons Ajouter / Importer CSV / Modèle / Enregistrer sont dans une colonne fixe à droite (en barre fixe en bas sur téléphone).
 
 ## Direct : tuiles libres
-Bouton « ✥ Disposer les tuiles » en haut de l'onglet Direct : glisse une tuile par sa poignée ⠿ pour la déplacer, tire le coin ◢ pour changer sa largeur (grille de 12 colonnes) et sa hauteur ; double-clic sur ◢ = taille automatique ; « ↺ Disposition par défaut » remet tout à zéro. La disposition est mémorisée dans le navigateur de l'ordinateur de l'animateur.
+Chaque tuile a en permanence sa poignée ⠿ (déplacer) et son coin ◢ (taille) : glisse une tuile par sa poignée ⠿ pour la déplacer, tire le coin ◢ pour changer sa largeur (grille de 12 colonnes) et sa hauteur ; double-clic sur ◢ = taille automatique ; « ↺ Disposition par défaut » remet tout à zéro. La disposition est mémorisée dans le navigateur de l'ordinateur de l'animateur.
 
 Tuiles libres : la disposition (« ✥ Disposer les tuiles ») est disponible sur TOUS les onglets de l'animateur (Direct, Jour J, Programme, Sport, Buvette, Soirée, Résultats) ; chaque onglet garde sa propre disposition.
 
@@ -168,3 +168,8 @@ Buvette : « 🖨 Imprimer les QR de tous les accès » (une carte par personne 
 ## Portefeuilles : création manuelle + récompenses ciblées
 - Buvette → Portefeuille : case « Création manuelle » : un invité n'a pas de portefeuille tant que l'animateur ou un accès buvette autorisé (« Création de portefeuille : oui ») ne l'a pas créé (bouton 🆕 Créer, ou « Créer tous les portefeuilles »). Les jetons offerts à l'arrivée sont donnés à la création. Sur la page buvette, une personne sans portefeuille affiche « 🆕 Créer le portefeuille ». Le téléphone de l'invité indique que le portefeuille n'est pas encore créé. Les crédits « pour tous » et les conversions de points sautent les portefeuilles non créés.
 - Nouvelle tuile « 🏅 Récompenser des joueurs ou une équipe (jetons) » : tu coches les joueurs, ou tu choisis une équipe entière. La tuile « Points → jetons » (par points / top N) reste inchangée.
+
+## Créer une personne + son portefeuille
+Buvette → Portefeuille : « 🧑 Créer une personne et son portefeuille » (prénom, mineur ou non) : crée tout de suite un invité sans téléphone, avec son portefeuille et son n° de ticket, puis propose d'imprimer sa carte (QR). Les accès buvette autorisés (« Création de portefeuille : oui ») ont la même option sur leur page (« Personne sans portefeuille ? Crée-la ici »). Bouton 🖨 sur chaque invité de la liste pour imprimer sa carte portefeuille.
+
+Mise en page libre (v2) : sur tous les onglets de l'animateur, chaque tuile se place où tu veux (glisser ⠿, position libre au pixel près) et se redimensionne avec le coin ◢ (largeur et hauteur libres). La disposition est mémorisée par onglet dans le navigateur ; sur petit écran (< 900 px) les tuiles s'empilent.
