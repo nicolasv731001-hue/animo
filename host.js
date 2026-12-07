@@ -79,7 +79,7 @@
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
     const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; TABS.forEach(([k, l]) => { if (ME.role !== 'host' && (k === 'prog' || k === 'setup')) { if (k === 'setup') return; } const b = el('button', k === TAB ? 'on' : '', l); b.onclick = () => { TAB = k; A.store.set('htab', k); drawFrame(); paint(true); }; tabs.appendChild(b); });
-    app.appendChild(tabs); BODY = el('div'); app.appendChild(BODY);
+    app.appendChild(tabs); BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
   }
   let lastKey = '';
   function paint(force) {
@@ -88,8 +88,27 @@
     if (!force && key === lastKey) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
     lastKey = key; BODY.textContent = '';
-    window._V[TAB](BODY);
+    window._V[TAB](BODY); fitSoon();
   }
+  /* ---------- Ajustement automatique : tuiles en colonnes + zoom, sans défilement ---------- */
+  let fitT = 0; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitHost, 60); };
+  function fitHost() {
+    const B = BODY; if (!B || !B.isConnected) return;
+    const top = B.getBoundingClientRect().top, availH = Math.max(150, innerHeight - top - 6), availW = B.parentElement.clientWidth - 2;
+    let best = null;
+    for (let n = 1; n <= 6; n++) {
+      let z = 1; B.style.columnCount = n;
+      for (let k = 0; k < 3; k++) { B.style.zoom = z; B.style.width = (availW / z) + 'px'; const h = B.scrollHeight; z = Math.max(0.4, Math.min(1, availH / Math.max(h, 1))); }
+      B.style.zoom = z; B.style.width = (availW / z) + 'px'; const colW = (availW / z) / n, over = B.scrollHeight * z > availH + 2;
+      if (colW < 250) continue; const sc = z - (over ? 1 : 0) - n * 0.002;
+      if (!best || sc > best.sc) best = { n, z, sc };
+    }
+    if (!best) best = { n: 1, z: 1, sc: 0 };
+    B.style.columnCount = best.n; B.style.zoom = best.z; B.style.width = (availW / best.z) + 'px';
+    document.querySelectorAll('.modal .box').forEach((bx) => { bx.style.zoom = 1; const k = Math.max(0.5, Math.min(1, innerHeight * 0.9 / Math.max(bx.scrollHeight, 1))); bx.style.zoom = k; });
+  }
+  addEventListener('resize', fitSoon); setInterval(fitSoon, 2500);
+
   const ro = () => ME.role !== 'host';
   window._H = { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
   window._V = {};

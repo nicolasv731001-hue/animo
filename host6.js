@@ -24,8 +24,15 @@
     return sect('🧭 Assistant : et maintenant ?', box);
   }
   const wrap = (x) => { x.style.cssText += ';max-width:46em;margin:.8em auto'; return x; };
-  const jj0 = V.jj; V.jj = (root) => { const a = assistCard(); if (a) root.appendChild(wrap(a)); jj0(root); root.appendChild(wrap(goalsCard())); };
-  const live0 = V.live; V.live = (root) => { live0(root); const a = assistCard(); if (a) root.appendChild(a); root.appendChild(goalsCard()); };
+  function qrCard() {
+    const h = HS(), box = el('div'), cur = h.lobby === 'qr', sp = (h.qrSp) || 'none';
+    const sps = select('qsp', [['none', 'Sans sponsors'], ['top', 'Sponsors en bandeau haut'], ['bottom', 'Sponsors en bandeau bas'], ['both', 'Bandeaux haut et bas']], { v: sp, on: (v) => H('qr.opts', { sp: v }) });
+    box.append(sps, row(btn(cur ? '✔ Écran QR affiché — revenir' : '📱 Afficher l\'écran QR seul', () => H('lobby', { mode: cur ? 'join' : 'qr' }), cur ? 'ghost' : 'ok'), btn('🏆 Classement', () => H('lobby', { mode: 'ranking' }), 'ghost sm')));
+    box.appendChild(el('div', 'small muted', 'Plein écran : seulement le QR code pour rejoindre (visible quand aucun jeu n\'est en cours). Les sponsors se règlent dans l\'onglet Soirée.'));
+    return sect('📱 Écran QR seul', box);
+  }
+  const jj0 = V.jj; V.jj = (root) => { const a = assistCard(); if (a) root.appendChild(wrap(a)); jj0(root); root.appendChild(wrap(qrCard())); root.appendChild(wrap(goalsCard())); };
+  const live0 = V.live; V.live = (root) => { live0(root); root.appendChild(qrCard()); const a = assistCard(); if (a) root.appendChild(a); root.appendChild(goalsCard()); };
 
   /* ---------- Récap PDF (impression navigateur → « Enregistrer en PDF ») ---------- */
   function recapPdf() {

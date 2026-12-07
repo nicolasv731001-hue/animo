@@ -36,7 +36,7 @@
 
   /* ---------- stockage ---------- */
   let STO = null; (async () => { try { STO = await A.api('/api/storage'); window._H.paint(true); } catch (e) { /* */ } })();
-  const stoBanner = () => STO && STO.warn ? Object.assign(el('div', 'fb ko', '⚠️ ' + STO.warn), { style: 'margin-bottom:.8em' }) : null;
+  const stoBanner = () => STO && STO.warn ? Object.assign(el('div', 'fb ko', '⚠️ ' + STO.warn), { style: 'margin-bottom:.8em' }) : (STO && STO.info ? Object.assign(el('div', 'fb ok', '✅ ' + STO.info), { style: 'margin-bottom:.8em;font-weight:600;font-size:.9em' }) : null);
 
   /* ---------- Direct : bandeaux + morceaux ---------- */
   const live0 = V.live;

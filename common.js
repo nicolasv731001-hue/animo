@@ -60,7 +60,10 @@
   A.theme = (id) => {
     const t = (C.THEMES || []).find((x) => x.id === id) || (C.THEMES || [])[0]; if (!t) return;
     if (A._theme === t.id) return; A._theme = t.id;
-    const r = document.documentElement.style; Object.entries(t.v).forEach(([k, v]) => r.setProperty('--' + k, v));
+    const r = document.documentElement.style; r.removeProperty('--hfont'); Object.entries(t.v).forEach(([k, v]) => r.setProperty('--' + k, v));
+    const hx = (s) => { const m = /#([0-9a-f]{6})/i.exec(s || ''); return m ? m[1] : '808080'; }, lu = (h) => { const q = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, crr = (a, b) => (Math.max(lu(a), lu(b)) + 0.05) / (Math.min(lu(a), lu(b)) + 0.05);
+    const pickOn = (list) => (Math.min(...list.map((h) => crr('ffffff', h))) >= Math.min(...list.map((h) => crr('000000', h))) ? '#ffffff' : '#111111'); const A1 = hx(t.v.ac), A2 = hx(t.v.ac2);
+    r.setProperty('--on', pickOn([A1])); r.setProperty('--on2', pickOn([A1, A2])); r.setProperty('--on3', pickOn([A2]));
     const m = /#[0-9a-f]{6}/i.exec(t.v.bg); r.setProperty('--bgs', m ? m[0] : t.dark ? '#111' : '#eee'); r.colorScheme = t.dark ? 'dark' : 'light';
     let d = $('.deco'); if (!d) { d = el('div', 'deco'); document.body.prepend(d); } d.textContent = '';
     for (let i = 0; i < 14; i++) { const s = el('span', null, t.deco[i % t.deco.length]); s.style.left = (i * 7.3 + Math.random() * 5) % 100 + '%'; s.style.animationDuration = 18 + Math.random() * 22 + 's'; s.style.animationDelay = -Math.random() * 30 + 's'; s.style.fontSize = 1.8 + Math.random() * 2.4 + 'rem'; d.appendChild(s); }
@@ -82,7 +85,35 @@
     whoosh: (t) => { noise(t, 0.5, 0.25, 600); tone(300, t, 0.5, 'sine', 0.08, 1200); },
     countdown: (t) => { [0, 1, 2].forEach((i) => tone(880, t + i, 0.15, 'square', 0.2)); tone(1320, t + 3, 0.6, 'square', 0.25); },
     cash: (t) => { tone(1568, t, 0.1, 'square', 0.2); tone(2093, t + 0.08, 0.5, 'square', 0.2); noise(t + 0.1, 0.3, 0.08, 4000); },
-    laser: (t) => { tone(1800, t, 0.35, 'sawtooth', 0.2, 150); tone(1500, t + 0.4, 0.35, 'sawtooth', 0.2, 100); }
+    laser: (t) => { tone(1800, t, 0.35, 'sawtooth', 0.2, 150); tone(1500, t + 0.4, 0.35, 'sawtooth', 0.2, 100); },
+    champagne: (t) => { noise(t, 0.08, 0.5, 300); tone(180, t, 0.12, 'sine', 0.4, 60); noise(t + 0.12, 0.9, 0.12, 5000); },
+    fireworks: (t) => { [0, 0.5, 1.1, 1.5].forEach((d, i) => { tone(900 + i * 150, t + d, 0.35, 'sine', 0.12, 200); noise(t + d + 0.35, 0.35, 0.25, 200); for (let k = 0; k < 14; k++) noise(t + d + 0.45 + Math.random() * 0.5, 0.05, 0.06, 4000); }); },
+    newyear: (t) => { for (let i = 0; i < 12; i++) { tone(392, t + i * 0.45, 0.9, 'sine', 0.2); tone(784, t + i * 0.45, 0.6, 'sine', 0.08); } },
+    whistle: (t) => { tone(2800, t, 0.12, 'sine', 0.25); tone(3000, t + 0.14, 0.5, 'sine', 0.25, 2700); },
+    goal: (t) => { SYN.airhorn(t); SYN.applause(t + 0.3); },
+    charge: (t) => { [392, 523, 659, 784, 659, 784].forEach((f, i) => tone(f, t + i * 0.12, i === 5 ? 0.5 : 0.11, 'sawtooth', 0.2)); },
+    harp: (t) => { [523, 587, 659, 784, 880, 1047, 1175, 1319].forEach((f, i) => tone(f, t + i * 0.07, 0.8, 'sine', 0.16)); },
+    sparkle: (t) => { for (let i = 0; i < 9; i++) tone(1800 + Math.random() * 2500, t + i * 0.06, 0.15, 'sine', 0.1); },
+    levelup: (t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.09, 0.15, 'square', 0.15)); tone(1568, t + 0.5, 0.5, 'square', 0.15); },
+    coin: (t) => { tone(988, t, 0.08, 'square', 0.18); tone(1319, t + 0.08, 0.45, 'square', 0.18); },
+    correct: (t) => { tone(784, t, 0.12, 'triangle', 0.25); tone(1047, t + 0.12, 0.35, 'triangle', 0.25); },
+    wrong: (t) => { tone(220, t, 0.18, 'sawtooth', 0.25); tone(165, t + 0.18, 0.4, 'sawtooth', 0.25); },
+    boing: (t) => { tone(200, t, 0.5, 'sine', 0.35, 700); tone(700, t + 0.5, 0.3, 'sine', 0.2, 250); },
+    pop: (t) => { tone(500, t, 0.08, 'sine', 0.35, 1200); },
+    siren: (t) => { for (let i = 0; i < 3; i++) { tone(600, t + i * 0.7, 0.35, 'sawtooth', 0.18, 1000); tone(1000, t + i * 0.7 + 0.35, 0.35, 'sawtooth', 0.18, 600); } },
+    bell: (t) => { tone(1568, t, 0.9, 'sine', 0.25); tone(3136, t, 0.5, 'sine', 0.08); },
+    sleigh: (t) => { for (let i = 0; i < 14; i++) { tone(3000 + (i % 3) * 400, t + i * 0.07, 0.12, 'triangle', 0.08); noise(t + i * 0.07, 0.05, 0.05, 6000); } },
+    spooky: (t) => { tone(220, t, 1.2, 'sine', 0.22, 160); tone(233, t, 1.2, 'sine', 0.2, 170); tone(740, t + 0.6, 0.8, 'triangle', 0.08, 500); },
+    heartbeat: (t) => { [0, 0.18, 0.9, 1.08, 1.8, 1.98].forEach((d) => tone(70, t + d, 0.12, 'sine', 0.5, 45)); },
+    kiss: (t) => { tone(1500, t, 0.07, 'sine', 0.3, 2400); noise(t + 0.07, 0.05, 0.1, 3000); },
+    gong: (t) => { tone(98, t, 2.2, 'sine', 0.4); tone(147, t, 2, 'sine', 0.2); tone(205, t, 1.6, 'triangle', 0.1); noise(t, 0.3, 0.15, 800); },
+    swoosh: (t) => { for (let i = 0; i < 14; i++) tone(300 * Math.pow(1.12, i), t + i * 0.035, 0.12, 'triangle', 0.12); },
+    boo: (t) => { for (let i = 0; i < 4; i++) tone(150 + i * 12, t + i * 0.05, 1, 'sawtooth', 0.08, 110); noise(t, 1, 0.05, 300); },
+    cheer: (t) => { SYN.applause(t); [523, 659, 784].forEach((f, i) => tone(f * 2, t + i * 0.1, 0.5, 'triangle', 0.08)); },
+    rimshot: (t) => { tone(200, t, 0.1, 'triangle', 0.4, 120); tone(200, t + 0.15, 0.1, 'triangle', 0.4, 120); noise(t + 0.45, 0.4, 0.3, 5000); tone(80, t + 0.45, 0.2, 'sine', 0.4); },
+    jingle: (t) => { [523, 659, 523, 784, 659, 1047].forEach((f, i) => tone(f, t + i * 0.13, 0.2, 'triangle', 0.2)); },
+    robot: (t) => { [400, 300, 500, 250, 450].forEach((f, i) => tone(f, t + i * 0.1, 0.09, 'square', 0.12)); },
+    alarm: (t) => { for (let i = 0; i < 8; i++) tone(i % 2 ? 1200 : 900, t + i * 0.14, 0.12, 'square', 0.2); }
   };
   A.sound = (id) => { try { if (localStorage.getItem('animo.mute') === '1') return; A.unlock(); if (AC && SYN[id]) SYN[id](AC.currentTime + 0.02); } catch (e) { /* */ } };
   A.playSrc = (src) => { try { const a = new Audio(src); a.play().catch(() => { /* */ }); return a; } catch (e) { return null; } };
@@ -157,11 +188,14 @@
       });
     },
     options(b, role) {
-      const d = el('div', 'opts'), local = b.key && localSt[b.key];
-      (b.items || []).forEach((it) => {
-        const o = el('div', 'opt' + (b.pick && b.sel == null ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.state ? ' ' + it.state : ''));
+      const d = el('div', 'opts kh n' + Math.min((b.items || []).length, 6)), local = b.key && localSt[b.key], SH = ['▲', '◆', '●', '■', '★', '⬣'];
+      const tfm = (b.items || []).length === 2 && (b.items || []).every((x) => /^(vrai|faux|oui|non)$/i.test(String(x.label || '').trim())), tfIdx = (it, ix) => (tfm ? (/^(vrai|oui)$/i.test(String(it.label).trim()) ? 1 : 0) : ix);
+      if (tfm) d.classList.add('tf');
+      (b.items || []).forEach((it, ix0) => {
+        const ix = tfIdx(it, ix0);
+        const o = el('div', 'opt k' + (ix % 6) + (b.pick && b.sel == null ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.state ? ' ' + it.state : '') + (b.sel != null && b.sel !== it.k && !it.state ? ' dim' : ''));
         if (b.bars && it.pct != null) { const bar = el('div', 'bar'); bar.style.width = it.pct + '%'; o.appendChild(bar); }
-        o.append(el('span', 'l', it.letter || ''), it.av ? el('span', null, it.av) : '', el('span', null, it.label));
+        o.append(el('span', 'l', SH[ix % 6]), it.av ? el('span', null, it.av) : '', el('span', null, it.label));
         if (it.count != null) o.appendChild(el('span', 'cnt', it.count + (it.pct != null ? ' · ' + it.pct + '%' : '')));
         if (b.pick && b.sel == null && !b.locked) o.onclick = () => { d.querySelectorAll('.opt').forEach((x) => { x.classList.remove('pick'); x.onclick = null; }); o.classList.add('sel'); send(b.send, Object.assign({ i: it.k }, b.ctx)); };
         d.appendChild(o);

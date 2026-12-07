@@ -46,9 +46,9 @@
     const sb = el('div', 'btnrow'); C.SOUNDS.forEach((s) => sb.appendChild(btn(s.emoji + ' ' + s.name, () => H('bcast', { kind: 'sound', sound: s.id, to: D.bmt || 'all' }), 'ghost sm')));
     right.appendChild(sect('🔊 Envoyer un son', sb, row(filePick('🎵 Mon propre son (mp3…)', 'audio/*', async (f) => { const r = await A.upload(f, { kind: 'host', e: CODE() }); await H('bcast', { kind: 'sound', src: r.src, to: D.bmt || 'all' }); }, ''))));
     // emojis
-    const eb = el('div', 'btnrow'); ['👏','❤️','😂','🔥','🎉','😮','👍','🥳','🍺','🎶','💃','🏆','⚽','🚀'].forEach((e) => eb.appendChild(btn(e, () => H('emoji', { e, n: +(D.emn || 8) }), 'ghost sm')));
+    const ecat = select('emc', C.EMOJI_CATS.map((c) => [c.id, c.name]), { on: () => window._H.paint(true) }), eb = el('div', 'btnrow'); ((C.EMOJI_CATS.find((c) => c.id === D.emc) || C.EMOJI_CATS[0]).list).forEach((e) => eb.appendChild(btn(e, () => H('emoji', { e, n: +(D.emn || 8) }), 'ghost sm')));
     const emi = input('emx', 'Ou tape tes emojis…', { v: '' }), emn = input('emn', 'Nombre', { type: 'number', v: D.emn || 8 });
-    right.appendChild(sect('😀 Envoyer des emojis (pluie sur tous les écrans)', eb, row(emi, emn, btn('Envoyer', () => { if (emi.value.trim()) H('emoji', { e: emi.value.trim(), n: +emn.value || 8 }); }, ''))));
+    right.appendChild(sect('😀 Envoyer des emojis (pluie sur tous les écrans)', ecat, eb, row(emi, emn, btn('Envoyer', () => { if (emi.value.trim()) H('emoji', { e: emi.value.trim(), n: +emn.value || 8 }); }, ''))));
     // défilement
     const T = h.ticker || {}, tx = input('tk', 'Texte qui défile (ex : Merci à nos sponsors !)', { v: T.text || '' }), tsp = input('tks', 'Vitesse', { type: 'number', v: T.speed || 60 }), tto = select('tkt', [['all', 'Écran + téléphones'], ['screen', 'Écran seul']], { v: T.to || 'all' }), tcol = input('tkc', 'Couleur du texte', { type: 'color', v: T.color || '#ffffff' }), tbg = input('tkb', 'Couleur du fond', { type: 'color', v: T.bg || '#000000' }), tsz = input('tkz', 'Taille', { type: 'number', v: T.size || 1 });
     const sponsorsTxt = () => (window._H.EVD.sponsors || []).map((s) => s.text || s.name).filter(Boolean).join('   •   ');

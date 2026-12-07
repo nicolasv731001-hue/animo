@@ -27,6 +27,11 @@
     const bb=document.createElement('div'); bb.className='bubbles'; s.lobby.players.slice(-40).forEach(p=>{const x=document.createElement('span');x.textContent=p.av+' '+p.name;bb.appendChild(x)});
     w.append(t,q,c,n,bb); return w;
   }
+  function band(sps,cls){ const b=document.createElement('div'); b.className='ticker spband '+cls; const t=document.createElement('div'); t.className='tk'; t.style.animationDuration=Math.max(14,sps.length*6)+'s'; for(let r=0;r<3;r++)sps.forEach(x=>{const w=document.createElement('span'); w.className='spi'; if(x.img){const im=document.createElement('img');im.src='/m/'+x.img;im.alt=x.name||'';w.appendChild(im)} if(x.name||x.text){const n=document.createElement('b');n.textContent=(x.name||'')+(x.text?' — '+x.text:'');w.appendChild(n)} t.appendChild(w)}); b.appendChild(t); return b }
+  function qrScreen(s,url){ const sps=(s.ev.sponsors||[]).filter(x=>x.img||x.name), pos=s.lobby.qrSp||'none'; const sig='Q'+url+pos+JSON.stringify(sps); if(stage._sig===sig)return; stage._sig=sig;
+    const w=document.createElement('div'); w.className='qronly'; if(sps.length&&(pos==='top'||pos==='both'))w.appendChild(band(sps,'top'));
+    const c=document.createElement('div'); c.className='qrc'; const t=document.createElement('h2'); t.className='title'; t.textContent=s.ev.name; const q=document.createElement('div'); q.className='qr qrbig'; A.qr(q,url); const k=document.createElement('div'); k.className='code'; k.textContent=s.ev.code; const n=document.createElement('div'); n.className='note'; n.textContent='Scanne pour rejoindre la soirée'; c.append(t,q,k,n); w.appendChild(c);
+    if(sps.length&&(pos==='bottom'||pos==='both'))w.appendChild(band(sps,'bottom')); stage.replaceChildren(w) }
   let ambT=null, ambI=0, ambS=null, ambA=null;
   function ambShow(){ const amb=ambA, s=ambS; if(!amb)return; const sl=amb[ambI%amb.length]; ambI++; stage.classList.remove('amb'); void stage.offsetWidth; stage.classList.add('amb'); stage._sig='';
     if(sl.kind==='lobby')stage.replaceChildren(lobby(s)); else if(sl.kind==='goal'&&sl.goal)A.render(stage,[{t:'big',text:'🎯'},{t:'goal',g:sl.goal}],ctx); else A.render(stage,sl.blocks||[],ctx) }
@@ -37,9 +42,12 @@
     if(s.ev.joinOpen!==false){A.$('#jb').classList.remove('hidden'); if(A.$('#jb')._u!==url){A.$('#jb')._u=url;A.qr(A.$('#jqr'),url);A.$('#jcode').textContent=s.ev.code}} else A.$('#jb').classList.add('hidden');
     const ex=s.extra||{}, hasView=s.view&&s.view.length;
     const gs=(s.goals||[]); const gsig=JSON.stringify(gs.map(g=>[g.id,g.state,g.rows.map(r=>r.val)])); const gb=A.$('#goals'); if(gb._s!==gsig){gb._s=gsig;A.render(gb,gs.slice(0,2).map(g=>({t:'goal',g})),ctx)}
-    const amb=s.ambient&&s.ambient.length?s.ambient:null;
+    const qrMode=s.lobby.mode==='qr'&&!hasView; const amb=!qrMode&&s.ambient&&s.ambient.length?s.ambient:null;
+    A.$('#sp').classList.toggle('hidden',qrMode||!((s.ev.sponsors||[]).some(x=>x.img||x.name)));
     if(!amb&&ambT){clearInterval(ambT);ambT=null;ambA=null;stage._sig=''}
-    if(amb) ambient(s,amb);
+    if(qrMode) A.$('#jb').classList.add('hidden');
+    if(qrMode){ qrScreen(s,url) }
+    else if(amb) ambient(s,amb);
     else if(hasView) A.render(stage,s.view,ctx);
     else { const sig='L'+s.lobby.n+s.lobby.players.map(p=>p.name).join()+s.ev.status; if(stage._sig!==sig){stage._sig=sig;stage.replaceChildren(lobby(s))} }
     const pan = ex.poll || ex.rank; // sondage prioritaire
@@ -47,6 +55,7 @@
     const tk=s.ev.ticker||''; const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(tsg!==lastTick){lastTick=tsg;const t=A.$('#tick');t.textContent='';if(tk)t.appendChild(A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize}))}
     const sps=(s.ev.sponsors||[]).filter(x=>x.img||x.name), key=JSON.stringify(sps), spb=A.$('#sp');
     if(key!==spKey){spKey=key;clearInterval(spTimer);spb.textContent='';if(!sps.length)spb.classList.add('hidden');else{spb.classList.remove('hidden');let i=0;const show=()=>{spb.textContent='';const grp=sps.slice(i%sps.length).concat(sps).slice(0,Math.min(4,sps.length));grp.forEach(x=>{if(x.img){const im=document.createElement('img');im.src='/m/'+x.img;im.alt=x.name;spb.appendChild(im)}else{const sp=document.createElement('span');sp.textContent=x.name;spb.appendChild(sp)}});i+=Math.min(4,sps.length)};show();if(sps.length>4)spTimer=setInterval(show,6000)}}
+    if(qrMode) A.$('#sp').classList.add('hidden');
     A.overlays(s,{reacts:A.$('#reacts')});
     const ch=A.$('#chat'); ch.textContent=''; (s.chat||[]).slice(-4).forEach(c=>{const d=document.createElement('div');d.textContent=c.av+' '+c.name+' : '+c.text;ch.appendChild(d)});
   }

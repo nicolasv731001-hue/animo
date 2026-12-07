@@ -54,3 +54,11 @@ node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fix
 - **🎯 Objectifs en direct** (Direct et Jour J) : « 100 points avant la pause » pour toute la salle, une équipe précise, ou une course entre équipes (la première qui atteint). Limite : aucune, avant la prochaine pause (animation « Pause buffet ») ou dans N minutes. Bonus optionnel par joueur et récompense affichée. Barres de progression sur l'écran et sur les téléphones. Le co-animateur peut en créer. Pour une équipe, les points comptés sont la **somme** des points de ses joueurs depuis la création de l'objectif.
 - **🧭 Assistant** : propose 3 jeux selon l'énergie de la salle (participation des derniers jeux, réactions des 2 dernières minutes, temps sans pause, variété de styles). Règles simples, pas d'IA : c'est une aide, tu décides.
 - **📄 Récap PDF** (Résultats) : ouvre une page imprimable (classement, équipes, objectifs, jeux, buvette) → « Enregistrer au format PDF » dans la boîte d'impression du navigateur.
+
+## Affichage, thèmes, sons, emojis
+- **Aucune barre de défilement** : la régie s'organise en tuiles réparties en colonnes avec un zoom automatique pour tenir sur l'écran (ordinateur, tablette). L'écran projeté fait pareil.
+- **Réponses façon Kahoot** : grosses tuiles rouge ▲, bleu ◆, jaune ●, vert ■ (écran + téléphones).
+- **27 thèmes** (dont Jour de l'an, Saint-Valentin, Pâques, Bleu blanc rouge, Carnaval, Fiesta, Hawaï, Western, Pirates, Espace, Gaming, Rock, Naissance, Soirée blanche, Fête de la bière), contraste vérifié.
+- **40 sons** générés dans le navigateur (champagne, feu d'artifice, cloches de minuit, but, sifflet, etc.) et **13 catégories d'emojis** dans la régie.
+- **📱 Écran QR seul** (Direct / Jour J) : plein écran avec uniquement le QR code et le code de la soirée, sans sponsors, ou avec bandeau de sponsors en haut, en bas, ou les deux (affiché quand aucun jeu n'est en cours).
+- **Vrai / faux** : même style Kahoot, Vrai en bleu ◆ et Faux en rouge ▲.

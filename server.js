@@ -56,7 +56,7 @@ let saveT = null;
 function persistable() {
   return JSON.stringify(DB, (k, v) => {
     if (k[0] === '_' || k === 'clients') return undefined;
-    if (k === 'live') return { ticker: v.ticker, lobby: v.lobby };
+    if (k === 'live') return { ticker: v.ticker, lobby: v.lobby, qrSp: v.qrSp };
     if (k === 'duels' || k === 'invites') return {};
     return v;
   });
@@ -154,12 +154,12 @@ function snapFor(ev, cl) {
   } else if (role === 'player') s.view = lobbyBlocks(ev, role, pid);
   if (role === 'screen' || role === 'host') {
     s.extra = SP.extra(ev, role, null);
-    s.lobby = { mode: live.lobby, players: allPlayers(ev).filter(L.isOnline).slice(-120).map((p) => ({ name: p.name, av: p.av })), n: allPlayers(ev).length };
+    s.lobby = { mode: live.lobby, qrSp: live.qrSp || 'none', players: allPlayers(ev).filter(L.isOnline).slice(-120).map((p) => ({ name: p.name, av: p.av })), n: allPlayers(ev).length };
     s.rank = ranking(ev).slice(0, 5).map((p) => ({ name: p.name, av: p.av, val: p.score || 0 }));
     s.reacts = live.reacts.filter((r) => now0 - r.t < 6000); s.chat = ev.settings.messages ? live.chat.slice(-6) : [];
     if (!cur && live.lobby === 'ranking' && ranking(ev).some((p) => p.score)) s.view = lbBlocks(ev, null, 'Classement', null, 10);
     if (!cur && role === 'host') s.view = s.view.length ? s.view : [];
-    if (role === 'screen' && !cur && ev.settings.ambient && ev.status !== 'prep') s.ambient = X2.ambient(ev);
+    if (role === 'screen' && !cur && ev.settings.ambient && ev.status !== 'prep' && live.lobby !== 'qr') s.ambient = X2.ambient(ev);
   }
   s.goals = X2.goalsView(ev);
   if (role === 'player') {
@@ -176,7 +176,7 @@ function snapFor(ev, cl) {
   if (role === 'host') {
     const eng = cur && ENG[cur.mode];
     s.host = {
-      code: ev.code, status: ev.status, lobby: live.lobby, auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
+      code: ev.code, status: ev.status, lobby: live.lobby, qrSp: live.qrSp || 'none', auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
       controls: cur ? eng.controls(ev, cur.st) : [], info: cur && eng.info ? eng.info(ev, cur.st) : null,
       players: allPlayers(ev).map((p) => ({ id: p.id, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, title: x.title, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
@@ -246,7 +246,7 @@ function readBody(req, limit) {
 }
 async function readJSON(req) { const b = await readBody(req, 2.5e6); try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { return {}; } }
 function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && DB.sessions[tok]; return s ? Object.assign({ token: tok }, s) : null; }
-const COHOST_OK = new Set(['tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live']);
+const COHOST_OK = new Set(['tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'qr.opts', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live']);
 const fails = {};
 function throttle(ip) { const f = fails[ip]; return f && f.n >= 6 && f.until > now(); }
 function failed(ip) { const f = fails[ip] = fails[ip] || { n: 0, until: 0 }; f.n++; f.until = now() + 60000; }
@@ -302,7 +302,8 @@ function hostAction(ev, a, d, sess) {
       break;
     }
     case 'auto': live.auto = !!d.on; if (live.auto && !cur) live.autoNextAt = now() + 500; break;
-    case 'lobby': live.lobby = d.mode === 'ranking' ? 'ranking' : 'join'; break;
+    case 'lobby': live.lobby = d.mode === 'ranking' ? 'ranking' : d.mode === 'qr' ? 'qr' : 'join'; break;
+    case 'qr.opts': live.qrSp = ['none', 'top', 'bottom', 'both'].includes(d.sp) ? d.sp : 'none'; live.qrBig = d.big !== false; break;
     case 'status': ev.status = ['prep', 'live', 'ended'].includes(d.s) ? d.s : ev.status; if (ev.status === 'ended') { endCur(ev, true); live.lobby = 'ranking'; live.auto = false; closeAudience(ev); } break;
     case 'reset': allPlayers(ev).forEach((p) => { p.score = 0; }); ev.teamPts = {}; ev.log = []; ev.program.forEach((x) => { x.done = false; }); break;
     case 'regroup': assignTeams(ev); break;

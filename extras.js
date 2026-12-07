@@ -90,8 +90,8 @@ function storage() {
   const ms = Object.values(X.DB.media), bytes = ms.reduce((a, m) => a + (m.size || 0), 0), saved = ms.filter((m) => m.bk).length;
   const gh = ghOn(); let warn = null;
   if (!mounted && !gh) warn = 'Le stockage ne semble pas permanent : à chaque redémarrage de Render, les photos, sons et logos seront perdus. Ajoute un disque Render (DATA_DIR=/data) ou configure GH_TOKEN et GH_REPO pour la sauvegarde GitHub.';
-  else if (!mounted && gh) warn = 'Pas de disque permanent : tes médias sont restaurés depuis GitHub au redémarrage (' + saved + '/' + ms.length + ' sauvegardés, 4 Mo max chacun).';
-  return { dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn };
+  let info = null; if (!mounted && gh) info = 'Sauvegarde GitHub active : tes photos et sons sont copiés sur GitHub et restaurés après un redémarrage (' + saved + ' sur ' + ms.length + ' copiés, 4 Mo max par fichier).';
+  return { dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn, info };
 }
 
 /* ---------- Planning de soirée ---------- */

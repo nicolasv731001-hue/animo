@@ -13,25 +13,69 @@
   const THEMES = [
     { id: 'disco', name: 'Disco', emoji: '🪩', dark: 1, deco: ['🪩', '✨', '🎶', '💃', '🕺'], v: { bg: 'radial-gradient(circle at 20% 10%,#7b2ff7 0,#2a0b57 45%,#12002e 100%)', ac: '#ff3cac', ac2: '#ffd23f', fg: '#ffffff', card: 'rgba(255,255,255,.10)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
     { id: 'neon', name: 'Néon', emoji: '💜', dark: 1, deco: ['⚡', '🔷', '💠', '✨'], v: { bg: 'linear-gradient(160deg,#050514,#12123a 60%,#1b0a3a)', ac: '#00f5d4', ac2: '#f15bb5', fg: '#eafffb', card: 'rgba(0,245,212,.08)', font: "'Segoe UI',system-ui,sans-serif" } },
-    { id: 'mariage', name: 'Mariage', emoji: '💍', dark: 0, deco: ['💐', '🕊️', '🤍', '💍', '🥂'], v: { bg: 'linear-gradient(160deg,#fff7f2,#f7e1dc 55%,#efd3c4)', ac: '#b8895a', ac2: '#d98c8c', fg: '#4a2c2a', card: 'rgba(255,255,255,.7)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'anniv', name: 'Anniversaire', emoji: '🎂', dark: 0, deco: ['🎈', '🎉', '🎂', '🎁', '🥳'], v: { bg: 'linear-gradient(160deg,#ffe259,#ffa751 50%,#ff6f91)', ac: '#e11d74', ac2: '#2563eb', fg: '#2b1240', card: 'rgba(255,255,255,.75)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } },
-    { id: 'noel', name: 'Noël', emoji: '🎄', dark: 1, deco: ['❄️', '🎄', '🎁', '⭐', '🔔'], v: { bg: 'linear-gradient(170deg,#0b3d2e,#14532d 45%,#7f1d1d)', ac: '#fbbf24', ac2: '#ef4444', fg: '#fff9ee', card: 'rgba(255,255,255,.12)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'halloween', name: 'Halloween', emoji: '🎃', dark: 1, deco: ['🎃', '👻', '🦇', '🕸️', '💀'], v: { bg: 'radial-gradient(circle at 50% 0,#3b1a05,#14081f 60%,#050208)', ac: '#ff7a00', ac2: '#9b5de5', fg: '#fff1e0', card: 'rgba(255,122,0,.10)', font: "Impact,'Arial Black',sans-serif" } },
-    { id: 'casino', name: 'Casino', emoji: '🎰', dark: 1, deco: ['♠️', '♥️', '♦️', '♣️', '🎲', '🪙'], v: { bg: 'radial-gradient(circle at 50% 30%,#0f6b3f,#073b24 70%,#031a10)', ac: '#facc15', ac2: '#ef4444', fg: '#fffbe6', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'annees80', name: 'Années 80', emoji: '📼', dark: 1, deco: ['🕹️', '🌴', '📼', '🕶️', '💾'], v: { bg: 'linear-gradient(180deg,#1a0536,#6a0f6e 55%,#ff5e78)', ac: '#22d3ee', ac2: '#fde047', fg: '#fff0ff', card: 'rgba(255,255,255,.12)', font: "'Courier New',monospace" } },
-    { id: 'plage', name: 'Plage & été', emoji: '🏖️', dark: 0, deco: ['🌴', '🌊', '🍹', '☀️', '🐚'], v: { bg: 'linear-gradient(170deg,#7be0ff,#3bb8e8 50%,#ffe9a8)', ac: '#ff6b35', ac2: '#0ea5a4', fg: '#06324a', card: 'rgba(255,255,255,.65)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
+    { id: 'mariage', name: 'Mariage', emoji: '💍', dark: 0, deco: ['💐', '🕊️', '🤍', '💍', '🥂'], v: { bg: 'linear-gradient(160deg,#fff7f2,#f7e1dc 55%,#efd3c4)', ac: '#9a6b3c', ac2: '#8f3f46', fg: '#3b2220', card: 'rgba(255,255,255,.7)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'anniv', name: 'Anniversaire', emoji: '🎂', dark: 0, deco: ['🎈', '🎉', '🎂', '🎁', '🥳'], v: { bg: 'linear-gradient(160deg,#fff3b0,#ffdcae 50%,#ffc6d6)', ac: '#be185d', ac2: '#1e40af', fg: '#2b1240', card: 'rgba(255,255,255,.75)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } },
+    { id: 'noel', name: 'Noël', emoji: '🎄', dark: 1, deco: ['❄️', '🎄', '🎁', '⭐', '🔔'], v: { bg: 'linear-gradient(170deg,#0b3d2e,#14532d 45%,#7f1d1d)', ac: '#fbbf24', ac2: '#fecaca', fg: '#fff9ee', card: 'rgba(255,255,255,.12)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'halloween', name: 'Halloween', emoji: '🎃', dark: 1, deco: ['🎃', '👻', '🦇', '🕸️', '💀'], v: { bg: 'radial-gradient(circle at 50% 0,#3b1a05,#14081f 60%,#050208)', ac: '#ff7a00', ac2: '#d8b4fe', fg: '#fff1e0', card: 'rgba(255,122,0,.14)', font: "Georgia,'Times New Roman',serif", hfont: "Impact,'Arial Black',sans-serif" } },
+    { id: 'casino', name: 'Casino', emoji: '🎰', dark: 1, deco: ['♠️', '♥️', '♦️', '♣️', '🎲', '🪙'], v: { bg: 'radial-gradient(circle at 50% 30%,#0f6b3f,#073b24 70%,#031a10)', ac: '#facc15', ac2: '#fecdd3', fg: '#fffbe6', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'annees80', name: 'Années 80', emoji: '📼', dark: 1, deco: ['🕹️', '🌴', '📼', '🕶️', '💾'], v: { bg: 'linear-gradient(180deg,#1a0536,#4a0f5e 60%,#7a1650)', ac: '#22d3ee', ac2: '#fde047', fg: '#fff0ff', card: 'rgba(0,0,0,.28)', font: "'Courier New',monospace" } },
+    { id: 'plage', name: 'Plage & été', emoji: '🏖️', dark: 0, deco: ['🌴', '🌊', '🍹', '☀️', '🐚'], v: { bg: 'linear-gradient(170deg,#c4f0ff,#93d9f3 50%,#fff0c2)', ac: '#c2410c', ac2: '#0b5f5e', fg: '#042a40', card: 'rgba(255,255,255,.65)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
     { id: 'elegant', name: 'Noir & or', emoji: '🥂', dark: 1, deco: ['✨', '🥂', '⭐', '🖤'], v: { bg: 'linear-gradient(160deg,#0b0b0b,#1c1a14 60%,#2a2414)', ac: '#d4af37', ac2: '#f5e6a8', fg: '#f6efd8', card: 'rgba(212,175,55,.09)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'foot', name: 'Foot', emoji: '⚽', dark: 1, deco: ['⚽', '🏆', '🥅', '📣'], v: { bg: 'repeating-linear-gradient(90deg,#15803d 0 80px,#166534 80px 160px)', ac: '#fde047', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.30)', font: "Impact,'Arial Black',sans-serif" } },
-    { id: 'kids', name: 'Enfants', emoji: '🦄', dark: 0, deco: ['🦄', '🌈', '⭐', '🎈', '🍭'], v: { bg: 'linear-gradient(160deg,#c9f0ff,#ffd6f2 55%,#fff3b0)', ac: '#8b5cf6', ac2: '#f472b6', fg: '#2d1b4e', card: 'rgba(255,255,255,.78)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
+    { id: 'foot', name: 'Foot', emoji: '⚽', dark: 1, deco: ['⚽', '🏆', '🥅', '📣'], v: { bg: 'repeating-linear-gradient(90deg,#15803d 0 80px,#166534 80px 160px)', ac: '#fde047', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.45)', font: "'Segoe UI','Trebuchet MS',Arial,sans-serif", hfont: "Impact,'Arial Black',sans-serif" } },
+    { id: 'kids', name: 'Enfants', emoji: '🦄', dark: 0, deco: ['🦄', '🌈', '⭐', '🎈', '🍭'], v: { bg: 'linear-gradient(160deg,#c9f0ff,#ffd6f2 55%,#fff3b0)', ac: '#7c3aed', ac2: '#be185d', fg: '#2d1b4e', card: 'rgba(255,255,255,.78)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
+    ,{ id: 'nouvelan', name: 'Jour de l\'an', emoji: '🎆', dark: 1, deco: ['🎆', '🥂', '🍾', '✨', '🎇', '🕛'], v: { bg: 'radial-gradient(circle at 50% 0,#1e2a6b 0,#0b1033 55%,#04061a 100%)', ac: '#fcd34d', ac2: '#f9e7a5', fg: '#fffdf2', card: 'rgba(255,255,255,.10)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'valentin', name: 'Saint-Valentin', emoji: '💘', dark: 0, deco: ['💘', '❤️', '💌', '🌹', '💋'], v: { bg: 'linear-gradient(160deg,#fff0f3,#ffd0dc 55%,#ffb3c6)', ac: '#be123c', ac2: '#9f1239', fg: '#4a0d1f', card: 'rgba(255,255,255,.72)', font: "Georgia,'Times New Roman',serif" } }
+    ,{ id: 'paques', name: 'Pâques', emoji: '🐣', dark: 0, deco: ['🐣', '🥚', '🐰', '🌷', '🍫'], v: { bg: 'linear-gradient(160deg,#f3ffd9,#dff7e7 50%,#fff4c2)', ac: '#15803d', ac2: '#a21caf', fg: '#27341a', card: 'rgba(255,255,255,.72)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'tricolore', name: 'Bleu blanc rouge', emoji: '🇫🇷', dark: 1, deco: ['🇫🇷', '🎆', '🥖', '⭐', '🎇'], v: { bg: 'linear-gradient(120deg,#0a2a78 0,#12348c 45%,#1a2a5e 55%,#7a1020 100%)', ac: '#ffffff', ac2: '#ffd9de', fg: '#ffffff', card: 'rgba(0,0,0,.30)', font: "'Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'carnaval', name: 'Carnaval', emoji: '🎭', dark: 1, deco: ['🎭', '🎊', '🎺', '🪅', '🤡'], v: { bg: 'linear-gradient(150deg,#3a0ca3,#7209b7 50%,#b5179e)', ac: '#ffd60a', ac2: '#c7f9cc', fg: '#ffffff', card: 'rgba(0,0,0,.25)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
+    ,{ id: 'fiesta', name: 'Fiesta', emoji: '🌮', dark: 1, deco: ['🌮', '🪇', '🌶️', '💃', '🎺', '🌵'], v: { bg: 'linear-gradient(160deg,#7c2d12,#b45309 50%,#9d174d)', ac: '#fde047', ac2: '#ecfccb', fg: '#fff8ec', card: 'rgba(0,0,0,.28)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'hawai', name: 'Hawaï', emoji: '🌺', dark: 1, deco: ['🌺', '🍍', '🌴', '🥥', '🌊'], v: { bg: 'linear-gradient(170deg,#0f766e,#0e7490 55%,#155e75)', ac: '#fb923c', ac2: '#fef08a', fg: '#ffffff', card: 'rgba(0,0,0,.25)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'western', name: 'Western', emoji: '🤠', dark: 1, deco: ['🤠', '🌵', '🐎', '⭐', '🏜️'], v: { bg: 'linear-gradient(170deg,#44270f,#7c4a1d 55%,#5a3413)', ac: '#f5c26b', ac2: '#ffe4b0', fg: '#fff4e0', card: 'rgba(0,0,0,.32)', font: "Georgia,'Times New Roman',serif" } }
+    ,{ id: 'pirate', name: 'Pirates', emoji: '🏴‍☠️', dark: 1, deco: ['🏴‍☠️', '⚓', '🦜', '💰', '🗺️'], v: { bg: 'linear-gradient(170deg,#0b2a3b,#103b52 55%,#071a26)', ac: '#f4c542', ac2: '#bfe9ff', fg: '#f4f1e8', card: 'rgba(255,255,255,.09)', font: "Georgia,'Times New Roman',serif" } }
+    ,{ id: 'espace', name: 'Espace', emoji: '🚀', dark: 1, deco: ['🚀', '🪐', '🌙', '⭐', '👽', '☄️'], v: { bg: 'radial-gradient(circle at 70% 20%,#2b1b5e 0,#0c0a24 55%,#03030f 100%)', ac: '#7dd3fc', ac2: '#e9d5ff', fg: '#f2f6ff', card: 'rgba(255,255,255,.08)', font: "'Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'gaming', name: 'Gaming', emoji: '🎮', dark: 1, deco: ['🎮', '🕹️', '👾', '🏆', '⚡'], v: { bg: 'linear-gradient(160deg,#07070d,#14142b 60%,#1d0f3a)', ac: '#39ff88', ac2: '#ff7ad9', fg: '#f0fff6', card: 'rgba(57,255,136,.07)', font: "'Courier New',monospace" } }
+    ,{ id: 'rock', name: 'Rock', emoji: '🎸', dark: 1, deco: ['🎸', '🤘', '🥁', '⚡', '🎤'], v: { bg: 'linear-gradient(160deg,#111,#2a0a0a 60%,#0d0d0d)', ac: '#ef4444', ac2: '#fca5a5', fg: '#f5f5f5', card: 'rgba(255,255,255,.07)', font: "'Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'bebe', name: 'Naissance / Baby shower', emoji: '🍼', dark: 0, deco: ['🍼', '🧸', '👶', '☁️', '⭐'], v: { bg: 'linear-gradient(160deg,#eaf6ff,#fdeff4 55%,#fff7dd)', ac: '#2563a8', ac2: '#a3366a', fg: '#2a3a52', card: 'rgba(255,255,255,.78)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'blanc', name: 'Soirée blanche', emoji: '🤍', dark: 0, deco: ['🤍', '🕊️', '✨', '🥂'], v: { bg: 'linear-gradient(160deg,#ffffff,#f1f3f8 60%,#e7eaf2)', ac: '#334155', ac2: '#6d28d9', fg: '#1e293b', card: 'rgba(255,255,255,.85)', font: "'Segoe UI',system-ui,sans-serif" } }
+    ,{ id: 'oktober', name: 'Fête de la bière', emoji: '🍻', dark: 1, deco: ['🍻', '🥨', '🌭', '🎺', '🪗'], v: { bg: 'linear-gradient(160deg,#1e3a5f,#2c5282 55%,#1a365d)', ac: '#fbbf24', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } }
   ];
 
+  const EMOJI_CATS = [
+    { id: 'fete', name: '🎉 Fête', list: ['🎉','🎊','🥳','🎈','🎁','🎂','🍾','🥂','🎆','🎇','✨','🪩','💃','🕺','🎶','🎵','🎤','🎧','🪅','🎀','👑','💎','🏆','🥇','⭐','🌟','💫','🔥'] },
+    { id: 'visages', name: '😀 Visages', list: ['😀','😂','🤣','😍','🥰','😎','🤩','😜','🤪','😮','😱','🥹','😭','😅','😉','😘','🤗','🤔','🙄','😴','🤯','🥵','🥶','🤠','😈','👻','💀','🤡'] },
+    { id: 'mains', name: '👏 Gestes', list: ['👏','🙌','👍','👎','🙏','💪','🤘','🤙','✌️','🤞','👌','🫶','🤝','👋','🫡','🖐️','☝️','🤟','💅','🙋'] },
+    { id: 'coeurs', name: '❤️ Cœurs', list: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','💖','💗','💓','💘','💝','💞','💕','💋','😘','🌹','💐','💍'] },
+    { id: 'sport', name: '⚽ Sport', list: ['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🥊','🏓','🏸','⛳','🏒','🏆','🥇','🥈','🥉','🏅','🎯','🚴','🏊','🏃','🤾','🏄','🎳','🥅','📣','🚩','⏱️'] },
+    { id: 'musique', name: '🎸 Musique', list: ['🎸','🥁','🎹','🎷','🎺','🎻','🪗','🎤','🎧','🎼','🎵','🎶','📻','🪘','🎙️','🔊','💃','🕺'] },
+    { id: 'food', name: '🍕 Food & boissons', list: ['🍕','🍔','🌭','🍟','🌮','🥨','🍿','🍰','🧁','🍩','🍪','🍫','🍭','🍦','🍉','🍓','🍺','🍻','🍷','🥂','🍾','🍹','🍸','🥃','☕','🧀','🥐','🥖'] },
+    { id: 'animaux', name: '🦄 Animaux', list: ['🦄','🐶','🐱','🐼','🦁','🐯','🐵','🦊','🐻','🐸','🐧','🦉','🦋','🐝','🐢','🐙','🦈','🐬','🐘','🦒','🐓','🐷','🦖','🐉'] },
+    { id: 'noel', name: '🎄 Noël', list: ['🎄','🎅','🤶','🦌','⛄','❄️','🎁','🔔','🕯️','⭐','🧦','🍪','🥛','🛷','🧣','🌟'] },
+    { id: 'nouvelan', name: '🎆 Nouvel an', list: ['🎆','🎇','🥂','🍾','🕛','🎊','🎉','✨','🪩','🥳','🍀','🧨','🌠','🎵','💃','🔥','🎁','🍇'] },
+    { id: 'halloween', name: '🎃 Halloween', list: ['🎃','👻','🦇','🕸️','🕷️','💀','☠️','🧛','🧟','🧙','🔮','🍬','🌕','😈','🪦','🩸'] },
+    { id: 'saisons', name: '🌴 Été & nature', list: ['🌴','☀️','🌊','🏖️','🍹','🕶️','🌺','🌻','🌈','🌙','⭐','⚡','🌸','🍀','🌷','🐚','⛱️','🍉','🌋','❄️'] },
+    { id: 'divers', name: '🚀 Divers', list: ['🚀','🛸','👽','🤖','🎮','🕹️','👾','💣','🧨','🎭','🎰','🎲','🃏','💰','🪙','🔔','⏰','📸','🔦','💡','🔑','🚨','📢','🏴‍☠️'] }
+  ];
   const SOUNDS = [
     { id: 'applause', name: 'Applaudissements', emoji: '👏' }, { id: 'fanfare', name: 'Fanfare', emoji: '🎺' },
     { id: 'tada', name: 'Ta-da !', emoji: '🎉' }, { id: 'drum', name: 'Roulement de tambour', emoji: '🥁' },
     { id: 'buzzer', name: 'Buzzer', emoji: '🚫' }, { id: 'ding', name: 'Ding', emoji: '🔔' },
     { id: 'airhorn', name: 'Corne de brume', emoji: '📯' }, { id: 'sad', name: 'Trombone triste', emoji: '😢' },
     { id: 'whoosh', name: 'Whoosh', emoji: '💨' }, { id: 'countdown', name: 'Décompte', emoji: '⏱️' },
-    { id: 'cash', name: 'Tiroir-caisse', emoji: '💰' }, { id: 'laser', name: 'Laser', emoji: '🔫' }
+    { id: 'cash', name: 'Tiroir-caisse', emoji: '💰' }, { id: 'laser', name: 'Laser', emoji: '🔫' },
+    { id: 'champagne', name: 'Bouchon de champagne', emoji: '🍾' }, { id: 'fireworks', name: 'Feu d\'artifice', emoji: '🎆' },
+    { id: 'newyear', name: 'Cloches minuit', emoji: '🕛' }, { id: 'whistle', name: 'Coup de sifflet', emoji: '🧑‍⚖️' },
+    { id: 'goal', name: 'But !', emoji: '⚽' }, { id: 'charge', name: 'Charge !', emoji: '🎺' },
+    { id: 'harp', name: 'Harpe magique', emoji: '🪄' }, { id: 'sparkle', name: 'Étincelles', emoji: '✨' },
+    { id: 'levelup', name: 'Niveau supérieur', emoji: '🆙' }, { id: 'coin', name: 'Pièce', emoji: '🪙' },
+    { id: 'correct', name: 'Bonne réponse', emoji: '✅' }, { id: 'wrong', name: 'Mauvaise réponse', emoji: '❌' },
+    { id: 'boing', name: 'Boing', emoji: '🦘' }, { id: 'pop', name: 'Pop', emoji: '🫧' },
+    { id: 'siren', name: 'Sirène', emoji: '🚨' }, { id: 'bell', name: 'Cloche', emoji: '🛎️' },
+    { id: 'sleigh', name: 'Grelots de Noël', emoji: '🔔' }, { id: 'spooky', name: 'Mystère', emoji: '👻' },
+    { id: 'heartbeat', name: 'Battement de cœur', emoji: '💓' }, { id: 'kiss', name: 'Bisou', emoji: '😘' },
+    { id: 'gong', name: 'Gong', emoji: '🥁' }, { id: 'swoosh', name: 'Glissando', emoji: '🎹' },
+    { id: 'boo', name: 'Huées', emoji: '👎' }, { id: 'cheer', name: 'Hourra', emoji: '🙌' },
+    { id: 'rimshot', name: 'Ba-dum-tss', emoji: '🥁' }, { id: 'jingle', name: 'Jingle fête', emoji: '🎊' },
+    { id: 'robot', name: 'Robot', emoji: '🤖' }, { id: 'alarm', name: 'Alarme', emoji: '⏰' }
   ];
 
   const CATS = [
@@ -454,6 +498,6 @@
     SP('libre', 'Sport libre (chrono + score)', '🏅', 'time', { periods: 2, dur: 10, dir: 'down', steps: [1, 2, 3], unit: 'Point' }, ['Réglages libres : durée, périodes, points par action.']),
   ];
 
-  const C = { SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  const C = { SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();
