@@ -72,3 +72,8 @@ console.log('test_extra4 OK'); process.exit(0);
 { const e10 = S.newEvent('W10'), H10 = { role: 'host' }; const W10 = require('./wallet'); S.hostAction(e10, 'wallet.set', { start: 2 }, H10);
   const r = S.hostAction(e10, 'wallet.person', { name: 'Paul', bal: 10 }, H10); assert(r.ok && r.person.bal === 12, 'solde de départ ' + JSON.stringify(r));
   S.hostAction(e10, 'wallet.staffAdd', { name: 'Bar', topup: false, create: true }, H10); const k = e10.wallet.staff[0].key; const r2 = W10.barAct(e10, k, 'person', { name: 'Zoé', bal: 9 }); assert(r2.ok && r2.person.bal === 2, 'sans droit de recharge : pas de solde choisi'); }
+{ const e11 = S.newEvent('W11'), H11 = { role: 'host' }; const r = S.hostAction(e11, 'wallet.person', { name: 'Gaston', bal: 5 }, H11); const pid = r.person.pid; const r2 = S.hostAction(e11, 'wallet.person', { name: 'Hélène', bal: 7 }, H11);
+  e11.bar = e11.bar || { items: [], sales: [], vouchers: [] }; e11.bar.sales.push({ id: 's', pid, qty: 1, jt: 1, pay: 'jetons' });
+  assert(S.hostAction(e11, 'wallet.delPerson', { pid }, H11).ok && !e11.players[pid] && e11.bar.sales.length === 0 && !e11.wallet.log.some((x) => x.pid === pid), 'suppression personne');
+  assert(S.hostAction(e11, 'wallet.reset', { balances: false }, H11).ok && e11.wallet.log.length === 0 && e11.players[r2.person.pid].jt === 7, 'reset garde soldes');
+  assert(S.hostAction(e11, 'wallet.reset', { balances: true }, H11).ok && e11.players[r2.person.pid].jt === 0, 'reset total'); }

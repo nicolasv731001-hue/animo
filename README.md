@@ -175,3 +175,5 @@ Buvette → Portefeuille : « 🧑 Créer une personne et son portefeuille » (p
 Mise en page libre (v2, verrouillable : bouton « Déverrouiller pour placer les tuiles » puis « Verrouiller », avec alertes de chevauchement et de contenu caché) : sur tous les onglets de l'animateur, chaque tuile se place où tu veux (glisser ⠿, position libre au pixel près) et se redimensionne avec le coin ◢ (largeur et hauteur libres). La disposition est mémorisée par onglet dans le navigateur ; sur petit écran (< 900 px) les tuiles s'empilent.
 
 Création d'une personne : champ « Solde (jetons) » pour lui donner son solde de départ (en plus des jetons offerts à l'arrivée). Sur la page buvette, ce champ n'apparaît que pour les accès autorisés à recharger.
+
+Buvette : 🗑 sur chaque invité de la liste du portefeuille = supprime la personne et son historique (confirmation). « ♻️ Remettre la buvette à zéro » : soit ventes + historique seulement (les soldes sont gardés), soit « 🧨 Tout remettre à zéro » (soldes inclus, double confirmation). Articles, stocks et accès buvette ne sont pas touchés.

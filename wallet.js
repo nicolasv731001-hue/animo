@@ -84,6 +84,8 @@ function barAct(ev, key, a, d) {
 function host(ev, a, d) {
   const w = cfg(ev); d = d || {};
   if (a === 'wallet.set') { if ('on' in d) w.on = !!d.on; if ('start' in d) w.start = Math.max(0, Math.min(1000, Math.round(+d.start || 0))); if ('barTopup' in d) w.barTopup = !!d.barTopup; if ('manual' in d) { w.manual = !!d.manual; allPlayers(ev).forEach((p) => { if (p.jt != null && p.wOpen == null) p.wOpen = true; }); } return { ok: true }; }
+  if (a === 'wallet.delPerson') { const p = ev.players[d.pid]; if (!p) return { err: 'Personne inconnue' }; delete ev.players[p.id]; w.log = w.log.filter((x) => x.pid !== p.id); w.req = w.req.filter((r) => r.pid !== p.id); if (ev.bar && ev.bar.sales) ev.bar.sales = ev.bar.sales.filter((x) => x.pid !== p.id); return { ok: true, msg: p.name + ' supprimé(e)' }; }
+  if (a === 'wallet.reset') { const bal = !!d.balances; w.log = []; w.req = []; w.conflicts = []; w.seen = {}; if (ev.bar) { ev.bar.sales = []; } allPlayers(ev).forEach((p) => { p.jtBase = 0; p.jtTop = 0; if (bal) p.jt = 0; }); return { ok: true, msg: bal ? 'Buvette remise à zéro (soldes inclus)' : 'Ventes et historique remis à zéro (soldes conservés)' }; }
   if (a === 'wallet.person') return newPerson(ev, d.name, d.minor, 'animateur', '', d.bal);
   if (a === 'wallet.open') { const p = ev.players[d.pid]; if (!p) return { err: 'Invité inconnu' }; return openW(ev, p, 'animateur'); }
   if (a === 'wallet.openAll') { let n = 0; allPlayers(ev).filter((p) => !p.kicked).forEach((p) => { ensure(ev, p); if (p.wOpen === false) { openW(ev, p, 'animateur'); n++; } }); return { ok: true, n }; }
