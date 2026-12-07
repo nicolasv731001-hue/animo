@@ -89,8 +89,10 @@ function makeRounds(h) {
   /* série de questions : toutes les N manches, pause « point sur le score » */
   const LV = { facile: 1, moyen: 2, difficile: 3 };
 function filterRounds(st) {
-  const c = st.cfg || {}, th = norm(c.fTheme || ''), lv = c.fLevel || ''; let rs = st.rs;
+  let c = st.cfg || {}; const th = norm(c.fTheme || ''), lv = c.fLevel || ''; let rs = st.rs;
   if (th || lv) { const f = rs.filter((r) => (!th || norm(r.theme || '') === th) && (!lv || r.level === lv)); if (f.length) rs = f; }
+  const nE = Math.max(0, Math.round(+c.nEasy || 0)), nM = Math.max(0, Math.round(+c.nMid || 0)), nH = Math.max(0, Math.round(+c.nHard || 0));
+  if (nE + nM + nH > 0) { const lvl = (r) => r.level === 'facile' ? 'facile' : r.level === 'difficile' ? 'difficile' : 'moyen'; const pickN = (k, n) => shuffle(rs.filter((r) => lvl(r) === k)).slice(0, n); rs = pickN('facile', nE).concat(pickN('moyen', nM), pickN('difficile', nH)); if (!c.order) rs = rs.slice(); if (!c.order || c.order === 'level') c = Object.assign({}, c, { order: 'level' }); }
   if (c.order === 'level') rs = rs.map((r, i) => [r, i]).sort((a, b) => (LV[a[0].level] || 2) - (LV[b[0].level] || 2) || a[1] - b[1]).map((x) => x[0]); else if (c.order === 'mix') rs = shuffle(rs.slice());
   st.rs = rs;
 }

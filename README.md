@@ -149,3 +149,6 @@ Ouvre la page écran (/screen.html) sur le PC qui contient les vidéos, clique s
 
 ## VirtualDJ → Animo (morceau en cours)
 Sur le PC de VirtualDJ : `node vdj-bridge.js --url https://TON-SITE.onrender.com --event CODE --login nico --code 1234` (Node 18+). Le script lit l'historique VirtualDJ (Documents/VirtualDJ/History, ou `--history "dossier"`), ou un fichier texte « Artiste - Titre » (`--file`). Le titre s'affiche sur l'écran projeté (en bas à gauche) et sur les téléphones, et marque « joué » la demande de morceau correspondante. Saisie manuelle possible dans Direct → « Musique en cours ». Endpoint : POST /api/np (authentifié animateur).
+
+## Quiz : tirer X faciles / Y moyennes / Z difficiles
+Dans les réglages d'un jeu à questions, « 🎲 Tirer au hasard » : indique par exemple 5 / 10 / 5. À chaque lancement, la plateforme tire au hasard dans ta banque de questions (filtre de thème appliqué) 5 faciles, 10 moyennes et 5 difficiles, rangées du plus facile au plus difficile (ou mélangées via « Ordre »). 0 partout = désactivé. Une question sans niveau compte comme « moyenne ».
