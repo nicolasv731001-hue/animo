@@ -114,6 +114,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n 
       filterRounds(st);
       if (h.init) h.init(ev, st, item);
       if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r));
+      { const nb = Math.min(200, Math.round(+st.cfg.nbRounds || 0)); if (nb > 0 && st.rs.length) { if (nb <= st.rs.length) st.rs = st.rs.slice(0, nb); else { let out = st.rs.slice(); while (out.length < nb) out = out.concat(shuffle(st.rs.slice())); st.rs = out.slice(0, nb); } } }
       return st;
     },
     view(ev, st, role, pid) {

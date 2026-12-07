@@ -179,3 +179,5 @@ Création d'une personne : champ « Solde (jetons) » pour lui donner son solde 
 Buvette : 🗑 sur chaque invité de la liste du portefeuille = supprime la personne et son historique (confirmation). « ♻️ Remettre la buvette à zéro » : soit ventes + historique seulement (les soldes sont gardés), soit « 🧨 Tout remettre à zéro » (soldes inclus, double confirmation). Articles, stocks et accès buvette ne sont pas touchés.
 
 Action ou vérité : réglage « Nombre de tours » (0 = automatique, une carte par tour, 12 maximum ; sinon jusqu'à 200 — les cartes déjà tirées reviennent quand toutes sont passées).
+
+Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, dessin, réflexes, enchères…) ont un réglage « 🔢 Nombre de manches » (0 = tout le contenu). Si tu demandes moins de manches que de questions, les premières sont jouées (ou un tirage au hasard avec « Ordre : mélangé ») ; si tu en demandes plus, le contenu est rejoué en boucle.

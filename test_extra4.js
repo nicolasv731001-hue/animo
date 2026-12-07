@@ -82,3 +82,7 @@ console.log('test_extra4 OK'); process.exit(0);
 { const e13 = S.newEvent('AV'); const a = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() }, b = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() }; e13.players.a1 = a; e13.players.b1 = b;
   const it = S.mkItem('game', 'actionverite'); it.cfg.rounds = 20; e13.program = [it]; S.startCur(e13, it); assert(e13.live.cur.st.rs.length === 20, 'tours choisis ' + e13.live.cur.st.rs.length);
   const e14 = S.newEvent('AV2'); e14.players.a1 = a; const it2 = S.mkItem('game', 'actionverite'); e14.program = [it2]; S.startCur(e14, it2); assert(e14.live.cur.st.rs.length === 6, 'défaut = une carte par tour (6 exemples)'); }
+{ const e15 = S.newEvent('NB'); e15.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() }; e15.players.b1 = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() };
+  const it = S.mkItem('game', 'quiz'); it.cfg.nbRounds = 2; e15.program = [it]; S.startCur(e15, it); assert(e15.live.cur.st.rs.length === 2, 'quiz 2 manches');
+  const it2 = S.mkItem('game', 'quiz'); it2.cfg.nbRounds = 9; const e16 = S.newEvent('NB2'); e16.players.a1 = e15.players.a1; e16.program = [it2]; S.startCur(e16, it2); assert(e16.live.cur.st.rs.length === 9, 'quiz 9 manches (répétées)');
+  const keys = require('./catalog').GAMES.filter((g) => (g.cfgf || []).some((f) => f.k === 'nbRounds')).length; assert(keys >= 30, 'champ présent sur ' + keys + ' jeux'); }
