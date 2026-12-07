@@ -172,4 +172,6 @@ Buvette : « 🖨 Imprimer les QR de tous les accès » (une carte par personne 
 ## Créer une personne + son portefeuille
 Buvette → Portefeuille : « 🧑 Créer une personne et son portefeuille » (prénom, mineur ou non) : crée tout de suite un invité sans téléphone, avec son portefeuille et son n° de ticket, puis propose d'imprimer sa carte (QR). Les accès buvette autorisés (« Création de portefeuille : oui ») ont la même option sur leur page (« Personne sans portefeuille ? Crée-la ici »). Bouton 🖨 sur chaque invité de la liste pour imprimer sa carte portefeuille.
 
-Mise en page libre (v2) : sur tous les onglets de l'animateur, chaque tuile se place où tu veux (glisser ⠿, position libre au pixel près) et se redimensionne avec le coin ◢ (largeur et hauteur libres). La disposition est mémorisée par onglet dans le navigateur ; sur petit écran (< 900 px) les tuiles s'empilent.
+Mise en page libre (v2, verrouillable : bouton « Déverrouiller pour placer les tuiles » puis « Verrouiller », avec alertes de chevauchement et de contenu caché) : sur tous les onglets de l'animateur, chaque tuile se place où tu veux (glisser ⠿, position libre au pixel près) et se redimensionne avec le coin ◢ (largeur et hauteur libres). La disposition est mémorisée par onglet dans le navigateur ; sur petit écran (< 900 px) les tuiles s'empilent.
+
+Création d'une personne : champ « Solde (jetons) » pour lui donner son solde de départ (en plus des jetons offerts à l'arrivée). Sur la page buvette, ce champ n'apparaît que pour les accès autorisés à recharger.

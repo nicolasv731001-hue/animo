@@ -281,3 +281,7 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .tmove{touch-action:none}
 @media(max-width:900px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
 .tcanvas>.tile{background-color:var(--bgs,#1b1740)!important;background-image:linear-gradient(var(--card,rgba(255,255,255,.08)),var(--card,rgba(255,255,255,.08)))!important}
+
+.tcanvas>.tile.twarn{outline:3px solid #ef4444;outline-offset:2px}
+.twarns{flex-basis:100%}.twtitle{color:#fecaca;font-weight:800;background:#7f1d1d;border-radius:.5em;padding:.2em .6em;width:fit-content;margin:.3em 0 .1em}
+.twarns .small{color:#fecaca}

@@ -14,13 +14,14 @@ function openW(ev, p, by, staff) { ensure(ev, p); if (p.wOpen !== false) return 
 function addLog(ev, p, d, why, by, item, staff) { const w = cfg(ev); const id = rs(4); w.log.push({ id, t: now(), pid: p.id, d, why, by: by || '', item: item || '', staff: staff || '' }); if (w.log.length > 4000) w.log.shift(); return id; }
 function credit(ev, p, n, why, by) { ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; n = Math.round(+n || 0); if (!n) return { err: 'Nombre de jetons invalide' }; if (p.jt + n < 0) return { err: 'Solde insuffisant (' + p.jt + ')' }; p.jt += n; addLog(ev, p, n, why || (n > 0 ? 'Crédit' : 'Retrait'), by); return { ok: true, bal: p.jt }; }
 const info = (p) => ({ walkin: !!p.walkin, open: p.wOpen !== false, pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor });
-function newPerson(ev, name, minor, by, staff) {
+function newPerson(ev, name, minor, by, staff, bal) {
   const nm = String(name || '').replace(/[<>]/g, '').trim().slice(0, 24); if (nm.length < 2) return { err: 'Indique un prénom (2 lettres minimum)' };
   if (allPlayers(ev).some((x) => x.name.toLowerCase() === nm.toLowerCase())) return { err: 'Le nom « ' + nm + ' » existe déjà : choisis-en un autre (ex. avec une initiale)' };
   if (allPlayers(ev).length >= 400) return { err: 'Soirée complète' };
   const AV = require('./catalog').AVATARS; let id; do { id = rs(3).toLowerCase(); } while (ev.players[id]);
   const p = { id, token: rs(10), name: nm, av: AV[Math.floor(Math.random() * AV.length)], team: null, score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: '', minor: !!minor, band: '', walkin: true };
-  ev.players[id] = p; ensure(ev, p); const r = openW(ev, p, by, staff); return { ok: true, person: info(p), msg: nm + ' · portefeuille créé (n°' + p.n + ')' };
+  ev.players[id] = p; ensure(ev, p); const r = openW(ev, p, by, staff); const b = Math.max(0, Math.min(1000, Math.round(+bal || 0))); if (b) { p.jt += b; addLog(ev, p, b, 'Solde de départ', by || '', '', staff || ''); }
+  return { ok: true, person: info(p), msg: nm + ' · portefeuille créé (n°' + p.n + ')' + (b ? ' · solde ' + p.jt + ' jeton(s)' : '') };
 }
 function find(ev, q) {
   q = String(q || '').trim(); if (!q) return []; const ps = allPlayers(ev).filter((p) => !p.kicked); ps.forEach((p) => ensure(ev, p));
@@ -61,7 +62,7 @@ function barAct(ev, key, a, d) {
   if (a === 'find') return { ok: true, matches: find(ev, d.q) };
   if (a === 'sync') return sync(ev, sf, d.ops);
   if (a === 'reqOk' || a === 'reqNo') { if (!sf.manager) return { err: 'Réservé aux responsables' }; return decide(ev, d.id, a === 'reqOk', sf.name); }
-  if (a === 'person') { if (!(sf.create === undefined ? sf.topup : sf.create)) return { err: 'Création de portefeuille non autorisée pour ton accès' }; return newPerson(ev, d.name, d.minor, 'buvette', sf.name); }
+  if (a === 'person') { if (!(sf.create === undefined ? sf.topup : sf.create)) return { err: 'Création de portefeuille non autorisée pour ton accès' }; return newPerson(ev, d.name, d.minor, 'buvette', sf.name, sf.topup ? d.bal : 0); }
   const p = ev.players[d.pid]; if (!p || p.kicked) return { err: 'Invité inconnu' }; ensure(ev, p);
   if (a === 'open') { if (!(sf.create === undefined ? sf.topup : sf.create)) return { err: 'Création de portefeuille non autorisée pour ton accès' }; const r = openW(ev, p, 'buvette', sf.name); return r; }
   if ((a === 'sell' || a === 'topup') && !isOpen(ev, p)) return { err: CLOSED, closed: true };
@@ -83,7 +84,7 @@ function barAct(ev, key, a, d) {
 function host(ev, a, d) {
   const w = cfg(ev); d = d || {};
   if (a === 'wallet.set') { if ('on' in d) w.on = !!d.on; if ('start' in d) w.start = Math.max(0, Math.min(1000, Math.round(+d.start || 0))); if ('barTopup' in d) w.barTopup = !!d.barTopup; if ('manual' in d) { w.manual = !!d.manual; allPlayers(ev).forEach((p) => { if (p.jt != null && p.wOpen == null) p.wOpen = true; }); } return { ok: true }; }
-  if (a === 'wallet.person') return newPerson(ev, d.name, d.minor, 'animateur');
+  if (a === 'wallet.person') return newPerson(ev, d.name, d.minor, 'animateur', '', d.bal);
   if (a === 'wallet.open') { const p = ev.players[d.pid]; if (!p) return { err: 'Invité inconnu' }; return openW(ev, p, 'animateur'); }
   if (a === 'wallet.openAll') { let n = 0; allPlayers(ev).filter((p) => !p.kicked).forEach((p) => { ensure(ev, p); if (p.wOpen === false) { openW(ev, p, 'animateur'); n++; } }); return { ok: true, n }; }
   if (a === 'wallet.staffAdd') { const name = String(d.name || '').trim().slice(0, 30); if (!name) return { err: 'Donne un nom à cet accès (ex : Marie – bar 1)' }; if (w.staff.length >= 20) return { err: '20 accès maximum' }; w.staff.push({ id: rs(3), name, key: rs(14), topup: d.topup !== false, create: d.create !== undefined ? !!d.create : d.topup !== false, manager: !!d.manager, on: true }); return { ok: true }; }

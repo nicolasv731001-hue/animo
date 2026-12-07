@@ -69,3 +69,6 @@ console.log('test_extra4 OK'); process.exit(0);
   S.hostAction(e9, 'wallet.staffAdd', { name: 'Bar', topup: true, create: false }, H9); const k = e9.wallet.staff[0].key; assert(W9.barAct(e9, k, 'person', { name: 'Odile' }).err, 'accès sans droit refusé');
   S.hostAction(e9, 'wallet.staffSet', { id: e9.wallet.staff[0].id, create: true }, H9); const r2 = W9.barAct(e9, k, 'person', { name: 'Odile' }); assert(r2.ok && r2.person.bal === 2, 'création par accès autorisé');
   assert(W9.barAct(e9, k, 'topup', { pid: r2.person.pid, n: 3 }).ok && e9.players[r2.person.pid].jt === 5, 'recharge de la personne créée'); }
+{ const e10 = S.newEvent('W10'), H10 = { role: 'host' }; const W10 = require('./wallet'); S.hostAction(e10, 'wallet.set', { start: 2 }, H10);
+  const r = S.hostAction(e10, 'wallet.person', { name: 'Paul', bal: 10 }, H10); assert(r.ok && r.person.bal === 12, 'solde de départ ' + JSON.stringify(r));
+  S.hostAction(e10, 'wallet.staffAdd', { name: 'Bar', topup: false, create: true }, H10); const k = e10.wallet.staff[0].key; const r2 = W10.barAct(e10, k, 'person', { name: 'Zoé', bal: 9 }); assert(r2.ok && r2.person.bal === 2, 'sans droit de recharge : pas de solde choisi'); }
