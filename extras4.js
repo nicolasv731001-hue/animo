@@ -183,4 +183,6 @@ function playerView(ev, p) {
   const K = ev.kar, B = booth(ev), pid = p && p.id;
   return { kar: K && (K.songs.length || K.cur) ? { open: K.open, songs: K.songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist })), queue: K.queue.map((q) => ({ id: q.id, name: q.name, title: q.title, me: q.pid === pid })), cur: K.cur ? { title: K.cur.title, name: K.cur.name, me: K.cur.pid === pid, claps: K.cur.claps } : null } : null, req: reqView(ev, pid), booth: { photographer: B.photographer === pid, taken: !!B.photographer, state: B.state, left: B.left }, door: !!(p && p.present) };
 }
-module.exports = { init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };
+const nrm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function npPlayed(ev, title, artist) { const R = reqs(ev), n = nrm(title), na = nrm(artist); if (!n) return; R.list.forEach((r) => { if (r.state !== 'open' && r.state !== 'playing') return; const q = nrm(r.title); if (q && (q === n || (n.length > 3 && q.includes(n)) || (q.length > 3 && n.includes(q)) || (na && q === nrm(artist + ' ' + title)) || (na && q === nrm(title + ' ' + artist)))) r.state = 'played'; }); }
+module.exports = { npPlayed, init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };

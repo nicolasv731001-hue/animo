@@ -23,6 +23,7 @@
     <section id="t-duel" class="hidden"><div class="blocks" id="b-duel"></div></section>
     <section id="t-pred" class="hidden"><div class="blocks" id="b-pred"></div></section>
     <section id="t-rank" class="hidden"><div class="blocks" id="b-rank"></div></section>
+    <section id="t-wallet" class="hidden"></section>
     <section id="t-me" class="hidden"></section>
   </main>
   <div class="ticker-wrap" id="tick"></div>
@@ -39,8 +40,8 @@
   if(!code){document.body.innerHTML='<p style="padding:2em">Scanne le QR code de la soirée.</p>';return}
   /* ---- langue & accessibilité (préférences stockées sur le téléphone) ---- */
   const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem('animo.'+k);v===null?localStorage.removeItem('animo.'+k):localStorage.setItem('animo.'+k,v)}catch(e){return null}};
-  const DICT={en:{'Ton pseudo':'Your nickname','Ton avatar':'Your avatar','Rejoindre la soirée':'Join the party','Choisis ton pseudo et ton avatar':'Pick a nickname and an avatar','Jeu':'Game','Sport':'Sport','Duels':'Duels','Pronos':'Bets','Classement':'Ranking','Moi':'Me','Mon avatar':'My avatar','Équipe':'Team','Mes photos (pour les jeux)':'My photos (for the games)','Ajouter':'Add','Changer':'Change','Réglages':'Settings','Taille du texte':'Text size','Contraste élevé':'High contrast','Couper les sons':'Mute sounds','Réduire les animations':'Reduce motion','Langue des menus':'Menu language','Notifications':'Notifications','Activer les notifications (même téléphone fermé)':'Turn on notifications (even when the phone is closed)','Notifications activées ✔ — désactiver':'Notifications on ✔ — turn off','Merci d\'être venu !':'Thanks for coming!','La soirée est terminée':'The party is over','Ton rang':'Your rank','Tes points':'Your points','Tes badges':'Your badges','Les photos de la soirée':'Photos from the night','Quitter':'Leave','Pseudo ou soirée introuvable':'Not found','Les inscriptions sont closes.':'Registration is closed.','Choisis un pseudo (2 lettres minimum)':'Pick a nickname (2 letters min.)'},
-    es:{'Ton pseudo':'Tu apodo','Ton avatar':'Tu avatar','Rejoindre la soirée':'Unirme a la fiesta','Choisis ton pseudo et ton avatar':'Elige apodo y avatar','Jeu':'Juego','Sport':'Deporte','Duels':'Duelos','Pronos':'Apuestas','Classement':'Clasificación','Moi':'Yo','Mon avatar':'Mi avatar','Équipe':'Equipo','Mes photos (pour les jeux)':'Mis fotos (para los juegos)','Ajouter':'Añadir','Changer':'Cambiar','Réglages':'Ajustes','Taille du texte':'Tamaño del texto','Contraste élevé':'Alto contraste','Couper les sons':'Silenciar sonidos','Réduire les animations':'Reducir animaciones','Langue des menus':'Idioma de los menús','Notifications':'Notificaciones','Activer les notifications (même téléphone fermé)':'Activar notificaciones (incluso con el móvil cerrado)','Notifications activées ✔ — désactiver':'Notificaciones activadas ✔ — desactivar','Merci d\'être venu !':'¡Gracias por venir!','La soirée est terminée':'La fiesta ha terminado','Ton rang':'Tu puesto','Tes points':'Tus puntos','Tes badges':'Tus insignias','Les photos de la soirée':'Fotos de la noche','Quitter':'Salir','Les inscriptions sont closes.':'Las inscripciones están cerradas.','Choisis un pseudo (2 lettres minimum)':'Elige un apodo (mín. 2 letras)'}};
+  const DICT={en:{'Ton pseudo':'Your nickname','Ton avatar':'Your avatar','Rejoindre la soirée':'Join the party','Choisis ton pseudo et ton avatar':'Pick a nickname and an avatar','Jeu':'Game','Sport':'Sport','Duels':'Duels','Pronos':'Bets','Classement':'Ranking','Moi':'Me','Portefeuille':'Wallet','Mon avatar':'My avatar','Équipe':'Team','Mes photos (pour les jeux)':'My photos (for the games)','Ajouter':'Add','Changer':'Change','Réglages':'Settings','Taille du texte':'Text size','Contraste élevé':'High contrast','Couper les sons':'Mute sounds','Réduire les animations':'Reduce motion','Langue des menus':'Menu language','Notifications':'Notifications','Activer les notifications (même téléphone fermé)':'Turn on notifications (even when the phone is closed)','Notifications activées ✔ — désactiver':'Notifications on ✔ — turn off','Merci d\'être venu !':'Thanks for coming!','La soirée est terminée':'The party is over','Ton rang':'Your rank','Tes points':'Your points','Tes badges':'Your badges','Les photos de la soirée':'Photos from the night','Quitter':'Leave','Pseudo ou soirée introuvable':'Not found','Les inscriptions sont closes.':'Registration is closed.','Choisis un pseudo (2 lettres minimum)':'Pick a nickname (2 letters min.)'},
+    es:{'Ton pseudo':'Tu apodo','Ton avatar':'Tu avatar','Rejoindre la soirée':'Unirme a la fiesta','Choisis ton pseudo et ton avatar':'Elige apodo y avatar','Jeu':'Juego','Sport':'Deporte','Duels':'Duelos','Pronos':'Apuestas','Classement':'Clasificación','Moi':'Yo','Portefeuille':'Cartera','Mon avatar':'Mi avatar','Équipe':'Equipo','Mes photos (pour les jeux)':'Mis fotos (para los juegos)','Ajouter':'Añadir','Changer':'Cambiar','Réglages':'Ajustes','Taille du texte':'Tamaño del texto','Contraste élevé':'Alto contraste','Couper les sons':'Silenciar sonidos','Réduire les animations':'Reducir animaciones','Langue des menus':'Idioma de los menús','Notifications':'Notificaciones','Activer les notifications (même téléphone fermé)':'Activar notificaciones (incluso con el móvil cerrado)','Notifications activées ✔ — désactiver':'Notificaciones activadas ✔ — desactivar','Merci d\'être venu !':'¡Gracias por venir!','La soirée est terminée':'La fiesta ha terminado','Ton rang':'Tu puesto','Tes points':'Tus puntos','Tes badges':'Tus insignias','Les photos de la soirée':'Fotos de la noche','Quitter':'Salir','Les inscriptions sont closes.':'Las inscripciones están cerradas.','Choisis un pseudo (2 lettres minimum)':'Elige un apodo (mín. 2 letras)'}};
   Object.assign(DICT.en,{'Chasse au trésor':'Treasure hunt','Questions à l\'animateur':'Questions for the host','Ta table':'Your table','Équipes':'Teams','Menu & allergies':'Menu & allergies','Mes allergies':'My allergies','Valider':'Submit','Envoyer':'Send','Bataille navale':'Battleship','Créer mon équipe':'Create my team','Quitter mon équipe':'Leave my team','Je me présente':'I\'m a candidate','Partager mon récap':'Share my recap','Ta réponse':'Your answer','Ton mot':'Your word','Tape le même mot':'Type the same word'});
   Object.assign(DICT.es,{'Chasse au trésor':'Búsqueda del tesoro','Questions à l\'animateur':'Preguntas al animador','Ta table':'Tu mesa','Équipes':'Equipos','Menu & allergies':'Menú y alergias','Mes allergies':'Mis alergias','Valider':'Validar','Envoyer':'Enviar','Bataille navale':'Hundir la flota','Créer mon équipe':'Crear mi equipo','Quitter mon équipe':'Salir de mi equipo','Je me présente':'Me presento','Partager mon récap':'Compartir mi resumen','Ta réponse':'Tu respuesta','Ton mot':'Tu palabra','Tape le même mot':'Escribe la misma palabra'});
   let LANG=LS('lang')||'fr'; if(!DICT[LANG]&&LANG!=='fr')LANG='fr';
@@ -74,9 +75,9 @@
   }
   $('#jgo').onclick=join; $('#jn').onkeydown=e=>{if(e.key==='Enter')join()};
   /* ---- onglets ---- */
-  const TABS=[['game','🎮','Jeu'],['sport','🏅','Sport'],['rank','🏆','Classement'],['duel','⚔️','Duels'],['pred','🔮','Pronos'],['me','👤','Moi']];
+  const TABS=[['game','🎮','Jeu'],['sport','🏅','Sport'],['rank','🏆','Classement'],['duel','⚔️','Duels'],['pred','🔮','Pronos'],['wallet','🪙','Portefeuille'],['me','👤','Moi']];
   function drawTabs(s){
-    const have={game:1,me:1,rank:1,sport:!!(s.extra&&(s.extra.tour||s.extra.boards||(s.extra.ranks&&s.extra.ranks.length))),duel:s.ev.duels&&!!s.duelBlocks,pred:!!s.predBlocks};
+    const have={game:1,me:1,rank:1,sport:!!(s.extra&&(s.extra.tour||s.extra.boards||(s.extra.ranks&&s.extra.ranks.length))),duel:s.ev.duels&&!!s.duelBlocks,pred:!!s.predBlocks,wallet:!!s.wallet};
     if(!have[tab])tab='game'; const nav=$('#tabs'); nav.textContent='';
     TABS.filter(t=>have[t[0]]).forEach(t=>{const b=el('button',t[0]===tab?'on':'',[el('b',null,t[1]),tr(t[2])]); if(t[0]==='duel'&&s.duelBadge)b.appendChild(el('span','bd2',s.duelBadge)); b.onclick=()=>{tab=t[0];drawTabs(snap);showTab()}; nav.appendChild(b)});
     showTab();
@@ -156,10 +157,14 @@
       else if(!b.taken){ const t=el('button','btn block','📸 Je prends la photo (mon téléphone = appareil)'); t.onclick=()=>act('booth.claim'); c.appendChild(t) }
       else c.appendChild(el('div','small muted','Un photographe est prêt : regarde l\'écran géant et souris ! 😄')) }
   }
-  function drawMe3(s,box){
-    const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
+  function drawWallet(s){ const box=$('#t-wallet'); if(!box)return; const sig=JSON.stringify([s.wallet,s.me&&s.me.n]); if(box._s===sig)return; box._s=sig; box.textContent=''; if(!s.wallet)return; const card=(t)=>{const c=el('div','card');c.appendChild(el('h3',null,t));box.appendChild(c);return c};
     if(s.wallet){ const c=card('🪙 Mon portefeuille'); const b=el('div','wbal',s.wallet.bal+' jeton'+(s.wallet.bal>1?'s':'')); b.style.cssText='font-size:2.4em;font-weight:900;text-align:center;color:var(--ac2)'; const q=el('div'); q.style.cssText='width:min(70vw,260px);margin:.4em auto;background:#fff;padding:8px;border-radius:.6em'; A.qr(q,'W:'+s.wallet.wid); const t=el('div','small muted','Montre ce QR à la buvette (ou dis ton n° de ticket : '+(s.me&&s.me.n!=null?s.me.n:'')+'). Code : '+s.wallet.wid); t.style.textAlign='center'; c.append(b,q,t);
       (s.wallet.hist||[]).slice(0,5).forEach(x=>c.appendChild(el('div','small',new Date(x.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · '+(x.d>0?'+':'')+x.d+' · '+x.why))); }
+  }
+  function drawMe3(s,box){
+    const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
+    /* portefeuille : maintenant dans son propre onglet */
+
     if(s.mission){ const c=card('🎯 Ta mission secrète'); c.appendChild(el('div',null,s.mission.text)); c.appendChild(el('div','small muted','+'+s.mission.pts+' pts si l\'animateur valide'));
       if(s.mission.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b)} else c.appendChild(el('div','pill',s.mission.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
     if(s.canName&&s.teamInfo){ const c=card('🚩 Nom et cri de mon équipe'); const f=el('form','inp'); f.style.cssText='display:flex;flex-direction:column;gap:.4em'; const n=el('input'); n.maxLength=22; n.placeholder='Nom de l\'équipe'; n.value=s.teamInfo.n||''; const cr=el('input'); cr.maxLength=60; cr.placeholder='Notre cri de guerre'; cr.value=s.teamInfo.cry||''; const b=el('button','btn','Valider'); b.type='submit'; f.append(n,cr,b); f.onsubmit=e=>{e.preventDefault();act('team.set',{n:n.value,cry:cr.value});A.toast('Envoyé !')}; c.appendChild(f) }
@@ -196,7 +201,7 @@
         const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
         await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,sub:sub.toJSON()}); pushState='on'; A.toast('Notifications activées ✔') }
     }catch(e){ A.toast('Impossible : '+(e.message||e)) }
-    $('#t-me')._s=''; if(snap)drawMe(snap);
+    $('#t-me')._s=''; if($('#t-wallet'))$('#t-wallet')._s=''; if(snap){drawMe(snap);drawWallet(snap)}
   }
   /* notifications activées d'office : on s'abonne dès que possible, l'invité peut les couper dans « Moi » */
   let autoPushTried=false;
@@ -220,7 +225,8 @@
   }
   /* ---- instantané ---- */
   function x6banner(s){ let b=$('#x6bn'); const al=s.x6p&&s.x6p.alert; if(!b){ if(!al)return; b=el('button','btn block ok'); b.id='x6bn'; b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:50;border-radius:0;margin:0'; b.onclick=()=>{tab='me';drawTabs(window._lastSnap||s);showTab()}; document.body.appendChild(b) } b.classList.toggle('hidden',!al||tab==='me'); b.textContent=al||'' }
-  function onSnap(s){ window._lastSnap=s; try{x6banner(s)}catch(e){}
+  function npPill(s){ let b=document.getElementById('npill'); const n=s.ev&&s.ev.np; if(!n){ if(b)b.remove(); return } if(!b){ b=document.createElement('div'); b.id='npill'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:4.2em;z-index:30;background:rgba(0,0,0,.72);color:#fff;border-radius:2em;padding:.35em .9em;font-size:.8em;font-weight:800;max-width:90vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none'; document.body.appendChild(b) } const t='🎵 '+n.title+(n.artist?' — '+n.artist:''); if(b.textContent!==t)b.textContent=t }
+  function onSnap(s){ window._lastSnap=s; try{x6banner(s)}catch(e){} try{npPill(s)}catch(e){}
     snap=s; A.themeEv(s.ev); document.title=s.ev.name; autoPush(s);
     if(s.me){$('#av').textContent=s.me.av;$('#me').textContent=s.me.name;$('#sc').textContent=s.me.score+' pts · '+s.me.rank+'/'+s.me.of+(s.wallet?' · 🪙 '+s.wallet.bal:''); const t=$('#tm'); if(s.teamInfo){t.classList.remove('hidden');t.style.setProperty('--c',s.teamInfo.c);t.textContent=s.teamInfo.e+' '+s.teamInfo.n}else t.classList.add('hidden')}
     A.render($('#b-game'),(s.goals||[]).slice(0,2).map(g=>({t:'goal',g})).concat(s.view||[]),ctx);
@@ -228,7 +234,7 @@
     if(ex.poll){ if(!pb.firstChild){const c=el('div','pollcard');c.id='pc';pb.appendChild(c)} A.render($('#pc'),ex.poll,ctx) } else pb.textContent='';
     A.render($('#b-sport'),[].concat(ex.boards||[],ex.tour||[],...(ex.ranks||[])),ctx);
     A.render($('#b-duel'),s.duelBlocks||[],ctx); A.render($('#b-pred'),s.predBlocks||[],ctx);
-    drawMe(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
+    drawMe(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
     const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
     const rb=$('#reactbar'); if(s.ev.reactions&&!rb.firstChild)EMO.forEach(e=>{const b=el('button',null,e);b.onclick=()=>act('react',{e});rb.appendChild(b)}); if(!s.ev.reactions)rb.textContent='';
     const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize});n.className='ticker';t.appendChild(n)}}

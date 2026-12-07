@@ -110,7 +110,7 @@
     const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
     if (!force && key === lastKey) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
-    lastKey = key; BODY.textContent = '';
+    lastKey = key; BODY.textContent = ''; BODY.classList.toggle('livemode', TAB === 'live');
     window._V[TAB](BODY); fitSoon(true);
   }
   /* ---------- Ajustement automatique : tuiles en colonnes + zoom, sans défilement ---------- */
@@ -118,6 +118,7 @@
   const MINZ = 0.58;
   function fitHost(force) {
     const B = BODY; if (!B || !B.isConnected) return;
+    B.style.columnCount = ''; B.style.zoom = ''; B.style.width = ''; return; /* plus de zoom automatique : mise en page fixe, l'écran défile */
     const top = B.getBoundingClientRect().top, availH = Math.max(150, innerHeight - top - 6), availW = B.parentElement.clientWidth - 2, sz = innerWidth + 'x' + innerHeight;
     if (!force && lastFit && lastFit.sz === sz) { const bottom = B.getBoundingClientRect().bottom, used = bottom - top; if (bottom <= innerHeight + 2 && !(lastFit.z < 1 && used < availH * 0.8)) return; }
     const cands = [];

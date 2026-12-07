@@ -136,3 +136,16 @@ Tout ce qu'un invité envoie pour être affiché (photo du mur, livre d'or écri
 - **Vote du public**, **questions à l'animateur** (validation dans « À valider », votes 👍, affichage sur l'écran), **cagnotte** (jauge en bandeau ou plein écran), **compte à rebours de minuit**, **plan de table** (import « Table 1;Léa;Tom », vu côté invité), **menu & allergies** (totaux par régime, impression traiteur), **billetterie légère** (`/ticket.html?e=CODE`, « payé » à la main, « à encaisser » au scan d'entrée), **script du micro** (carte par jeu, impression), **alertes animateur** (stock, à valider > 5 min, bar fermé > 10 min ; notification sur téléphone si activée), suggestion de raccourcir le jeu suivant en cas de retard.
 - **Quiz** : chaque question peut avoir un thème et un niveau (facile/moyen/difficile) ; le jeu peut filtrer par thème/niveau et trier du plus facile au plus difficile ou mélanger.
 - Tests : `node test_extra4.js`.
+
+## Direct (animateur)
+- Carte « Régie » collée en haut : jeu en cours, phase, manche X/Y, **bonne réponse** (visible seulement par l'animateur), nombre de réponses, qui a trouvé (bip + message à chaque nouvelle bonne réponse), gros bouton « Manche suivante », jeu suivant du programme. Programme, joueurs et outils sont dans la colonne de droite.
+- Plus de zoom automatique : la mise en page est stable et la page défile normalement.
+- **Temps de la manche** : dans la carte Régie, boutons 10/15/20/30/45/60/90 s ou valeur libre ; s'applique tout de suite et aux manches suivantes (« Selon la question » pour revenir au réglage de chaque question). Aussi réglable par jeu dans le programme (« Temps imposé par manche »).
+- **Participation** : la case « Demander aux joueurs s'ils veulent participer » affiche à chaque jeu un Oui / Non sur les téléphones ; la Régie liste ceux qui participent, ceux qui refusent et ceux qui n'ont pas répondu.
+- **Mise en page de l'écran projeté** (Soirée → première carte) : aperçu 16/9 où l'on glisse le QR code, l'horloge, le mini-classement et les bandeaux (sponsors, texte défilant, équipes, cagnotte, résultats) ; curseur de taille, afficher/masquer, remise par défaut. L'écran se met à jour tout de suite.
+
+## Karaoké : vidéos stockées sur ton PC
+Ouvre la page écran (/screen.html) sur le PC qui contient les vidéos, clique sur « 🎬 Vidéos karaoké » (en bas à gauche) et sélectionne les fichiers, nommés comme les chansons (ex. « Bohemian Rhapsody.mp4 »). Rien n'est envoyé au serveur ni à GitHub. À refaire à chaque soirée (les fichiers vivent dans la mémoire du navigateur). La vidéo remplace les paroles quand le titre correspond.
+
+## VirtualDJ → Animo (morceau en cours)
+Sur le PC de VirtualDJ : `node vdj-bridge.js --url https://TON-SITE.onrender.com --event CODE --login nico --code 1234` (Node 18+). Le script lit l'historique VirtualDJ (Documents/VirtualDJ/History, ou `--history "dossier"`), ou un fichier texte « Artiste - Titre » (`--file`). Le titre s'affiche sur l'écran projeté (en bas à gauche) et sur les téléphones, et marque « joué » la demande de morceau correspondante. Saisie manuelle possible dans Direct → « Musique en cours ». Endpoint : POST /api/np (authentifié animateur).

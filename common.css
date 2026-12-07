@@ -225,3 +225,26 @@ body.hostpage{height:100vh;overflow:hidden}
 .lotoboard.cpt .lball{width:3.6em;height:3.6em;font-size:1.8em}
 
 .reacts span small{font-size:1.3rem;font-weight:800;background:rgba(0,0,0,.65);color:#fff;border-radius:2em;padding:.15em .7em;margin-top:.25em;white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Direct : régie lisible (2 colonnes, pas de zoom automatique) ===== */
+.hbody.livemode{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:.8em;align-items:start;column-count:auto!important}
+.hbody.livemode>.lcol,.hbody.livemode>.rcol{display:flex;flex-direction:column;gap:.8em;min-width:0}
+.hbody.livemode .lcol>*,.hbody.livemode .rcol>*{margin:0!important;width:auto!important;display:block!important}
+@media(max-width:900px){.hbody.livemode{grid-template-columns:minmax(0,1fr)}}
+.regie{position:sticky;top:0;z-index:40;border:3px solid var(--ac2,#a855f7);background:var(--card);backdrop-filter:blur(10px);border-radius:1.1em;padding:.9em 1em}
+.regie h2{margin:0 0 .2em;font-size:1.5em}
+.regie .ans{margin:.5em 0;padding:.6em .9em;border-radius:.8em;background:#16a34a22;border:2px solid #16a34a;font-size:1.5em;font-weight:900}
+.regie .ans small{display:block;font-size:.5em;font-weight:700;opacity:.75;text-transform:uppercase;letter-spacing:.05em}
+.regie .good{margin:.4em 0;padding:.4em .8em;border-radius:.8em;background:#22c55e33;font-weight:800;font-size:1.1em}
+.regie .ctrls{display:flex;flex-wrap:wrap;gap:.5em;margin-top:.6em}
+.regie .ctrls .btn{font-size:1.15em;padding:.8em 1.1em;flex:1 1 12em}
+.regie .ctrls .btn.ok{font-size:1.35em;flex:2 1 16em}
+.regie .prog{height:.6em;background:#0003;border-radius:1em;overflow:hidden;margin:.4em 0}
+.regie .prog>div{height:100%;background:var(--ac2,#a855f7);transition:width .4s}
+.regie .next{margin-top:.6em;padding-top:.5em;border-top:1px dashed var(--line)}
+
+/* ===== Mise en page stable : plus de zoom automatique, la page défile normalement ===== */
+body.hostpage{height:auto!important;overflow:auto!important}
+.hostpage .host{height:auto!important;overflow:visible!important}
+.hbody.tiles:not(.livemode){column-width:23em;column-count:auto!important;zoom:1!important;width:auto!important}
+.hbody.livemode{zoom:1!important;width:auto!important}

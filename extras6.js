@@ -364,6 +364,7 @@ function host(ev, a, d) {
   if (a.startsWith('tix.')) return tixHost(ev, a, d); if (a.startsWith('script.')) return scriptHost(ev, a, d); if (a.startsWith('mid.')) return midHost(ev, a, d);
   if (a.startsWith('tm.') || a.startsWith('match.')) return teamMgmt(ev, a, d);
   if (a.startsWith('mg.')) return mgHost(ev, a, d); if (a.startsWith('navy.')) return navyHost(ev, a, d);
+  if (a === 'scr.layout') { const ids = ['jb', 'sp', 'tick', 'tband', 'fband', 'wclock', 'wrank', 'resband'], out = {}; ids.forEach((id) => { const c = (d.layout || {})[id]; if (c && typeof c === 'object') out[id] = { on: c.on !== false, x: Math.max(0, Math.min(100, +c.x || 0)), y: Math.max(0, Math.min(100, +c.y || 0)), s: Math.max(0.4, Math.min(4, +c.s || 1)) }; }); ev.layout = Object.keys(out).length ? out : null; return { ok: true }; }
   if (a === 'ha.clear') { al(ev).list = []; return { ok: true }; }
   if (a === 'kids.set') { ev.settings.kids = !!d.on; return { ok: true }; }
   return { err: 'Action inconnue' };

@@ -81,7 +81,7 @@ function makeRounds(h) {
     st.r++;
     if (st.r >= st.rs.length) { return finish(ev, st); }
     st.rd = st.rs[st.r]; st.ans = {}; st.fb = {}; st.res = null; st.sub = null; st.rg = {};
-    const t = st.rd.time != null ? +st.rd.time : (st.cfg.time != null ? +st.cfg.time : 20);
+    const t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : st.rd.time != null ? +st.rd.time : (st.cfg.time != null ? +st.cfg.time : 20);
     st.startedAt = now(); st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0;
     setPhase(st, 'play');
     if (h.start) h.start(ev, st, st.rd);
@@ -171,7 +171,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n 
 // ------------------------------------------------------------------
 function makeFree(h) {
   function begin(ev, st) {
-    st.startedAt = now(); const t = h.duration ? h.duration(st) : +st.cfg.time || 0;
+    st.startedAt = now(); const t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : h.duration ? h.duration(st) : +st.cfg.time || 0;
     st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0; setPhase(st, 'play');
     if (h.start) h.start(ev, st);
   }
