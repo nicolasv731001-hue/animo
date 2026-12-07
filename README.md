@@ -105,3 +105,8 @@ Elles sont activées d'office : à l'arrivée sur l'appli (au premier toucher, c
 
 ## Quiz en séries
 Dans les réglages d'un quiz (et vrai/faux, A/B, nombres) : « Série » = nombre de questions à enchaîner avant un **point sur le score** (classement provisoire sur l'écran et les téléphones). Ex. 5 → 5 questions, pause classement, 5 questions, etc. 0 = pas de pause. En mode auto la pause dure « Durée du point sur le score » (12 s par défaut) ; sinon l'animateur clique « Enchaîner sur les questions suivantes ».
+
+## Profil à l'inscription, interdit aux mineurs, exclusion
+- À l'inscription, l'invité indique **fille / garçon / autre** et **majeur(e) / mineur(e)** (obligatoire). L'animateur les voit dans la liste (👧 👦 🧒).
+- Buvette : case **« 🔞 Interdit aux mineurs »** sur chaque article (🔞 affiché sur la fiche). Le barman voit « MINEUR(E) : pas d'alcool », le bouton est grisé, et le serveur refuse aussi la vente (y compris en mode hors-ligne). C'est une déclaration de l'invité : le barman garde le droit de demander une pièce d'identité.
+- **Exclure** : bouton ✕ dans la liste des joueurs (onglet Direct). L'invité est déconnecté, perd l'accès (jeux, notifications, buvette), son pseudo reste réservé. Une liste « 🚫 Exclu(e) » permet de **réintégrer**.

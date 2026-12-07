@@ -7,6 +7,8 @@
   <h1 class="center" id="jt">🎉</h1>
   <div class="center muted" id="jsub"></div>
   <div><label class="f">Ton pseudo</label><input id="jn" maxlength="20" autocomplete="off" placeholder="Ex : Léa"></div>
+  <div><label class="f">Tu es…</label><div class="row" id="jsex" style="display:flex;gap:.4em"></div></div>
+  <div><label class="f">Âge</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
   <div><label class="f">Ton avatar</label><div class="avgrid" id="jav"></div></div>
   <div class="fb ko hidden" id="jerr"></div>
   <button class="btn block" id="jgo">Rejoindre la soirée</button>
@@ -50,16 +52,19 @@
   let JINFO=null;
   function showJoin(info){
     JINFO=info||JINFO; info=JINFO; if(!$('#jl')){ const lb=el('div','center'); lb.id='jl'; lb.style.cssText='display:flex;gap:.5em;justify-content:center'; [['fr','🇫🇷'],['en','🇬🇧'],['es','🇪🇸']].forEach(([c,f])=>{const b=el('button','btn ghost sm',f);b.type='button';b.onclick=()=>{LANG=c;LS('lang',c);applyPrefs();showJoin()};lb.appendChild(b)}); $('#join').insertBefore(lb,$('#join').firstChild) }
-    applyPrefs();
+    applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jage',[['major','🍷 Majeur(e) (18 ans ou +)'],['minor','🧒 Mineur(e)']],v=>{age=v});
     $('#app').classList.add('hidden'); $('#join').classList.remove('hidden');
     if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Choisis ton pseudo et ton avatar'):tr('Les inscriptions sont closes.')}
     const g=$('#jav'); g.textContent=''; window.CATALOG.AVATARS.forEach(a=>{const b=el('button',a===av?'on':'',a);b.type='button';b.onclick=()=>{av=a;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};g.appendChild(b)});
   }
+  let sex='', age='';
+  function pickRow(id,opts,set){ const g=$(id); if(g.children.length)return; opts.forEach(([v,l])=>{ const b=el('button','btn ghost',l); b.type='button'; b.style.flex='1'; b.onclick=()=>{ set(v); [...g.children].forEach(x=>x.classList.toggle('ghost',x!==b)) }; g.appendChild(b) }) }
   async function join(){
     const err=$('#jerr'); err.classList.add('hidden'); const name=$('#jn').value.trim();
+    if(!sex||!age){err.textContent='Indique si tu es une fille / un garçon et si tu es majeur(e) ou mineur(e)';err.classList.remove('hidden');return}
     if(name.length<2){err.textContent='Choisis un pseudo (2 lettres minimum)';err.classList.remove('hidden');return}
     $('#jgo').disabled=true;
-    try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av})}); const j=await r.json();
+    try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av,sex,age})}); const j=await r.json();
       if(!r.ok){err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}
       sess={pid:j.pid,token:j.token,name:j.name}; A.store.set(K,JSON.stringify(sess)); start();
     }catch(e){err.textContent='Connexion impossible, réessaie.';err.classList.remove('hidden')} finally{$('#jgo').disabled=false}
@@ -192,7 +197,7 @@
     A.overlays(s,{reacts:$('#reacts'),sound:false}); if(s.fx&&s.fx.name&&snap._fxv!==s.fx.seq){snap._fxv=s.fx.seq}
   }
   function start(){ ctx.pid=sess.pid; $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');
-    A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){},onBye:bye,onFatal(){ fetch('/api/state?e='+code).then(r=>{ if(r.status===404){A.store.set(K,null);location.reload()} }).catch(()=>{}) }}); }
+    A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){},onBye:bye,onKicked(){ A.store.set(K,null); $('#app').classList.add('hidden'); const b=$('#bye'); b.classList.remove('hidden'); b.textContent=''; b.append(el('div','big','🚫'),el('h1',null,'Tu as été retiré(e) de la soirée'),el('div','muted','Vois avec l\'animateur.')) },onFatal(){ fetch('/api/state?e='+code).then(r=>{ if(r.status===404){A.store.set(K,null);location.reload()} }).catch(()=>{}) }}); }
   applyPrefs(); refreshPush(); if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   document.addEventListener('pointerdown',()=>A.unlock(),{once:true});
   (async function(){

@@ -51,6 +51,7 @@
       es = new EventSource('/api/stream?' + qs);
       es.onopen = () => { dead = 0; netBack(); o.onStatus && o.onStatus(true); };
       es.onmessage = (m) => { try { o.onSnap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+      es.addEventListener('kicked', () => { stopped = 1; es.close(); o.onKicked && o.onKicked(); });
       es.addEventListener('bye', () => { stopped = 1; es.close(); o.onBye && o.onBye(); });
       es.addEventListener('ping', (m) => { const s = +m.data; if (s) A.off = s - Date.now(); });
       es.addEventListener('stroke', (m) => { const d = JSON.parse(m.data); cvEvent('stroke', d); });

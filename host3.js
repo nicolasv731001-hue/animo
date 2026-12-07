@@ -30,9 +30,10 @@
     mid.appendChild(sect('🔮 Pronostics', pr, pq, po, row(pp, btn('Créer', async () => { await H('pred.create', { q: pq.value, opts: po.value.split('\n'), pts: +pp.value }); D.pq = D.po = ''; window._H.paint(true); }))));
     /* ----- colonne droite : joueurs + outils ----- */
     const right = el('div'), pl = el('div'); pl.style.cssText = 'max-height:34vh;overflow:auto';
-    h.players.forEach((p) => { const r = el('div', 'pl2'); r.append(el('span', 'd' + (p.on ? ' on' : '')), el('span', 'av', p.av), el('span', 'n', p.name + (p.team != null ? ' ' + C.TEAMS[p.team].e : '')), el('span', 's', p.score));
+    h.players.forEach((p) => { const r = el('div', 'pl2'); r.append(el('span', 'd' + (p.on ? ' on' : '')), el('span', 'av', p.av), el('span', 'n', (p.sex === 'f' ? '👧 ' : p.sex === 'm' ? '👦 ' : '') + p.name + (p.minor ? ' 🧒' : '') + (p.team != null ? ' ' + C.TEAMS[p.team].e : '')), el('span', 's', p.score));
       [-5, 5].forEach((d) => { const b = el('button', null, (d > 0 ? '+' : '') + d); b.onclick = () => H('score', { pid: p.id, delta: d }); r.appendChild(b); }); const b2 = el('button', null, '±'); b2.onclick = () => { const v = parseInt(prompt('Points à ajouter (négatif pour retirer) pour ' + p.name + ' :', '10'), 10); if (v) H('score', { pid: p.id, delta: v }); }; r.appendChild(b2);
-      if (!ro()) { const k = el('button', null, '✕'); k.title = 'Exclure'; k.onclick = () => { if (confirm('Exclure ' + p.name + ' ?')) H('kick', { pid: p.id }); }; r.appendChild(k); } pl.appendChild(r); });
+      if (!ro()) { const k = el('button', null, '✕'); k.title = 'Exclure de la soirée'; k.onclick = () => { if (confirm('Exclure ' + p.name + ' de la soirée ? Il/elle sera déconnecté(e) et ne pourra plus jouer ni passer à la buvette.')) H('kick', { pid: p.id }); }; r.appendChild(k); } pl.appendChild(r); });
+    (h.kicked || []).forEach((k) => pl.appendChild(row(el('span', 'small muted', '🚫 Exclu(e) : ' + k.av + ' ' + k.name), btn('Réintégrer', () => H('unkick', { pid: k.id }), 'ghost sm'))));
     if (!h.players.length) pl.appendChild(el('div', 'muted small', 'Personne pour l\'instant — affiche l\'écran et fais scanner le QR code.'));
     const tt = el('div', 'row'); (h.teamTotals || []).forEach((t) => { const b = btn(t.emoji + ' ' + t.val + ' +5', () => H('teamScore', { team: t.team, delta: 5 }), 'ghost sm'); tt.appendChild(b); });
     right.appendChild(sect('👥 Joueurs (' + h.players.length + ')', pl, tt.children.length ? tt : null));

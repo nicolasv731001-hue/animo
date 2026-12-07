@@ -121,5 +121,10 @@ console.log('✅ stock/clôture OK');
   e9.program = [{ id: 'q1', kind: 'game', key: 'quiz', title: 'Quiz série', cfg: { series: 2, time: 5 }, rounds, mins: 5 }]; ok(S.hostAction(e9, 'launch', { id: 'q1' }, H), 'launch'); const st = () => e9.live.cur.st, hg = (a) => ok(S.hostAction(e9, 'g', { a }, H), a); const seen = [];
   hg('start'); for (let i = 0; i < 12 && st().phase !== 'end'; i++) { seen.push(st().phase); if (st().phase === 'play') hg('reveal'); else hg('next'); }
   assert(seen.filter((x) => x === 'break').length === 2, 'deux pauses : ' + seen.join()); assert(st().phase === 'end', 'fin'); }
+{ const W = require('./wallet'), e10 = S.newEvent('Mineurs'); S.hostAction(e10, 'bots.add', { n: 2 }, H); const [a, b] = Object.values(e10.players); a.minor = true; S.hostAction(e10, 'wallet.set', { start: 5 }, H);
+  S.hostAction(e10, 'bar.item', { name: 'Bière', price: 3, jt: 1, noMinor: true }, H); S.hostAction(e10, 'bar.item', { name: 'Coca', price: 2, jt: 1 }, H); S.hostAction(e10, 'wallet.staffAdd', { name: 'B' }, H); const k = e10.wallet.staff[0].key, [bi, co] = e10.bar.items;
+  assert(bi.noMinor && !co.noMinor); assert(/mineurs/.test(W.barAct(e10, k, 'sell', { pid: a.id, id: bi.id }).err), 'mineur refusé'); assert(W.barAct(e10, k, 'sell', { pid: a.id, id: co.id }).ok, 'coca ok'); assert(W.barAct(e10, k, 'sell', { pid: b.id, id: bi.id }).ok, 'majeur ok');
+  assert(W.barSnap(e10, k).items.find((x) => x.id === bi.id).noMinor && W.barSnap(e10, k).roster.find((x) => x.pid === a.id).minor, 'infos pour le mode hors-ligne');
+  ok(S.hostAction(e10, 'kick', { pid: b.id }, H), 'kick'); assert(W.barAct(e10, k, 'find', { q: b.name }).matches.length === 0, 'exclu introuvable'); ok(S.hostAction(e10, 'unkick', { pid: b.id }, H), 'unkick'); assert(!b.kicked); }
 console.log('✅ extras4 OK');
 console.log('✅ test_extra3 OK'); process.exit(0);

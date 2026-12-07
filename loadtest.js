@@ -9,7 +9,7 @@ const post = async (p, b, h) => { const r = await fetch(B + p, { method: 'POST',
   const ev = await post('/api/events', { name: 'Charge ' + N }, H), code = ev.code;
   const act = (a, d) => post('/api/host', { e: code, a, d }, H);
   const pl = []; let t0 = Date.now();
-  for (let i = 0; i < N; i += 25) await Promise.all(Array.from({ length: Math.min(25, N - i) }, async (_, k) => { const r = await post('/api/join', { e: code, name: 'Joueur' + (i + k) }); if (r.pid) pl.push({ pid: r.pid, t: r.token, got: 0, bytes: 0, lat: [] }); }));
+  for (let i = 0; i < N; i += 25) await Promise.all(Array.from({ length: Math.min(25, N - i) }, async (_, k) => { const r = await post('/api/join', { e: code, name: 'Joueur' + (i + k), sex: 'x', age: 'major' }); if (r.pid) pl.push({ pid: r.pid, t: r.token, got: 0, bytes: 0, lat: [] }); }));
   console.log('inscrits', pl.length, 'en', Date.now() - t0, 'ms');
   let marker = 0; const ctl = new AbortController();
   pl.forEach((p) => { (async () => { try { const r = await fetch(B + '/api/stream?e=' + code + '&role=player&pid=' + p.pid + '&t=' + p.t, { signal: ctl.signal }); const rd = r.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { value, done } = await rd.read(); if (done) break; const s = dec.decode(value); p.bytes += value.length; buf += s; let i; while ((i = buf.indexOf('\n\n')) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 2); if (m.startsWith('event: snap') || m.includes('"ev"')) { p.got++; if (marker && !p.hit && m.includes('MARK' + marker)) { p.hit = 1; p.lat.push(Date.now() - marker); } } } } } catch (e) { /* fin */ } })(); });

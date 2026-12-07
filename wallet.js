@@ -10,7 +10,7 @@ function ensure(ev, p) {
 }
 function addLog(ev, p, d, why, by, item, staff) { const w = cfg(ev); const id = rs(4); w.log.push({ id, t: now(), pid: p.id, d, why, by: by || '', item: item || '', staff: staff || '' }); if (w.log.length > 4000) w.log.shift(); return id; }
 function credit(ev, p, n, why, by) { ensure(ev, p); n = Math.round(+n || 0); if (!n) return { err: 'Nombre de jetons invalide' }; if (p.jt + n < 0) return { err: 'Solde insuffisant (' + p.jt + ')' }; p.jt += n; addLog(ev, p, n, why || (n > 0 ? 'Crédit' : 'Retrait'), by); return { ok: true, bal: p.jt }; }
-const info = (p) => ({ pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid });
+const info = (p) => ({ pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor });
 function find(ev, q) {
   q = String(q || '').trim(); if (!q) return []; const ps = allPlayers(ev).filter((p) => !p.kicked); ps.forEach((p) => ensure(ev, p));
   const code = q.replace(/^W:/i, '').toUpperCase(); let m = ps.filter((p) => p.wid === code); if (m.length) return m.map(info);
@@ -42,7 +42,7 @@ function sync(ev, sf, ops) {
 }
 function barSnap(ev, key) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return null; const b = ev.bar || { items: [] };
-  return { me: sf.name, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
+  return { me: sf.name, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
     recent: w.log.filter((x) => x.staff).slice(-12).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function barAct(ev, key, a, d) {
@@ -53,6 +53,7 @@ function barAct(ev, key, a, d) {
   const p = ev.players[d.pid]; if (!p || p.kicked) return { err: 'Invité inconnu' }; ensure(ev, p);
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
+    if (it.noMinor && p.minor) return { err: '🔞 Interdit aux mineurs : ' + it.name };
     const qty = Math.max(1, Math.min(20, Math.round(+d.qty || 1))), cost = itemJt(it) * qty; if (it.stock != null && it.stock < qty) return { err: it.stock <= 0 ? '❌ ' + it.name + ' : épuisé' : 'Plus que ' + it.stock + ' ' + it.name, stock: it.stock }; if (p.jt < cost) return { err: 'Solde insuffisant : ' + p.jt + ' jeton(s), il en faut ' + cost, bal: p.jt };
     if (it.stock != null) it.stock -= qty; p.jt -= cost; const tx = addLog(ev, p, -cost, qty + ' × ' + it.name, 'buvette', it.id, sf.name); b.sales.push({ id: rs(3), tx, t: now(), item: it.id, name: it.name, price: it.price, qty, pay: 'jetons', pid: p.id, jt: cost, by: sf.name }); if (b.sales.length > 5000) b.sales.shift();
     return { ok: true, bal: p.jt, msg: qty + ' × ' + it.name + ' (−' + cost + ')' };

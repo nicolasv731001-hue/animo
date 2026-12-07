@@ -184,7 +184,8 @@ function snapFor(ev, cl) {
     s.host = {
       code: ev.code, status: ev.status, lobby: live.lobby, crashed: live.crashed || null, qrSp: live.qrSp || 'none', auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
       controls: cur ? eng.controls(ev, cur.st) : [], info: cur && eng.info ? eng.info(ev, cur.st) : null,
-      players: allPlayers(ev).map((p) => ({ id: p.id, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n })).sort((a, b) => b.score - a.score),
+      kicked: Object.values(ev.players).filter((p) => p.kicked).map((p) => ({ id: p.id, name: p.name, av: p.av })),
+      players: allPlayers(ev).map((p) => ({ id: p.id, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, title: x.title, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
       goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), assist: X2.assist(ev), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
     };
@@ -289,7 +290,8 @@ function hostAction(ev, a, d, sess) {
     case 'next': { const it = nextItem(ev); if (!it) return { err: 'Plus de jeu dans le programme' }; startCur(ev, it); break; }
     case 'score': { const p = ev.players[d.pid]; if (p) L.award(ev, null, d.pid, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break; }
     case 'teamScore': L.awardTeam(ev, null, +d.team, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break;
-    case 'kick': { const p = ev.players[d.pid]; if (p) { p.kicked = true; } break; }
+    case 'kick': { const p = ev.players[d.pid]; if (p) { p.kicked = true; p.push = []; [...ev.clients].filter((c) => c.pid === p.id).forEach((c) => { try { c.res.write('event: kicked\ndata: {}\n\n'); c.res.end(); } catch (e) { /* */ } ev.clients.delete(c); }); } break; }
+    case 'unkick': { const p = ev.players[d.pid]; if (p) p.kicked = false; break; }
     case 'bcast': {
       const to = ['all', 'screen', 'players'].includes(d.to) ? d.to : 'all', secs = Math.max(2, Math.min(120, +d.secs || 8)), id = ++live.seq;
       if (d.kind === 'message') live.msg = { id, text: String(d.text || '').slice(0, 200), style: ['info', 'alert', 'love', 'party'].includes(d.style) ? d.style : 'info', to, until: now() + secs * 1000 };
@@ -389,10 +391,11 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/join' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' });
       if (ev.settings.joinOpen === false || ev.status === 'ended') return json(res, 403, { err: 'Les inscriptions sont closes' });
+      if (ev.settings.askProfile !== false && (!['major', 'minor'].includes(b.age) || !['f', 'm', 'x'].includes(b.sex))) return json(res, 400, { err: 'Indique si tu es une fille / un garçon et si tu es majeur ou mineur' });
       let name = cleanName(b.name); if (name.length < 2) return json(res, 400, { err: 'Choisis un pseudo (2 lettres minimum)' });
-      if (allPlayers(ev).some((p) => p.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Choisis-en un autre !' }); const nm = name;
+      if (Object.values(ev.players).some((p) => p.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Choisis-en un autre !' }); const nm = name;
       if (allPlayers(ev).length >= 400) return json(res, 403, { err: 'Soirée complète' });
-      const p = { id: rid(3), token: rid(10), name: nm, av: C.AVATARS.includes(b.av) ? b.av : pick(C.AVATARS), team: smallestTeam(ev), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null }; ev.players[p.id] = p; dirty(ev); saveLater();
+      const p = { id: rid(3), token: rid(10), name: nm, av: C.AVATARS.includes(b.av) ? b.av : pick(C.AVATARS), team: smallestTeam(ev), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor' }; ev.players[p.id] = p; dirty(ev); saveLater();
       return json(res, 200, { pid: p.id, token: p.token, name: p.name });
     }
     if (pn === '/api/door/snap') { const ev = byCode(url.searchParams.get('e')), s = ev && X4.doorSnap(ev, url.searchParams.get('k')); return json(res, s ? 200 : 403, s || { err: 'Accès invalide' }); }
