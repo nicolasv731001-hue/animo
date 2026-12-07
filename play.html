@@ -79,7 +79,7 @@
     const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.wallet,s.mission,s.canName,s.wallOn,s.gbOn]); if(box._s===sig)return; box._s=sig; box.textContent='';
     const c=el('div','card mine'); c.appendChild(el('h3',null,'Mon avatar')); const g=el('div','avgrid'); window.CATALOG.AVATARS.forEach(a=>{const b=el('button',s.me&&s.me.av===a?'on':'',a);b.onclick=()=>act('profile',{av:a});g.appendChild(b)}); c.appendChild(g);
     if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
-    box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.insertBefore(wc,box.firstChild)}
+    box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.appendChild(wc)}
     if(s.ev.photos){ const pc=el('div','card mine');pc.style.marginTop='.8em';pc.appendChild(el('h3',null,'Mes photos (pour les jeux)'));
       [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}
         const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn sm ghost',have?'Changer':'Ajouter');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],900);await ctx.upload(k,bl);A.toast('Photo enregistrée ✔')}catch(e){A.toast(e.message)}b.textContent='Changer'};r.append(b,f);row.appendChild(r);pc.appendChild(row)});box.appendChild(pc)}
@@ -163,7 +163,8 @@
     if(autoPushTried||!s||!s.ev||!s.ev.vapid||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return; let off=false; try{off=localStorage.getItem('animo.pushOff')==='1'}catch(x){}
     if(off||Notification.permission==='denied')return; autoPushTried=true; await refreshPush(); if(pushState==='on')return;
     if(Notification.permission==='granted'){ await togglePush(s); return }
-    const go=()=>{ removeEventListener('pointerdown',go,true); togglePush(s) }; addEventListener('pointerdown',go,true);
+    const go=(ev)=>{ if(ev&&ev.target&&ev.target.closest&&ev.target.closest('#pushban'))return; removeEventListener('click',go,true); const b=document.getElementById('pushban'); if(b)b.remove(); togglePush(s) }; addEventListener('click',go,true);
+    const ban=el('div','card'); ban.id='pushban'; ban.style.cssText='position:fixed;left:.5em;right:.5em;bottom:.5em;z-index:60;text-align:center;border:2px solid var(--ac2)'; ban.append(el('div',null,'🔔 Reçois les infos de la soirée, même téléphone verrouillé'),(()=>{const b=el('button','btn block','Activer les notifications');b.onclick=()=>go();return b})(),(()=>{const b=el('button','btn sm ghost','Non merci');b.onclick=()=>{removeEventListener('click',go,true);try{localStorage.setItem('animo.pushOff','1')}catch(x){}ban.remove()};return b})()); document.body.appendChild(ban);
   }
   /* ---- fin de soirée : tout le monde est déconnecté ---- */
   async function bye(){

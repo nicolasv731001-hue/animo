@@ -135,7 +135,7 @@
   const lines = (s) => s.split('|');
 
   const G = [];
-  function g(key, name, emoji, cat, lvl, mode, desc, o) { G.push(Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o)); }
+  function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12 }, x.cfg); } G.push(x); }
 
   // ===== 🗳️ Votes et questions (24)
   g('quiz', 'Quiz', '🧠', 'votes', 1, 'choice', 'Question à choix multiples, plus on répond vite, plus on gagne de points.', {

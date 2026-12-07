@@ -102,3 +102,6 @@ node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fix
 
 ## Notifications
 Elles sont activées d'office : à l'arrivée sur l'appli (au premier toucher, car les navigateurs l'exigent), l'invité reçoit la demande d'autorisation et s'abonne. Il peut les couper dans l'onglet « Moi » (ou dans les réglages du téléphone). Variable Render facultative `PUSH_CONTACT` (ex. `mailto:toi@tondomaine.fr`) : Apple peut refuser les notifications si l'adresse de contact est fictive. Sur iPhone, l'appli doit être ajoutée à l'écran d'accueil.
+
+## Quiz en séries
+Dans les réglages d'un quiz (et vrai/faux, A/B, nombres) : « Série » = nombre de questions à enchaîner avant un **point sur le score** (classement provisoire sur l'écran et les téléphones). Ex. 5 → 5 questions, pause classement, 5 questions, etc. 0 = pas de pause. En mode auto la pause dure « Durée du point sur le score » (12 s par défaut) ; sinon l'animateur clique « Enchaîner sur les questions suivantes ».

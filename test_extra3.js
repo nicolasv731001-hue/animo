@@ -117,5 +117,9 @@ console.log('✅ stock/clôture OK');
   e7.settings.messages = true; e7.settings.msgMod = true; S.playerAction(e7, ps7[0], 'say', { text: 'Salut' }); assert(e7.msgQ.length === 1 && !e7.live.chat.length, 'modération'); ok(S.hostAction(e7, 'msgq.ok', { id: e7.msgQ[0].id }, CH), 'msg ok'); assert(e7.live.chat.length === 1);
   const au = X4.audit(e7); assert(au.some((x) => x.lvl === 'ko'), 'programme vide signalé'); S.hostAction(e7, 'bar.item', { name: 'X', price: 1 }, H);
   ok(S.hostAction(e7, 'tpl.save', { name: 'Fête de club' }, H), 'tpl.save'); const tl = X4.tplList(); assert(tl.length === 1 && tl[0].id.startsWith('u:')); const e8 = S.newEvent('Copie'); assert(X4.tplApply(e8, tl[0].id) && e8.bar.items.length === 1, 'tpl apply'); }
+{ const e9 = S.newEvent('Série'); S.hostAction(e9, 'bots.add', { n: 3 }, H); const rounds = [1, 2, 3, 4, 5].map((i) => ({ q: 'Q' + i, opts: ['a', 'b', 'c'], a: 0 }));
+  e9.program = [{ id: 'q1', kind: 'game', key: 'quiz', title: 'Quiz série', cfg: { series: 2, time: 5 }, rounds, mins: 5 }]; ok(S.hostAction(e9, 'launch', { id: 'q1' }, H), 'launch'); const st = () => e9.live.cur.st, hg = (a) => ok(S.hostAction(e9, 'g', { a }, H), a); const seen = [];
+  hg('start'); for (let i = 0; i < 12 && st().phase !== 'end'; i++) { seen.push(st().phase); if (st().phase === 'play') hg('reveal'); else hg('next'); }
+  assert(seen.filter((x) => x === 'break').length === 2, 'deux pauses : ' + seen.join()); assert(st().phase === 'end', 'fin'); }
 console.log('✅ extras4 OK');
 console.log('✅ test_extra3 OK'); process.exit(0);

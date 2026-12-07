@@ -86,6 +86,9 @@ function makeRounds(h) {
     setPhase(st, 'play');
     if (h.start) h.start(ev, st, st.rd);
   }
+  /* série de questions : toutes les N manches, pause « point sur le score » */
+  const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n > 0 && (st.r + 1) % n === 0 && st.r + 1 < st.rs.length; };
+  function nextStep(ev, st) { if (st.phase === 'reveal' && needBreak(st)) { st.endsAt = 0; setPhase(st, 'break'); fx(ev, 'ding'); } else startRound(ev, st); }
   function reveal(ev, st) {
     if (st.phase !== 'play') return;
     st.res = (h.reveal ? h.reveal(ev, st, st.rd) : {}) || {};
@@ -108,6 +111,7 @@ function makeRounds(h) {
       if (!st.rs.length) return [hd, { t: 'wait', text: h.empty || 'Rien à jouer : ajoute des manches dans la préparation.' }];
       if (st.phase === 'intro') return [hd, { t: 'big', text: st.emoji }, { t: 'title', text: st.name }, { t: 'text', text: st.desc || '' }, { t: 'note', text: st.rs.length + ' manche' + (st.rs.length > 1 ? 's' : '') }].concat(h.intro ? h.intro(ev, st, role, pid) : []);
       if (st.phase === 'end') return [hd].concat(lbBlocks(ev, st, 'Résultats', pid));
+      if (st.phase === 'break') { const n = Math.round(+st.cfg.series || 0), k = Math.floor((st.r + 1) / (n || 1)); return [hd, { t: 'title', text: '📊 Point sur le score — série ' + k + ' terminée' }, { t: 'note', text: (st.r + 1) + ' question' + (st.r ? 's' : '') + ' jouée' + (st.r ? 's' : '') + ', il en reste ' + (st.rs.length - st.r - 1) }].concat(lbBlocks(ev, st, 'Classement provisoire', pid, 10)); }
       const bl = st.phase === 'play' ? h.play(ev, st, st.rd, role, pid) : (h.show || h.play)(ev, st, st.rd, role, pid);
       return [hd].concat(st.phase === 'play' && st.endsAt && !(h.noTimer && h.noTimer(st)) ? [{ t: 'timer', endsAt: st.endsAt, total: st.total }] : [], bl);
     },
@@ -116,14 +120,15 @@ function makeRounds(h) {
       if (!st.rs.length) return [{ a: 'close', l: 'Quitter ce jeu' }];
       if (st.phase === 'intro') c.push({ a: 'start', l: '▶ Lancer la manche 1', primary: 1 });
       else if (st.phase === 'play') { (h.controls ? h.controls(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'reveal', l: '✅ Révéler maintenant', primary: !h.controls }); if (st.endsAt) c.push({ a: 'time', d: 10, l: '+10 s' }); }
-      else if (st.phase === 'reveal') { (h.rcontrols ? h.rcontrols(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'next', l: last ? '🏁 Voir le classement' : 'Manche suivante ▶', primary: 1 }); }
+      else if (st.phase === 'reveal') { (h.rcontrols ? h.rcontrols(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'next', l: last ? '🏁 Voir le classement' : needBreak(st) ? '📊 Point sur le score' : 'Manche suivante ▶', primary: 1 }); }
+      else if (st.phase === 'break') c.push({ a: 'next', l: '▶ Enchaîner sur les questions suivantes', primary: 1 });
       else c.push({ a: 'close', l: '⏹ Terminer le jeu', primary: 1 });
       return c;
     },
     host(ev, st, a, d) {
       if (a === 'start' && st.phase === 'intro') startRound(ev, st);
       else if (a === 'reveal') reveal(ev, st);
-      else if (a === 'next') { if (st.phase === 'reveal') startRound(ev, st); else if (st.phase === 'play') reveal(ev, st); }
+      else if (a === 'next') { if (st.phase === 'reveal') nextStep(ev, st); else if (st.phase === 'break') startRound(ev, st); else if (st.phase === 'play') reveal(ev, st); }
       else if (a === 'time' && st.phase === 'play' && st.endsAt) { st.endsAt += 1000 * (+d || 10); st.total += +d || 10; }
       else if (a === 'skip' && st.phase !== 'end') { setPhase(st, 'reveal'); startRound(ev, st); }
       else if (h.host) h.host(ev, st, a, d);
@@ -142,7 +147,8 @@ function makeRounds(h) {
       if (ev.live.auto) {
         const age = t - (st.phaseAt || t);
         if (st.phase === 'intro' && age > 3500) { startRound(ev, st); ch = true; }
-        else if (st.phase === 'reveal' && age > ((st.cfg.pause || 6) * 1000)) { startRound(ev, st); ch = true; }
+        else if (st.phase === 'reveal' && age > ((st.cfg.pause || 6) * 1000)) { nextStep(ev, st); ch = true; }
+        else if (st.phase === 'break' && (+st.cfg.breakSecs || 12) > 0 && age > ((+st.cfg.breakSecs || 12) * 1000)) { startRound(ev, st); ch = true; }
         else if (st.phase === 'end' && age > 12000) { ev.live.closeReq = true; ch = true; }
       }
       return ch;
