@@ -8,6 +8,14 @@ const rid = (n) => crypto.randomBytes(n).toString('base64url');
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n || 40);
 const acc = (ev) => { const x = ev.access || (ev.access = { teams: {}, regs: [], props: {} }); x.referees = x.referees || []; x.assign = x.assign || {}; return x; };
 
+/* effectifs : joueurs (poste, capitaine, remplaçant), coachs */
+function cleanSquad(s) {
+  s = s || {}; let capSeen = false;
+  const players = (Array.isArray(s.players) ? s.players : []).slice(0, 30).map((p) => { const n = clean(p && p.n, 40); if (!n) return null; const cap = !!(p.cap) && !capSeen; if (cap) capSeen = true; return { n, pos: clean(p.pos, 24), num: clean(p.num, 3), cap, sub: !!p.sub }; }).filter(Boolean);
+  return { coaches: (Array.isArray(s.coaches) ? s.coaches : String(s.coaches || '').split('\n')).map((x) => clean(x, 40)).filter(Boolean).slice(0, 4), players };
+}
+function setSquad(ev, team, s) { const A = acc(ev); A.squads = A.squads || {}; A.squads[team] = cleanSquad(s); const q = A.squads[team], cap = q.players.find((p) => p.cap); if (A.teams[team]) A.teams[team].roster = q.players.map((p) => (p.num ? '#' + p.num + ' ' : '') + p.n + (p.pos ? ' (' + p.pos + ')' : '') + (p.cap ? ' ©' : '') + (p.sub ? ' [remplaçant]' : '')).join('\n'); return cap; }
+function applySquads(ev, map) { if (!map || typeof map !== 'object') return; const t = ev.tour; const names = new Set(t ? t.teams : []); Object.keys(map).slice(0, 40).forEach((nm) => { if (names.has(nm)) setSquad(ev, nm, map[nm]); }); }
 /* clés : une par équipe (coach + capitaine) et une par terrain (arbitre) */
 function gen(ev) {
   const a = acc(ev), t = ev.tour; let n = 0;
@@ -33,7 +41,7 @@ function snap(ev, key) {
   const mine = who.role === 'ref' ? all.filter((m) => a.assign[m.id] === who.ref && !m.done && m.h !== '…' && m.a !== '…') : all.filter((m) => m.h === who.team || m.a === who.team);
   out.tour = { name: t.name, sched: t.sched, matches: mine.map((m) => Object.assign({}, m, { prop: a.props[m.id] || null })), standings: standings(t, who) };
   if (who.role === 'ref') { const mineIds = mine.map((m) => m.id), fields = new Set(mine.map((m) => m.field)); out.boards = hd.boards.filter((b) => b.field != null && (mineIds.includes(b.matchId) || fields.has((ev.boards.find((x) => x.id === b.id) || {}).field))).map((b) => Object.assign({}, b, { mine: mineIds.includes(b.matchId), fi: (ev.boards.find((x) => x.id === b.id) || {}).field })); out.refName = who.name; }
-  else { const x = a.teams[who.team]; out.team = { name: who.team, logo: hd.tour.logos[who.team] || '', roster: x.roster || '' }; }
+  else { const x = a.teams[who.team]; out.team = { name: who.team, logo: hd.tour.logos[who.team] || '', roster: x.roster || '', squad: (acc(ev).squads || {})[who.team] || null }; }
   return out;
 }
 function standings(t, who) {
@@ -54,6 +62,7 @@ function act(ev, key, a, d) {
     if (a === 'prop.reject') { if (!mineOk(d.id)) return { err: 'Non attribué' }; delete acc(ev).props[d.id]; return { ok: true }; }
     return { err: 'Action inconnue' };
   }
+  if (a === 'squad') { setSquad(ev, who.team, d.squad); return { ok: true }; }
   if (a === 'roster') { acc(ev).teams[who.team].roster = String(d.roster || '').slice(0, 1200); return { ok: true }; }
   if (a === 'push') { if (!PUSH.validSub(d.sub)) return { err: 'Abonnement invalide' }; const x = acc(ev).teams[who.team]; x.push = (x.push || []).filter((s) => s.endpoint !== d.sub.endpoint).concat([{ endpoint: d.sub.endpoint, keys: d.sub.keys }]).slice(-4); return { ok: true }; }
   if (a === 'prop' && who.role === 'cap') {
@@ -67,6 +76,7 @@ function act(ev, key, a, d) {
 function host(ev, a, d) {
   const A = acc(ev);
   if (a === 'acc.gen') return { ok: true, n: gen(ev) };
+  if (a === 'acc.squad') { const names = new Set((ev.tour ? ev.tour.teams : []).concat(A.regs.filter((r) => r.status === 'ok').map((r) => r.name))); if (!names.has(d.team)) return { err: 'Équipe inconnue' }; setSquad(ev, d.team, d.squad); return { ok: true }; }
   if (a === 'acc.reset') { const x = A.teams[d.team]; if (!x) return { err: 'Équipe inconnue' }; x.coach = rid(9); x.cap = rid(9); x.push = []; return { ok: true }; }
   if (a === 'ref.add') { const name = clean(d.name, 30); if (!name) return { err: 'Nom de l\'arbitre requis' }; if (A.referees.length >= 60) return { err: 'Maximum 60 arbitres' }; A.referees.push({ id: rid(3), name, key: rid(9) }); return { ok: true }; }
   if (a === 'ref.del') { A.referees = A.referees.filter((r) => r.id !== d.id); Object.keys(A.assign).forEach((m) => { if (A.assign[m] === d.id) delete A.assign[m]; }); return { ok: true }; }
@@ -85,7 +95,7 @@ function host(ev, a, d) {
 }
 function hostData(ev) {
   const A = acc(ev), t = ev.tour;
-  return { teams: A.teams, referees: A.referees, assign: A.assign, regs: A.regs.map((r) => ({ id: r.id, name: r.name, cap: r.cap, phone: r.phone, players: r.players, logo: r.logo, status: r.status, t: r.t })), props: A.props, regOpen: !!ev.settings.regOpen, teamNames: t ? t.teams : [] };
+  return { teams: A.teams, squads: A.squads || {}, referees: A.referees, assign: A.assign, regs: A.regs.map((r) => ({ id: r.id, name: r.name, cap: r.cap, phone: r.phone, players: r.players, logo: r.logo, status: r.status, t: r.t })), props: A.props, regOpen: !!ev.settings.regOpen, teamNames: t ? t.teams : [] };
 }
 /* inscriptions publiques */
 function regCreate(ev, b) {
@@ -109,4 +119,4 @@ function tick(ev, t) {
   });
   return false;
 }
-module.exports = { gen, snap, act, host, hostData, regCreate, regStatus, tick, find };
+module.exports = { applySquads, setSquad, gen, snap, act, host, hostData, regCreate, regStatus, tick, find };

@@ -109,7 +109,15 @@
       const G = Math.max(2, Math.min(8, parseInt(o.groupsN, 10) || 2));
       t.groups = {}; const names = 'ABCDEFGH'.slice(0, G).split('');
       names.forEach((g) => { t.groups[g] = []; });
-      teams.forEach((tm, i) => { const r = Math.floor(i / G), c = i % G; t.groups[names[r % 2 ? G - 1 - c : c]].push(tm); }); // répartition en serpentin
+      const gm = o.groupsMap && typeof o.groupsMap === 'object' ? o.groupsMap : null;
+      if (o.groupMode === 'manual' && gm) {
+        teams.forEach((tm) => { const g = String(gm[tm] || '').toUpperCase(); if (!names.includes(g)) throw new Error('Place chaque équipe dans une poule (manque : ' + tm + ')'); t.groups[g].push(tm); });
+        names.forEach((g) => { if (t.groups[g].length < 2) throw new Error('La poule ' + g + ' doit avoir au moins 2 équipes'); });
+        t.drawMode2 = 'manual';
+      } else {
+        const order = o.groupMode === 'random' ? teams.slice().sort(() => Math.random() - 0.5) : teams; t.drawMode2 = o.groupMode === 'random' ? 'random' : 'seed';
+        order.forEach((tm, i) => { const r = Math.floor(i / G), c = i % G; t.groups[names[r % 2 ? G - 1 - c : c]].push(tm); }); // répartition en serpentin
+      }
       const minSize = Math.min.apply(null, names.map((g) => t.groups[g].length));
       t.adv = Math.max(1, Math.min(parseInt(o.adv, 10) || 2, minSize, 4));
       names.forEach((g) => roundRobin(t.groups[g], t.ar).forEach((x) => newMatch(t, { stage: 'G', grp: g, rnd: x.rnd, name: 'Poule ' + g + ' · J' + x.rnd, h: x.h, a: x.a, nd: ndL })));

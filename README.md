@@ -62,3 +62,14 @@ node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fix
 - **40 sons** générés dans le navigateur (champagne, feu d'artifice, cloches de minuit, but, sifflet, etc.) et **13 catégories d'emojis** dans la régie.
 - **📱 Écran QR seul** (Direct / Jour J) : plein écran avec uniquement le QR code et le code de la soirée, sans sponsors, ou avec bandeau de sponsors en haut, en bas, ou les deux (affiché quand aucun jeu n'est en cours).
 - **Vrai / faux** : même style Kahoot, Vrai en bleu ◆ et Faux en rouge ▲.
+
+## Nouveautés (lot 3)
+- **Reprise après coupure** : les téléphones se reconnectent seuls, les actions ratées sont renvoyées ; si le serveur redémarre en plein jeu, l'animateur peut relancer le jeu (scores gardés).
+- **Mode secours** (Soirée) : télécharger / restaurer une sauvegarde complète d'une soirée (les photos et sons ne sont pas inclus).
+- **Comptes** : l'animateur principal crée les comptes des autres animateurs (bouton « Comptes »). **Historique** des soirées sur l'accueil.
+- **Quiz express** (Programme) : coller une liste de questions (formats libres) ; pour un thème, « Copier la consigne » puis la coller dans un assistant IA (Animo n'a pas d'IA intégrée).
+- **Pauses intelligentes** (Programme) : une pause toutes les N activités, avec décompte et musique.
+- **Écran & ambiance** (Direct → Plus d'outils) : mur de photos validé, livre d'or (export PDF), noms et cris d'équipes, missions secrètes, tirage au sort animé des poules, bande de résultats.
+- **Télécommande tablette** : `/remote.html?e=CODE`. **Page publique du tournoi** : `/t.html?e=CODE` (à activer dans Soirée).
+- **Mode entreprise** (Soirée) : thème sobre, couleur et logo de marque.
+- Équipes de tournoi : effectifs, capitaine, remplaçant, postes, coachs, logo ; poules au choix manuel ou aléatoire.

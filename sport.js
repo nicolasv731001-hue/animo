@@ -19,7 +19,7 @@ function tourCreate(ev, d) {
   const pts = Array.isArray(d.pts) && d.pts.length === 3 ? d.pts.map((x) => parseInt(x, 10) || 0) : sp.pts;
   try {
     const t = T.create({
-      format: d.format, teams, pts, groupsN: num(d.groupsN, 2, 2, 8), adv: num(d.adv, 2, 1, 8), third: !!d.third, ar: !!d.ar,
+      format: d.format, teams, pts, groupsN: num(d.groupsN, 2, 2, 8), groupMode: ['random', 'manual', 'seed'].includes(d.groupMode) ? d.groupMode : 'seed', groupsMap: d.groupsMap && typeof d.groupsMap === 'object' ? d.groupsMap : null, adv: num(d.adv, 2, 1, 8), third: !!d.third, ar: !!d.ar,
       rounds: num(d.rounds, 3, 1, 12), fields: num(d.fields, 1, 1, 8), fieldNames: Array.isArray(d.fieldNames) ? d.fieldNames.map((x) => clean(x, 20)) : [],
       tiebreak: ['diff', 'gf'], drawMode: d.drawMode, noDrawLeague: d.noDraw != null ? !!d.noDraw : !sp.draw,
       sched: { start: /^\d{1,2}:\d{2}$/.test(d.start) ? d.start : '20:00', dur: num(d.dur, sp.mode === 'time' ? sp.dur * sp.periods + 5 : 15, 1, 240), gap: num(d.gap, 3, 0, 60), breaks: [] }

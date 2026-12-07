@@ -41,22 +41,35 @@
   /* ---------- flux temps réel ---------- */
   A.connect = (o) => {
     const qs = new URLSearchParams({ e: o.e, role: o.role }); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok());
-    let es, dead = 0, stopped = 0;
+    let es, dead = 0, stopped = 0, lost = 0;
+    const nb = () => { let b = document.getElementById('netbar'); if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); } return b; };
+    const netLost = () => { if (stopped) return; lost = 1; const b = nb(); b.className = 'bad'; b.textContent = '📡 Connexion perdue — reconnexion automatique… ne ferme pas la page, ton score est gardé.'; };
+    const netBack = () => { if (!lost) return; lost = 0; const b = nb(); b.className = 'good'; b.textContent = '✅ Reconnecté !'; setTimeout(() => { if (!lost) b.className = 'hide'; }, 2200); A._flush && A._flush(); };
+    window.addEventListener('offline', netLost); window.addEventListener('online', () => { try { es && es.close(); } catch (e) { /* */ } dead = 0; open(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped && (!es || es.readyState !== 1)) { try { es && es.close(); } catch (e) { /* */ } open(); } });
     function open() {
       es = new EventSource('/api/stream?' + qs);
-      es.onopen = () => { dead = 0; o.onStatus && o.onStatus(true); };
+      es.onopen = () => { dead = 0; netBack(); o.onStatus && o.onStatus(true); };
       es.onmessage = (m) => { try { o.onSnap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
       es.addEventListener('bye', () => { stopped = 1; es.close(); o.onBye && o.onBye(); });
       es.addEventListener('ping', (m) => { const s = +m.data; if (s) A.off = s - Date.now(); });
       es.addEventListener('stroke', (m) => { const d = JSON.parse(m.data); cvEvent('stroke', d); });
       es.addEventListener('clear', (m) => cvEvent('clear', JSON.parse(m.data)));
       es.addEventListener('strokes', (m) => cvEvent('strokes', JSON.parse(m.data)));
-      es.onerror = () => { if (stopped) return; o.onStatus && o.onStatus(false); if (es.readyState === 2) { es.close(); dead++; if (dead > 4 && o.onFatal) o.onFatal(); setTimeout(open, Math.min(8000, 1500 * dead)); } };
+      es.onerror = () => { if (stopped) return; netLost(); o.onStatus && o.onStatus(false); if (es.readyState === 2) { es.close(); dead++; if (dead > 4 && o.onFatal) o.onFatal(); setTimeout(open, Math.min(8000, 1500 * dead)); } };
     }
     open(); return () => es && es.close();
   };
+  /* actions mises en file d'attente si le réseau saute, rejouées à la reconnexion */
+  const Q = []; A._flush = () => { const t = Date.now(); while (Q.length) { const x = Q.shift(); if (t - x.t < 45000) x.f(); } };
+  A.queue = (f) => { Q.push({ t: Date.now(), f }); if (Q.length > 6) Q.shift(); };
 
   /* ---------- thèmes ---------- */
+  A.themeEv = (ev) => {
+    const b = ev && ev.brand; const key = ev ? ev.theme + '|' + (b && b.on ? b.color + b.logo : '') : ''; if (A._tk === key) return; A._tk = key; A._theme = null;
+    if (b && b.on) { A.theme('entreprise'); const r = document.documentElement.style; const hex = b.color || '#0b5ed7'; r.setProperty('--ac', hex); r.setProperty('--ac2', hex); const m = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))), L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], on = (1.05) / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#111111'; ['--on', '--on2', '--on3'].forEach((k) => r.setProperty(k, on)); const d = $('.deco'); if (d) d.textContent = ''; let lg = $('#brandlogo'); if (!lg) { lg = el('img'); lg.id = 'brandlogo'; lg.style.cssText = 'position:fixed;top:.5em;right:.7em;height:3.2em;max-width:30vw;object-fit:contain;z-index:5;background:#fff;border-radius:.4em;padding:.2em'; document.body.appendChild(lg); } lg.style.display = b.logo ? '' : 'none'; if (b.logo) lg.src = '/m/' + b.logo; }
+    else { const lg = $('#brandlogo'); if (lg) lg.style.display = 'none'; A.theme(ev.theme); }
+  };
   A.theme = (id) => {
     const t = (C.THEMES || []).find((x) => x.id === id) || (C.THEMES || [])[0]; if (!t) return;
     if (A._theme === t.id) return; A._theme = t.id;

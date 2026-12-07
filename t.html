@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tournoi</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:42em;margin:0 auto;padding:1em"><h1 id="n" class="title"></h1><div class="small muted" id="u"></div><div id="b"><p class="muted">Chargement…</p></div></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){ const e=(A.q('e')||'').toUpperCase(), ctx={role:'player',send(){},upload(){}};
+  async function load(){ try{ const d=await A.api('/api/pub?e='+e); A.themeEv(d); document.title=d.name; A.$('#n').textContent='🏆 '+d.name; A.$('#u').textContent='Mis à jour à '+new Date(d.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · se rafraîchit tout seul'; const sig=JSON.stringify(d.blocks); const b=A.$('#b'); if(b._s!==sig){b._s=sig; if(d.blocks.length)A.render(b,d.blocks,ctx); else b.innerHTML='<div class="card">Le tournoi n\'a pas encore commencé.</div>'} }catch(x){ A.$('#b').innerHTML='<div class="card">Cette page n\'est pas (ou plus) publique.</div>' } }
+  load(); setInterval(load,10000);
+})();
+</script></body></html>

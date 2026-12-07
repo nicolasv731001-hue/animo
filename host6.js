@@ -1,7 +1,7 @@
 /* Animo — objectifs d'équipe, assistant d'énergie, récap PDF */
 (function () {
   'use strict';
-  const { H, el, btn, input, select, check, D } = window._H;
+  const { H, el, btn, input, select, check, filePick, area, D } = window._H;
   const V = window._V, SNAP = () => window._H.SNAP, { sect, row } = window._H;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const HS = () => SNAP().host || {};
@@ -31,8 +31,27 @@
     box.appendChild(el('div', 'small muted', 'Plein écran : seulement le QR code pour rejoindre (visible quand aucun jeu n\'est en cours). Les sponsors se règlent dans l\'onglet Soirée.'));
     return sect('📱 Écran QR seul', box);
   }
-  const jj0 = V.jj; V.jj = (root) => { const a = assistCard(); if (a) root.appendChild(wrap(a)); jj0(root); root.appendChild(wrap(qrCard())); root.appendChild(wrap(goalsCard())); };
-  const live0 = V.live; V.live = (root) => { live0(root); root.appendChild(qrCard()); const a = assistCard(); if (a) root.appendChild(a); root.appendChild(goalsCard()); };
+  const jj0 = V.jj; V.jj = (root) => { const cb = crashBanner(); if (cb) root.appendChild(wrap(cb)); const a = assistCard(); if (a) root.appendChild(wrap(a)); jj0(root); root.appendChild(wrap(qrCard())); root.appendChild(wrap(goalsCard())); };
+  const live0 = V.live; V.live = (root) => { live0(root); const cb = crashBanner(); if (cb) root.insertBefore(cb, root.firstChild); root.appendChild(qrCard()); const a = assistCard(); if (a) root.appendChild(a); root.appendChild(goalsCard()); };
+
+
+  /* ---------- Reprise après coupure + sauvegarde de secours ---------- */
+  function crashBanner() {
+    const c = HS().crashed; if (!c) return null; const b = el('div', 'fb ko'); b.append(el('div', null, '⚠️ Le serveur a redémarré pendant « ' + (c.emoji || '') + ' ' + c.title + ' ». Les scores sont gardés. Relancer ce jeu ?'), row(btn('▶ Relancer', () => H('resume', { go: true })), btn('Ignorer', () => H('resume', { go: false }), 'ghost sm'))); return b;
+  }
+  const download = async (url, name) => { const r = await fetch(url, { headers: { Authorization: 'Bearer ' + A.tok() } }); if (!r.ok) { A.toast('Sauvegarde impossible'); return; } const bl = await r.blob(), a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  function backupCard() {
+    const S = SNAP(), box = el('div'), code = S.ev.code, nm = String(S.ev.name).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'soiree';
+    box.append(el('div', 'small muted', 'Un fichier contenant les joueurs, scores, programme, équipes, tournoi et réglages. Les photos et sons restent sur le serveur (ou sur la sauvegarde GitHub).'),
+      row(btn('💾 Sauvegarder cette soirée', () => download('/api/backup?e=' + code, 'Sauvegarde ' + nm + '.animo.json')), btn('💾 Toutes les soirées', () => download('/api/backup?all=1', 'Sauvegarde Animo complete.animo.json'), 'ghost'),
+        filePick('📂 Restaurer un fichier…', '.json,application/json', async (f) => {
+          let d; try { d = JSON.parse(await f.text()); } catch (e) { A.toast('Fichier illisible'); return; }
+          const same = (d.events || []).some((e) => e.code === code), repl = same && confirm('Remplacer la soirée actuelle ' + code + ' par celle du fichier ? (Annuler = créer une copie)');
+          const r = await fetch('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + A.tok() }, body: JSON.stringify({ data: d, mode: repl ? 'replace' : 'copy' }) }).then((x) => x.json());
+          if (r.err) { A.toast(r.err); return; } A.toast('Restauré : ' + r.restored.map((x) => x.name + ' (' + x.code + ')').join(', ')); setTimeout(() => { location.href = '/host.html?e=' + r.restored[0].code; }, 900);
+        }, '')));
+    return sect('🛟 Mode secours', box);
+  }
 
   /* ---------- Récap PDF (impression navigateur → « Enregistrer en PDF ») ---------- */
   function recapPdf() {
@@ -50,5 +69,6 @@
     b += '<div class="ft">Généré avec Animo</div>';
     w.document.write('<!doctype html><meta charset="utf-8"><title>Récap ' + esc(S.ev.name) + '</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111}h1{margin:0;font-size:26pt}.sub{color:#555;margin-bottom:8mm}h2{border-bottom:2px solid #333;padding-bottom:2px;margin-top:8mm;font-size:14pt}table{width:100%;border-collapse:collapse}td{padding:3px 6px;border-bottom:1px solid #ddd;font-size:11pt}td.r{text-align:right;white-space:nowrap}td.s{color:#555;font-size:9pt}.kp{display:flex;gap:6mm}.kp div{flex:1;border:1px solid #ccc;border-radius:6px;padding:6px;text-align:center;font-size:9pt}.kp b{display:block;font-size:18pt}.ft{margin-top:10mm;color:#888;font-size:9pt;text-align:center}tr{page-break-inside:avoid}</style>' + b + '<script>setTimeout(function(){print()},400)<\/script>'); w.document.close();
   }
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); root.appendChild(backupCard()); };
   const res0 = V.res; V.res = (root) => { res0(root); root.appendChild(sect('📄 Récap de la soirée', row(btn('📄 Exporter le récap en PDF', recapPdf), el('span', 'small muted', 'S\'ouvre pour impression : choisis « Enregistrer au format PDF ».')))); };
 })();

@@ -6,6 +6,7 @@
   <header><div class="nm" id="nm"></div><div class="joinbox hidden" id="jb"><div id="jqr"></div><div><div>Rejoins sur ton téléphone</div><b id="jcode"></b></div></div></header>
   <main><div class="blocks" id="stage"></div></main>
   <div id="goals"></div>
+  <div id="resband"></div>
   <div id="tick"></div>
   <div class="sponsors hidden" id="sp"></div>
 </div>
@@ -32,26 +33,39 @@
     const w=document.createElement('div'); w.className='qronly'; if(sps.length&&(pos==='top'||pos==='both'))w.appendChild(band(sps,'top'));
     const c=document.createElement('div'); c.className='qrc'; const t=document.createElement('h2'); t.className='title'; t.textContent=s.ev.name; const q=document.createElement('div'); q.className='qr qrbig'; A.qr(q,url); const k=document.createElement('div'); k.className='code'; k.textContent=s.ev.code; const n=document.createElement('div'); n.className='note'; n.textContent='Scanne pour rejoindre la soirée'; c.append(t,q,k,n); w.appendChild(c);
     if(sps.length&&(pos==='bottom'||pos==='both'))w.appendChild(band(sps,'bottom')); stage.replaceChildren(w) }
+  function wallScreen(s){ const w=s.x3.wall||[]; const sig='W'+w.map(x=>x.id).join(); if(stage._sig===sig)return; stage._sig=sig; const g=document.createElement('div'); g.className='wallgrid n'+Math.min(w.length,9); w.slice(-9).forEach((x,i)=>{const f=document.createElement('figure'); f.style.setProperty('--r',((i*37)%9-4)+'deg'); const im=document.createElement('img'); im.src='/m/'+x.id; const c=document.createElement('figcaption'); c.textContent=(x.av||'')+' '+(x.name||''); f.append(im,c); g.appendChild(f)}); if(!w.length){const m=document.createElement('div');m.className='q';m.textContent='📸 Envoie ta photo depuis ton téléphone (onglet Moi) !';g.appendChild(m)} const t=document.createElement('h2'); t.className='title'; t.textContent='📸 Mur de photos'; stage.replaceChildren(t,g) }
+  function gbScreen(s){ const w=s.x3.gb||[]; const sig='G'+JSON.stringify(w); if(stage._sig===sig)return; stage._sig=sig; const g=document.createElement('div'); g.className='gblist'; w.forEach(x=>{const c=document.createElement('div'); c.className='gbm'; const q=document.createElement('div'); q.textContent='« '+x.text+' »'; const n=document.createElement('small'); n.textContent=(x.av||'')+' '+x.name; c.append(q,n); g.appendChild(c)}); if(!w.length){const m=document.createElement('div');m.className='q';m.textContent='📖 Laisse un petit mot dans le livre d\'or (onglet Moi) !';g.appendChild(m)} const t=document.createElement('h2'); t.className='title'; t.textContent='📖 Livre d\'or'; stage.replaceChildren(t,g) }
+  let drawT=null,drawKey='';
+  function drawScreen(s){ const d=s.x3.draw; if(!d)return; const sig='D'+JSON.stringify([d.groups,d.next&&d.next.team,d.done]); if(stage._sig===sig)return; stage._sig=sig; clearInterval(drawT);
+    const wrap=document.createElement('div'); wrap.className='drawwrap2'; const t=document.createElement('h2'); t.className='title'; t.textContent='🎲 Tirage au sort des poules'; const cur=document.createElement('div'); cur.className='drawcur'; const gs=document.createElement('div'); gs.className='drawgroups';
+    Object.entries(d.groups).forEach(([g,arr])=>{const b=document.createElement('div'); b.className='dg'; b.dataset.g=g; const h=document.createElement('b'); h.textContent='Poule '+g; b.appendChild(h); arr.forEach(tm=>{const r=document.createElement('div'); r.textContent=tm; b.appendChild(r)}); gs.appendChild(b)});
+    wrap.append(t,cur,gs); stage.replaceChildren(wrap);
+    if(d.next){ let n=0; const pool=d.all; drawT=setInterval(()=>{ cur.textContent='🎲 '+pool[Math.floor(Math.random()*pool.length)]; if(++n>999)clearInterval(drawT) },90); setTimeout(()=>{clearInterval(drawT); cur.textContent=d.next.team+' → Poule '+d.next.group; cur.classList.add('hit')},Math.max(600,d.next.in-1800)); }
+    else { cur.textContent=d.done?'✅ Tirage terminé !':''; } }
   let ambT=null, ambI=0, ambS=null, ambA=null;
   function ambShow(){ const amb=ambA, s=ambS; if(!amb)return; const sl=amb[ambI%amb.length]; ambI++; stage.classList.remove('amb'); void stage.offsetWidth; stage.classList.add('amb'); stage._sig='';
     if(sl.kind==='lobby')stage.replaceChildren(lobby(s)); else if(sl.kind==='goal'&&sl.goal)A.render(stage,[{t:'big',text:'🎯'},{t:'goal',g:sl.goal}],ctx); else A.render(stage,sl.blocks||[],ctx) }
   function ambient(s,amb){ ambS=s; ambA=amb; if(!ambT){ambI=0;ambShow();ambT=setInterval(ambShow,9000)} }
   function onSnap(s){
-    A.theme(s.ev.theme); document.title=s.ev.name; A.$('#nm').textContent=s.ev.name;
+    A.themeEv(s.ev); document.title=s.ev.name; A.$('#nm').textContent=s.ev.name;
     const url=location.origin+'/play.html?e='+s.ev.code;
     if(s.ev.joinOpen!==false){A.$('#jb').classList.remove('hidden'); if(A.$('#jb')._u!==url){A.$('#jb')._u=url;A.qr(A.$('#jqr'),url);A.$('#jcode').textContent=s.ev.code}} else A.$('#jb').classList.add('hidden');
     const ex=s.extra||{}, hasView=s.view&&s.view.length;
     const gs=(s.goals||[]); const gsig=JSON.stringify(gs.map(g=>[g.id,g.state,g.rows.map(r=>r.val)])); const gb=A.$('#goals'); if(gb._s!==gsig){gb._s=gsig;A.render(gb,gs.slice(0,2).map(g=>({t:'goal',g})),ctx)}
-    const qrMode=s.lobby.mode==='qr'&&!hasView; const amb=!qrMode&&s.ambient&&s.ambient.length?s.ambient:null;
+    const qrMode=s.lobby.mode==='qr'&&!hasView; const amb=!qrMode&&!(s.lobby.mode==='wall'||s.lobby.mode==='gb'||s.lobby.mode==='draw')&&s.ambient&&s.ambient.length?s.ambient:null;
     A.$('#sp').classList.toggle('hidden',qrMode||!((s.ev.sponsors||[]).some(x=>x.img||x.name)));
     if(!amb&&ambT){clearInterval(ambT);ambT=null;ambA=null;stage._sig=''}
     if(qrMode) A.$('#jb').classList.add('hidden');
+    const lm=s.lobby.mode, x3=s.x3||{}, mode3=!hasView&&(lm==='wall'||lm==='gb'||lm==='draw');
+    if(mode3) A.$('#jb').classList.add('hidden');
+    if(mode3&&lm==='wall') wallScreen(s); else if(mode3&&lm==='gb') gbScreen(s); else if(mode3&&lm==='draw') drawScreen(s); else
     if(qrMode){ qrScreen(s,url) }
     else if(amb) ambient(s,amb);
     else if(hasView) A.render(stage,s.view,ctx);
     else { const sig='L'+s.lobby.n+s.lobby.players.map(p=>p.name).join()+s.ev.status; if(stage._sig!==sig){stage._sig=sig;stage.replaceChildren(lobby(s))} }
     const pan = ex.poll || ex.rank; // sondage prioritaire
     if(pan){panel.classList.remove('hidden');A.render(pb,pan,ctx)}else{panel.classList.add('hidden');pb._sig=''}
+    const rb=A.$('#resband'), bt=(s.x3&&s.x3.band)||''; if(rb._t!==bt){rb._t=bt; rb.textContent=''; if(bt)rb.appendChild(A.tickerNode(bt,40,{color:'#ffffff',bg:'#0b3d91',size:1}))}
     const tk=s.ev.ticker||''; const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(tsg!==lastTick){lastTick=tsg;const t=A.$('#tick');t.textContent='';if(tk)t.appendChild(A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize}))}
     const sps=(s.ev.sponsors||[]).filter(x=>x.img||x.name), key=JSON.stringify(sps), spb=A.$('#sp');
     if(key!==spKey){spKey=key;clearInterval(spTimer);spb.textContent='';if(!sps.length)spb.classList.add('hidden');else{spb.classList.remove('hidden');let i=0;const show=()=>{spb.textContent='';const grp=sps.slice(i%sps.length).concat(sps).slice(0,Math.min(4,sps.length));grp.forEach(x=>{if(x.img){const im=document.createElement('img');im.src='/m/'+x.img;im.alt=x.name;spb.appendChild(im)}else{const sp=document.createElement('span');sp.textContent=x.name;spb.appendChild(sp)}});i+=Math.min(4,sps.length)};show();if(sps.length>4)spTimer=setInterval(show,6000)}}

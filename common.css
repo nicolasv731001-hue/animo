@@ -3,7 +3,9 @@
 html,body{margin:0;min-height:100%}
 body{font-family:var(--font);color:var(--fg);background:var(--bg);background-attachment:fixed;background-size:cover;overflow-x:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
-h1,h2,h3{margin:.2em 0;font-family:var(--hfont,var(--font));letter-spacing:.01em}
+h1,h2,h3{margin:.2em 0}
+h1,h2.title{font-family:var(--hfont,var(--font));letter-spacing:.02em}
+h3{font-family:var(--font)}
 a{color:var(--ac2)}
 .hidden{display:none!important}
 .deco{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
@@ -174,7 +176,7 @@ body.hostpage{height:100vh;overflow:hidden}
 .hbody.tiles>.row,.hbody.tiles>.btnrow{display:flex;margin-bottom:.7em!important}.hbody.tiles .card{backdrop-filter:none}
 .hbody.tiles .livegrid,.hbody.tiles .livegrid>div{display:contents}
 .hbody.tiles .card{padding:.7em}
-.modal .box{overflow:hidden auto}
+.modal .box{overflow:hidden auto;max-height:92vh}
 
 /* ===== Réponses façon Kahoot ===== */
 .opts.kh{grid-template-columns:repeat(2,1fr);gap:.55em}.opts.kh.n1,.opts.kh.n2{grid-template-columns:repeat(2,1fr)}.opts.kh.n5,.opts.kh.n6{grid-template-columns:repeat(3,1fr)}
@@ -197,3 +199,15 @@ body.hostpage{height:100vh;overflow:hidden}
 .spband{font-size:1.6em;padding:.5em 0;margin:0}.spband .spi{display:inline-flex;align-items:center;gap:.5em;margin:0 2.5em}.spband img{height:2.2em;max-width:9em;object-fit:contain;background:#fff;border-radius:.3em;padding:.1em .3em}
 
 .opts.kh.tf .opt{min-height:6.5em;font-size:1.6em;justify-content:center;text-align:center}.screen .opts.kh.tf .opt{min-height:8em;font-size:2.2em}
+
+#netbar{position:fixed;top:0;left:0;right:0;z-index:200;text-align:center;padding:.5em 1em;font-weight:800;font-size:.95em;transition:transform .3s}#netbar.bad{background:#b91c1c;color:#fff}#netbar.good{background:#15803d;color:#fff}#netbar.hide{transform:translateY(-110%)}
+
+.sec>h3{opacity:1;font-weight:800}
+
+.wallgrid{display:grid;gap:.8em;grid-template-columns:repeat(3,1fr);align-items:center;justify-items:center}.wallgrid.n1{grid-template-columns:1fr}.wallgrid.n2,.wallgrid.n4{grid-template-columns:repeat(2,1fr)}
+.wallgrid figure{margin:0;background:#fff;padding:.4em .4em .2em;border-radius:.3em;box-shadow:0 .3em 1em rgba(0,0,0,.4);transform:rotate(var(--r));color:#222;text-align:center}.wallgrid img{width:100%;max-height:24vh;object-fit:cover;display:block}.wallgrid figcaption{font-weight:700;font-size:.8em;padding:.2em}
+.gblist{display:flex;flex-direction:column;gap:.6em}.gbm{background:var(--card);border:1px solid var(--line);border-radius:1em;padding:.6em 1em;font-size:1.3em;text-align:center}.gbm small{display:block;opacity:.75;font-size:.65em;margin-top:.2em}
+.drawwrap2{display:flex;flex-direction:column;gap:.6em;align-items:center}.drawcur{font-size:2.6em;font-weight:900;min-height:1.3em;text-align:center;background:var(--card);border-radius:.6em;padding:.2em .8em;border:2px dashed var(--ac2)}.drawcur.hit{border-style:solid;border-color:var(--ac);animation:pop .4s}
+.drawgroups{display:flex;gap:.7em;flex-wrap:wrap;justify-content:center;width:100%}.dg{flex:1 1 9em;background:var(--card);border:1px solid var(--line);border-radius:1em;padding:.5em;min-height:6em;text-align:center}.dg b{display:block;margin-bottom:.3em;color:var(--ac2)}.dg div{font-weight:700;padding:.1em 0;animation:pop .4s}
+#resband{padding:0 0}#resband .ticker{font-size:1.1em}
+.hbody .card.folded{padding-bottom:.4em}.hbody .card.folded>h3{margin-bottom:0}

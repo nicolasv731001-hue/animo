@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Télécommande</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><style>.rb{font-size:1.4em;padding:1em;margin:.3em 0}.eg{display:flex;flex-wrap:wrap;gap:.4em}.eg button{font-size:2em;padding:.3em .5em}</style></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:34em;margin:0 auto;padding:1em" id="app"></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){ const e=(A.q('e')||'').toUpperCase(), el=A.el, app=A.$('#app'); let snap=null;
+  const H=(a,d)=>A.api('/api/host',{e,a,d:d||{}}).catch(x=>{A.toast(x.message)});
+  if(!A.tok()){ app.innerHTML='<div class="card"><h2>Connecte-toi d\'abord</h2><p>Ouvre la page animateur sur cet appareil, connecte-toi, puis reviens ici.</p><a class="btn" href="/host.html">Ouvrir l\'espace animateur</a></div>'; return }
+  const b=(t,f,c)=>{const x=el('button','btn block '+(c||'rb'),t); x.onclick=f; return x};
+  function draw(){ app.textContent=''; const s=snap, h=s.host||{}; app.append(el('h2',null,'🎛 '+s.ev.name));
+    const cur=(h.program||[]).find(x=>x.cur); app.append(el('div','card',cur?('En cours : '+cur.title):'Aucun jeu en cours'));
+    app.append(b('⏭ Suivant',()=>H('next')), b('⏹ Arrêter le jeu',()=>H('stop'),'rb ghost'));
+    const g=el('div','eg'); ['👏','🎉','❤️','😂','🔥','🥳'].forEach(m=>{const x=el('button','btn ghost',m); x.onclick=()=>H('emoji',{e:m,n:8}); g.appendChild(x)}); app.append(el('div','card',[el('h3',null,'Emojis sur l\'écran'),g]));
+    const i=el('input'); i.placeholder='Message à afficher…'; i.maxLength=200; app.append(el('div','card',[el('h3',null,'💬 Message'),i,b('Envoyer à l\'écran',()=>{if(i.value.trim()){H('bcast',{kind:'message',text:i.value,to:'all',secs:8,style:'info'});i.value=''}},'btn')]));
+    const q=h.lobby==='qr'; app.append(b(q?'↩ Quitter l\'écran QR':'📱 Écran QR seul',()=>H('lobby',{mode:q?'join':'qr'}),'ghost'));
+  }
+  A.connect({e,role:'host',onSnap(s){ snap=s; A.themeEv(s.ev); const a=document.activeElement; if(a&&a.tagName==='INPUT')return; draw() },onFatal(){app.innerHTML='<div class="card">Session expirée — reconnecte-toi sur la page animateur.</div>'}});
+})();
+</script></body></html>

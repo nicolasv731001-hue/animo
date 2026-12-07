@@ -42,7 +42,7 @@
   /* ---------- liste des soirées ---------- */
   async function showEvents() {
     if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('disco'); const list = await A.api('/api/events');
-    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? btn('👥 Comptes', accounts, 'ghost sm') : ''));
+    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : ''));
     if (ME.role === 'host') { const n = el('div', 'card'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)'), th = select('nth', C.THEMES.map((t) => [t.id, t.emoji + ' ' + t.name]));
       let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
       const tp = select('ntp', [['', '✨ Soirée vide']].concat(tpls.map((t) => [t.id, t.emoji + ' ' + t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' });
@@ -54,6 +54,17 @@
       c.append(r); g.appendChild(c); });
     if (!list.length) g.appendChild(el('div', 'muted', 'Aucune soirée pour le moment.')); app.appendChild(g);
   }
+  async function history() {
+    const rows = await A.api('/api/history');
+    modal('📊 Historique des soirées', (box) => {
+      if (!rows.length) { box.append(el('p', 'muted', 'Aucune soirée terminée ou jouée pour le moment.')); return; }
+      const mx = (k) => Math.max(1, ...rows.map((r) => r[k] || 0)), bar = (v, m, c) => { const d = el('div'); d.style.cssText = 'height:.55em;border-radius:1em;background:linear-gradient(90deg,' + c + ' ' + Math.round(v / m * 100) + '%,var(--line) ' + Math.round(v / m * 100) + '%)'; return d; };
+      const tb = el('table'); tb.style.cssText = 'width:100%;border-collapse:collapse'; tb.appendChild(el('tr', null, ['Soirée', 'Date', 'Joueurs', 'Jeux', 'Participation', 'Meilleur score', 'Durée'].map((x) => { const t = el('th', null, x); t.style.textAlign = 'left'; t.style.fontSize = '.8em'; return t; })));
+      rows.forEach((r) => { const tr = el('tr'); const c = (kids) => { const td = el('td'); td.style.padding = '.35em .4em'; td.append(...[].concat(kids)); return td; };
+        const a = el('a', null, r.name); a.href = '/host.html?e=' + r.code; tr.append(c(a), c(new Date(r.created).toLocaleDateString('fr-FR')), c([r.players + '', bar(r.players, mx('players'), 'var(--ac)')]), c(r.games + ''), c([r.avgPart + '%', bar(r.avgPart, 100, '#22c55e')]), c(r.top ? r.top + ' (' + r.topScore + ')' : '—'), c(r.mins ? r.mins + ' min' : '—')); tb.appendChild(tr); });
+      box.append(tb, el('p', 'small muted', 'Participation = part des joueurs connectés qui ont joué, en moyenne sur les jeux.'));
+    });
+  }
   async function accounts() {
     const a = await A.api('/api/accounts');
     modal('👥 Comptes', (box, close) => {
@@ -61,6 +72,10 @@
       const l = input('cl', 'Identifiant co-animateur', { v: a.cohost || '' }), c = input('cc', 'Nouveau code (4 caractères min.)', { type: 'password' });
       box.append(field('Identifiant', l), field('Code', c), btn('Enregistrer le co-animateur', async () => { await A.api('/api/accounts', { cohostLogin: l.value, cohostCode: c.value }); A.toast('Co-animateur enregistré'); close(); }));
       if (a.cohost) box.append(btn('Supprimer le co-animateur', async () => { await A.api('/api/accounts', { removeCohost: true }); close(); }, 'danger sm'));
+      box.append(el('hr'), el('h3', null, 'Équipe d\'animation'), el('p', 'muted small', 'Crée un accès pour un collègue : « Animateur » = tous les droits sauf la gestion des accès (il peut préparer la soirée à l\'avance) ; « Co-animateur » = droits limités.'));
+      (a.team || []).forEach((t) => box.append(el('div', 'row', [el('span', 'grow', '👤 ' + t.login + ' — ' + (t.role === 'host' ? 'Animateur' : 'Co-animateur')), btn('Supprimer', async () => { if (confirm('Supprimer l\'accès de ' + t.login + ' ?')) { await A.api('/api/accounts', { delTeam: t.id }); close(); accounts(); } }, 'danger sm')])));
+      const tl = input('tl', 'Identifiant du collègue'), tc = input('tc', 'Code (4 caractères min.)', { type: 'password' }), tr = select('tr', [['host', 'Animateur (prépare + anime)'], ['cohost', 'Co-animateur (limité)']]);
+      box.append(field('Identifiant', tl), field('Code', tc), field('Rôle', tr), btn('➕ Créer l\'accès', async () => { try { await A.api('/api/accounts', { addTeam: { login: tl.value, code: tc.value, role: tr.value } }); A.toast('Accès créé'); D.tl = D.tc = ''; close(); accounts(); } catch (e) { A.toast(e.message || 'Erreur'); } }));
       if (!a.env) { const n = input('nc', 'Nouveau code animateur', { type: 'password' }); box.append(el('hr'), field('Changer mon code', n), btn('Changer', async () => { await A.api('/api/accounts', { newCode: n.value }); A.toast('Code modifié'); close(); }, 'ghost')); }
     });
   }
@@ -71,7 +86,7 @@
     CODE = code; app.textContent = '';
     try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
     A.theme(EVD.theme); ME.role = EVD.role;
-    stopStream = A.connect({ e: code, role: 'host', onSnap(s) { SNAP = s; if (s.ev.theme !== EVD.theme) { EVD.theme = s.ev.theme; A.theme(EVD.theme); } paint(); }, onFatal() { A.store.set('tok', null); location.reload(); } });
+    stopStream = A.connect({ e: code, role: 'host', onSnap(s) { SNAP = s; if (s.ev.theme !== EVD.theme) { EVD.theme = s.ev.theme; } A.themeEv(s.ev); paint(); }, onFatal() { A.store.set('tok', null); location.reload(); } });
     drawFrame();
   }
   function drawFrame() {
@@ -88,26 +103,28 @@
     if (!force && key === lastKey) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
     lastKey = key; BODY.textContent = '';
-    window._V[TAB](BODY); fitSoon();
+    window._V[TAB](BODY); fitSoon(true);
   }
   /* ---------- Ajustement automatique : tuiles en colonnes + zoom, sans défilement ---------- */
-  let fitT = 0; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitHost, 60); };
-  function fitHost() {
+  let fitT = 0, lastFit = null; const fitSoon = (force) => { clearTimeout(fitT); fitT = setTimeout(() => fitHost(force !== false), 60); };
+  const MINZ = 0.58;
+  function fitHost(force) {
     const B = BODY; if (!B || !B.isConnected) return;
-    const top = B.getBoundingClientRect().top, availH = Math.max(150, innerHeight - top - 6), availW = B.parentElement.clientWidth - 2;
-    let best = null;
+    const top = B.getBoundingClientRect().top, availH = Math.max(150, innerHeight - top - 6), availW = B.parentElement.clientWidth - 2, sz = innerWidth + 'x' + innerHeight;
+    if (!force && lastFit && lastFit.sz === sz) { const bottom = B.getBoundingClientRect().bottom, used = bottom - top; if (bottom <= innerHeight + 2 && !(lastFit.z < 1 && used < availH * 0.8)) return; }
+    const cands = [];
     for (let n = 1; n <= 6; n++) {
       let z = 1; B.style.columnCount = n;
-      for (let k = 0; k < 3; k++) { B.style.zoom = z; B.style.width = (availW / z) + 'px'; const h = B.scrollHeight; z = Math.max(0.4, Math.min(1, availH / Math.max(h, 1))); }
+      for (let k = 0; k < 3; k++) { B.style.zoom = z; B.style.width = (availW / z) + 'px'; const hh = B.scrollHeight; z = Math.max(MINZ, Math.min(1, availH / Math.max(hh, 1))); }
       B.style.zoom = z; B.style.width = (availW / z) + 'px'; const colW = (availW / z) / n, over = B.scrollHeight * z > availH + 2;
-      if (colW < 250) continue; const sc = z - (over ? 1 : 0) - n * 0.002;
-      if (!best || sc > best.sc) best = { n, z, sc };
+      if (colW < 250) continue; cands.push({ n, z, over });
     }
-    if (!best) best = { n: 1, z: 1, sc: 0 };
-    B.style.columnCount = best.n; B.style.zoom = best.z; B.style.width = (availW / best.z) + 'px';
-    document.querySelectorAll('.modal .box').forEach((bx) => { bx.style.zoom = 1; const k = Math.max(0.5, Math.min(1, innerHeight * 0.9 / Math.max(bx.scrollHeight, 1))); bx.style.zoom = k; });
+    if (!cands.length) cands.push({ n: 1, z: 1, over: false });
+    const fit = cands.filter((c) => !c.over); let best = (fit.length ? fit : cands).reduce((a, c) => (c.z > a.z + 0.001 ? c : a));
+    if (!force && lastFit && lastFit.sz === sz) { const prev = cands.find((c) => c.n === lastFit.n); if (prev && !prev.over === !best.over && prev.z >= best.z - 0.05) best = prev; }
+    B.style.columnCount = best.n; B.style.zoom = best.z; B.style.width = (availW / best.z) + 'px'; lastFit = { n: best.n, z: best.z, sz };
   }
-  addEventListener('resize', fitSoon); setInterval(fitSoon, 2500);
+  addEventListener('resize', () => fitSoon(true)); setInterval(() => fitSoon(false), 2500);
 
   const ro = () => ME.role !== 'host';
   window._H = { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };

@@ -54,7 +54,8 @@ function ambient(ev) {
   sl.push({ kind: 'lobby' });
   if (rk.length) sl.push({ kind: 'blocks', blocks: L.lbBlocks(ev, null, '🏆 Classement', null, 10) });
   const nx = ev.program.find((x) => x.on && !x.done); if (nx) { const def = (nx.kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === nx.key) || {}; sl.push({ kind: 'blocks', blocks: [{ t: 'big', text: def.emoji || '🎮' }, { t: 'note', text: 'Prochain jeu' }, { t: 'title', text: nx.title }, { t: 'text', text: def.desc || '' }] }); }
-  (ev.photos || []).slice(-6).forEach((ph) => sl.push({ kind: 'blocks', blocks: [{ t: 'img', src: '/m/' + ph.id }, { t: 'note', text: ev.players[ph.pid] ? ev.players[ph.pid].name : '' }] }));
+  (ev.wall || []).filter((w) => w.state === 'ok').slice(-6).forEach((ph) => sl.push({ kind: 'blocks', blocks: [{ t: 'img', src: '/m/' + ph.id }, { t: 'note', text: ph.name || '' }] }));
+  (ev.gb || []).filter((g) => g.state === 'ok').slice(-4).forEach((g) => sl.push({ kind: 'blocks', blocks: [{ t: 'big', text: '📖' }, { t: 'q', text: '« ' + g.text + ' »' }, { t: 'note', text: g.av + ' ' + g.name }] }));
   const sp = (ev.sponsors || []).filter((s) => s.img || s.name).slice(0, 4); sp.forEach((s) => sl.push({ kind: 'blocks', blocks: [s.img ? { t: 'img', src: '/m/' + s.img } : { t: 'big', text: '🤝' }, { t: 'title', text: s.name || '' }, { t: 'note', text: s.text || '' }] }));
   return sl;
 }

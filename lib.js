@@ -55,7 +55,7 @@ function teamTotals(ev) {
   const n = teamCount(ev), out = [];
   for (let i = 0; i < n; i++) {
     const m = allPlayers(ev).filter((p) => p.team === i), avg = m.length ? m.reduce((s, p) => s + (p.score || 0), 0) / m.length : 0;
-    out.push({ team: i, name: C.TEAMS[i].n, emoji: C.TEAMS[i].e, color: C.TEAMS[i].c, size: m.length, val: Math.round(avg + (ev.teamPts[i] || 0)) });
+    out.push({ team: i, name: (((ev.teamCustom || {})[i] || {}).n) || C.TEAMS[i].n, emoji: C.TEAMS[i].e, color: C.TEAMS[i].c, size: m.length, val: Math.round(avg + (ev.teamPts[i] || 0)) });
   }
   return out.sort((a, b) => b.val - a.val);
 }
