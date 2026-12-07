@@ -110,3 +110,29 @@ Dans les réglages d'un quiz (et vrai/faux, A/B, nombres) : « Série » = nombr
 - À l'inscription, l'invité indique **fille / garçon / autre** et **majeur(e) / mineur(e)** (obligatoire). L'animateur les voit dans la liste (👧 👦 🧒).
 - Buvette : case **« 🔞 Interdit aux mineurs »** sur chaque article (🔞 affiché sur la fiche). Le barman voit « MINEUR(E) : pas d'alcool », le bouton est grisé, et le serveur refuse aussi la vente (y compris en mode hors-ligne). C'est une déclaration de l'invité : le barman garde le droit de demander une pièce d'identité.
 - **Exclure** : bouton ✕ dans la liste des joueurs (onglet Direct). L'invité est déconnecté, perd l'accès (jeux, notifications, buvette), son pseudo reste réservé. Une liste « 🚫 Exclu(e) » permet de **réintégrer**.
+
+## Boîte « à valider »
+Tout ce qu'un invité envoie pour être affiché (photo du mur, livre d'or écrit/dessiné/image, messages) arrive dans une boîte en bas à droite chez l'animateur : bip, vibration, compteur dans l'onglet du navigateur et, si autorisé, notification quand l'onglet est caché. Boutons ✔ Afficher / ✖ Refuser (ou « Tout valider »). La validation est activée par défaut pour les nouvelles soirées.
+
+## Nouveautés (série 3)
+- **Dernier tour & fermeture du bar** (Direct) : heure programmée → message plein écran « Dernier tour de bar ! », puis fermeture automatique après N minutes (ventes et recharges bloquées, y compris hors-ligne). Boutons « annoncer maintenant », « fermer », « rouvrir ».
+- **Accès modérateur** (Soirée) : lien/QR `mod.html` pour une personne qui valide seulement mur, livre d'or, messages et dédicaces.
+- **Boîte « à valider »** unifiée (photos, livre d'or, messages, dédicaces) chez l'animateur.
+- **Bandeau des équipes** permanent sur l'écran géant (option).
+- **Playlist du DJ** : « passer le plus voté », morceau en cours, historique ; un morceau déjà passé ne peut plus être redemandé.
+- **Dédicaces & anniversaires** : demande depuis le téléphone → validation → gros message sur l'écran avec effet.
+- **Photo-booth** : cadre aux couleurs du thème (nom de la soirée + date) sur l'écran ; zip de toutes les photos (photo-booth + mur) en un clic. Le zip contient les photos d'origine, sans cadre.
+- **Récap public** `recap.html?e=CODE` (classement, photos, livre d'or, chiffres), ouvert à la fin de la soirée ou à la demande ; lien envoyé par notification à la clôture.
+- **Bilan PDF** (Résultats) : fréquentation par heure, jeux joués, ventes par article, jetons non dépensés.
+- **Tableau de bord des soirées** : groupées en direct / à venir / terminées, avec date prévue et totaux.
+- **Invitation co-animateur** (Soirée) : lien à durée limitée et usage limité, révocable ; la personne choisit son prénom, sans mot de passe.
+
+## Lot 6 : chasse QR, vote, questions, mini-jeux, équipes, navale… (extras6.js, host10.js)
+- **Équipes** (Soirée → « Équipes ») : au hasard, filles/garçons (ex. 2 équipes de filles + 2 de garçons), jeunes/plus âgés (tranche d'âge demandée à l'inscription si activée), composées à la main (« Déplacer des joueurs »), ou **libres** : les invités créent leur équipe, la nomment et d'autres la rejoignent (jusqu'à 12 équipes). L'animateur peut aussi créer/nommer les équipes.
+- **Rotation des affrontements** (Direct) : choisis A contre B ; un avertissement s'affiche si une équipe a déjà plus joué que les autres ou si le même duel revient ; bouton « conseillé ». La bataille navale enregistre automatiquement le match.
+- **Bataille navale par équipes** : grilles 8×8, flottes aléatoires, vote de la case par l'équipe qui tire, touché = on rejoue, points pour l'équipe gagnante. Écran géant : les deux grilles.
+- **Mini-jeux express** : Qui suis-je ?, Le prix juste, Pyramide des mots, Le mot commun, Vérité en carton, Course de doigts, Qui est le plus…, Pari (points). (Mime, Tapotage, Blind test audio et Défis photo existaient déjà.)
+- **Chasse au trésor** : étapes avec QR imprimables (`/play.html?e=CODE&hunt=XXXXX`), points, finale à code, classement à l'écran.
+- **Vote du public**, **questions à l'animateur** (validation dans « À valider », votes 👍, affichage sur l'écran), **cagnotte** (jauge en bandeau ou plein écran), **compte à rebours de minuit**, **plan de table** (import « Table 1;Léa;Tom », vu côté invité), **menu & allergies** (totaux par régime, impression traiteur), **billetterie légère** (`/ticket.html?e=CODE`, « payé » à la main, « à encaisser » au scan d'entrée), **script du micro** (carte par jeu, impression), **alertes animateur** (stock, à valider > 5 min, bar fermé > 10 min ; notification sur téléphone si activée), suggestion de raccourcir le jeu suivant en cas de retard.
+- **Quiz** : chaque question peut avoir un thème et un niveau (facile/moyen/difficile) ; le jeu peut filtrer par thème/niveau et trier du plus facile au plus difficile ou mélanger.
+- Tests : `node test_extra4.js`.

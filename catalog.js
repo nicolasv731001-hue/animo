@@ -6,7 +6,8 @@
 
   const TEAMS = [
     { n: 'Rouges', e: '🔴', c: '#ef4444' }, { n: 'Bleus', e: '🔵', c: '#3b82f6' }, { n: 'Verts', e: '🟢', c: '#22c55e' },
-    { n: 'Jaunes', e: '🟡', c: '#eab308' }, { n: 'Violets', e: '🟣', c: '#a855f7' }, { n: 'Oranges', e: '🟠', c: '#f97316' }
+    { n: 'Jaunes', e: '🟡', c: '#eab308' }, { n: 'Violets', e: '🟣', c: '#a855f7' }, { n: 'Oranges', e: '🟠', c: '#f97316' },
+    { n: 'Roses', e: '🌸', c: '#ec4899' }, { n: 'Turquoise', e: '🐬', c: '#14b8a6' }, { n: 'Marrons', e: '🟤', c: '#a16207' }, { n: 'Gris', e: '⚪', c: '#94a3b8' }, { n: 'Noirs', e: '⚫', c: '#334155' }, { n: 'Lime', e: '🍏', c: '#84cc16' }
   ];
   const AVATARS = ['😀', '😎', '🥳', '🤩', '😜', '🤠', '👻', '🦄', '🐯', '🦊', '🐼', '🐸', '🐙', '🦁', '🐵', '🐧', '🍕', '🚀', '⚡', '🔥', '🎸', '👑', '🌈', '🍀'];
 
@@ -89,16 +90,16 @@
   // ---------- Schémas d'édition d'une manche ----------
   const T = (k, l, extra) => Object.assign({ k, l, t: 'text' }, extra || {});
   const S = {
-    choice: [T('q', 'Question'), { k: 'opts', l: 'Réponses (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }],
-    tf: [T('q', 'Affirmation'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Vrai', 'Faux'] }],
-    ab: [T('q', 'Événement à situer'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Avant', 'Après'] }],
+    choice: [T('q', 'Question'), { k: 'opts', l: 'Réponses (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }, { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
+    tf: [T('q', 'Affirmation'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Vrai', 'Faux'] }, { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
+    ab: [T('q', 'Événement à situer'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Avant', 'Après'] }, { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
     clue: [{ k: 'clues', l: 'Indices (un par ligne, du plus difficile au plus facile)', t: 'list' }, { k: 'opts', l: 'Propositions (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }],
     flash: [T('q', 'Question'), { k: 'img', l: 'Image qui s\'affiche brièvement', t: 'img' }, { k: 'opts', l: 'Réponses (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }],
-    text: [T('q', 'Question'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }],
+    text: [T('q', 'Question'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }, { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
     emoji: [T('q', 'Émojis'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }, T('hint', 'Indice (facultatif)')],
     gap: [T('q', 'Phrase avec ___ à la place du trou'), { k: 'answers', l: 'Mots acceptés (un par ligne)', t: 'list' }],
     photo: [{ k: 'img', l: 'Photo mystère', t: 'img' }, T('q', 'Question (facultatif)'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }],
-    number: [T('q', 'Question'), { k: 'answer', l: 'Bonne valeur', t: 'num' }, T('unit', 'Unité (facultatif)')],
+    number: [T('q', 'Question'), { k: 'answer', l: 'Bonne valeur', t: 'num' }, T('unit', 'Unité (facultatif)'), { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
     vote: [T('q', 'Question'), { k: 'opts', l: 'Choix (un par ligne)', t: 'list' }],
     voteP: [T('q', 'Question (les invités votent pour un invité)')],
     truth: [T('q', 'Question'), { k: 'opts', l: 'Choix (un par ligne — vide = noms des mariés)', t: 'list' }, { k: 'correct', l: 'Bonne réponse (vide = tu la donnes en direct)', t: 'pick', of: 'opts', opt: 1 }],
@@ -135,7 +136,7 @@
   const lines = (s) => s.split('|');
 
   const G = [];
-  function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12 }, x.cfg); } G.push(x); }
+  function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'fTheme', l: '🎯 Jouer seulement ce thème (vide = tous)', t: 'text' }, { k: 'fLevel', l: '🎚 Jouer seulement ce niveau', t: 'sel', o: ['Tous', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }, { k: 'order', l: '↕ Ordre des questions', t: 'sel', o: ['Comme saisi', 'Du plus facile au plus difficile', 'Mélangé'], v: ['', 'level', 'mix'] }, { k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12, fTheme: '', fLevel: '', order: '' }, x.cfg); } G.push(x); }
 
   // ===== 🗳️ Votes et questions (24)
   g('quiz', 'Quiz', '🧠', 'votes', 1, 'choice', 'Question à choix multiples, plus on répond vite, plus on gagne de points.', {

@@ -69,18 +69,19 @@ function karPlayer(ev, p, a, d) {
 const reqs = (ev) => ev.songReq || (ev.songReq = { open: true, list: [] });
 function reqPlayer(ev, p, a, d) {
   const R = reqs(ev);
-  if (a === 'req.add') { if (!R.open) return true; const title = clean(d.title, 80); if (!title) return true; if (R.list.filter((x) => x.pid === p.id && x.state === 'open').length >= 3) return true; const same = R.list.find((x) => x.state === 'open' && x.title.toLowerCase() === title.toLowerCase()); if (same) same.votes[p.id] = 1; else R.list.push({ id: rid(3), title, pid: p.id, name: p.name, av: p.av, votes: { [p.id]: 1 }, state: 'open', t: now() }); return true; }
+  if (a === 'req.add') { if (!R.open) return true; const title = clean(d.title, 80); if (!title) return true; if (R.list.filter((x) => x.pid === p.id && x.state === 'open').length >= 3) return true; if (R.list.some((x) => (x.state === 'played' || x.state === 'playing') && x.title.toLowerCase() === title.toLowerCase())) return true; const same = R.list.find((x) => x.state === 'open' && x.title.toLowerCase() === title.toLowerCase()); if (same) same.votes[p.id] = 1; else R.list.push({ id: rid(3), title, pid: p.id, name: p.name, av: p.av, votes: { [p.id]: 1 }, state: 'open', t: now() }); return true; }
   if (a === 'req.vote') { const r = R.list.find((x) => x.id === d.id && x.state === 'open'); if (!r) return true; if (r.votes[p.id]) delete r.votes[p.id]; else r.votes[p.id] = 1; return true; }
   return false;
 }
 function reqHost(ev, a, d) {
   const R = reqs(ev);
   if (a === 'req.open') { R.open = !!d.on; return { ok: true }; }
-  if (a === 'req.state') { const r = R.list.find((x) => x.id === d.id); if (!r) return { err: 'Introuvable' }; r.state = ['open', 'played', 'hidden'].includes(d.state) ? d.state : 'open'; return { ok: true }; }
+  if (a === 'req.next') { const top = R.list.filter((x) => x.state === 'open').sort((a, b) => Object.keys(b.votes).length - Object.keys(a.votes).length || a.t - b.t)[0]; if (!top) return { err: 'Aucune demande en attente' }; R.list.forEach((x) => { if (x.state === 'playing') x.state = 'played'; }); top.state = 'playing'; top.pt = now(); return { ok: true, title: top.title }; }
+  if (a === 'req.state') { const r = R.list.find((x) => x.id === d.id); if (!r) return { err: 'Introuvable' }; r.state = ['open', 'played', 'hidden', 'playing'].includes(d.state) ? d.state : 'open'; return { ok: true }; }
   if (a === 'req.clear') { R.list = R.list.filter((x) => x.state === 'open'); return { ok: true }; }
   return { err: 'Action inconnue' };
 }
-const reqView = (ev, pid) => { const R = reqs(ev); return { open: R.open, list: R.list.filter((x) => x.state === 'open').map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, mine: !!(pid && x.votes[pid]) })).sort((a, b) => b.n - a.n).slice(0, 30) }; };
+const reqView = (ev, pid) => { const R = reqs(ev), pl = R.list.find((x) => x.state === 'playing'); return { open: R.open, now: pl ? pl.title : '', played: R.list.filter((x) => x.state === 'played').slice(-8).reverse().map((x) => x.title), list: R.list.filter((x) => x.state === 'open').map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, mine: !!(pid && x.votes[pid]) })).sort((a, b) => b.n - a.n).slice(0, 30) }; };
 
 /* ---------- Photo-booth ---------- */
 const booth = (ev) => ev.booth || (ev.booth = { state: 'idle', photographer: null, left: 0 });
@@ -97,7 +98,7 @@ function boothPlayer(ev, p, a) {
   if (a === 'booth.release') { if (B.photographer === p.id) { B.photographer = null; B.state = 'idle'; } return true; }
   return false;
 }
-function boothPhoto(ev, p, id) { const B = booth(ev); if (B.photographer !== p.id) return { err: 'Tu n\'es pas le photographe' }; const r = X3.wallAdd(ev, p, id); if (r.err) return r; X3.host(ev, 'wall.ok', { id }); B.state = 'done'; B.img = id; B.n = (B.n || 0) + 1; ev.live.lobby = 'booth'; return { ok: true }; }
+function boothPhoto(ev, p, id) { const B = booth(ev); if (B.photographer !== p.id) return { err: 'Tu n\'es pas le photographe' }; const r = X3.wallAdd(ev, p, id); if (r.err) return r; X3.host(ev, 'wall.ok', { id }); B.state = 'done'; B.img = id; (B.shots || (B.shots = [])).push({ id, t: now(), who: p.name }); B.n = (B.n || 0) + 1; ev.live.lobby = 'booth'; return { ok: true }; }
 function boothTick(ev, t) { const B = ev.booth; if (!B || B.state !== 'count') return false; const left = Math.max(0, Math.ceil((B.end - t) / 1000)); if (left !== B.left) { B.left = left; if (left === 0) B.state = 'shoot'; return true; } return false; }
 
 /* ---------- Mur de messages modéré ---------- */

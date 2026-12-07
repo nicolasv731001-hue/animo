@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Modération</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg">
+<style>.flash{position:fixed;left:0;right:0;top:0;padding:.7em;text-align:center;font-weight:800;z-index:30;background:#c0392b;color:#fff}.it img{max-width:100%;max-height:14em;border-radius:.6em;display:block;margin:.4em 0}</style></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:40em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div><div id="fl"></div>
+<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const e=(A.q('e')||'').toUpperCase(), k=A.q('k')||'', $=A.$, el=A.el; let S=null, known=new Set(), first=true, ac=null;
+  const call=(a,d)=>A.api('/api/mod/act',{e,k,a,d:d||{}});
+  const beep=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(),g=ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value=880; g.gain.value=.15; o.start(); o.stop(ac.currentTime+.18) }catch(x){} try{navigator.vibrate&&navigator.vibrate(150)}catch(x){} };
+  async function load(){ try{ S=await A.api('/api/mod/snap?e='+e+'&k='+encodeURIComponent(k)); A.themeEv&&A.themeEv(S.ev) }catch(x){ if(!S){ $('#app').innerHTML='<div class="card">Lien de modération invalide ou désactivé. Redemande-le à l\'animateur.</div>'; return } return }
+    const fresh=S.pending.filter(x=>!known.has(x.k)); if(fresh.length&&!first)beep(); known=new Set(S.pending.map(x=>x.k)); first=false; document.title=(S.pending.length?'('+S.pending.length+') ':'')+'Modération — '+S.ev.name; draw() }
+  function draw(){ const app=$('#app'); app.textContent=''; app.append(el('h2',null,'🛡 Modération — '+S.ev.name), el('div','small muted',S.pending.length?S.pending.length+' élément(s) à valider':'Rien à valider pour l\'instant. Cette page se met à jour toute seule.'));
+    if(S.pending.length>1){ const b=el('button','btn ghost block','✔ Tout valider'); b.onclick=async()=>{ for(const x of S.pending) await call(x.ok[0],x.ok[1]).catch(()=>{}); load() }; app.appendChild(b) }
+    S.pending.forEach(x=>{ const c=el('div','card it'); c.append(el('div','small muted',x.kind+' — '+x.who)); if(x.img){const im=el('img'); im.src='/m/'+x.img; c.appendChild(im)} if(x.text)c.appendChild(el('div',null,x.text)); const r=el('div','row'); r.style.cssText='display:flex;gap:.5em;margin-top:.5em'; const ok=el('button','btn','✔ Afficher'); ok.onclick=async()=>{ ok.disabled=true; try{await call(x.ok[0],x.ok[1])}catch(e){} load() }; const no=el('button','btn ghost','✖ Refuser'); no.onclick=async()=>{ no.disabled=true; try{await call(x.no[0],x.no[1])}catch(e){} load() }; r.append(ok,no); c.appendChild(r); app.appendChild(c) }) }
+  load(); setInterval(load,4000);
+})();
+</script></body></html>

@@ -42,7 +42,7 @@ function sync(ev, sf, ops) {
 }
 function barSnap(ev, key) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return null; const b = ev.bar || { items: [] };
-  return { me: sf.name, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
+  return { me: sf.name, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
     recent: w.log.filter((x) => x.staff).slice(-12).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function barAct(ev, key, a, d) {
@@ -51,6 +51,7 @@ function barAct(ev, key, a, d) {
   if (a === 'sync') return sync(ev, sf, d.ops);
   if (a === 'reqOk' || a === 'reqNo') { if (!sf.manager) return { err: 'Réservé aux responsables' }; return decide(ev, d.id, a === 'reqOk', sf.name); }
   const p = ev.players[d.pid]; if (!p || p.kicked) return { err: 'Invité inconnu' }; ensure(ev, p);
+  if ((a === 'sell' || a === 'topup') && ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
     if (it.noMinor && p.minor) return { err: '🔞 Interdit aux mineurs : ' + it.name };

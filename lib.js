@@ -87,7 +87,14 @@ function makeRounds(h) {
     if (h.start) h.start(ev, st, st.rd);
   }
   /* série de questions : toutes les N manches, pause « point sur le score » */
-  const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n > 0 && (st.r + 1) % n === 0 && st.r + 1 < st.rs.length; };
+  const LV = { facile: 1, moyen: 2, difficile: 3 };
+function filterRounds(st) {
+  const c = st.cfg || {}, th = norm(c.fTheme || ''), lv = c.fLevel || ''; let rs = st.rs;
+  if (th || lv) { const f = rs.filter((r) => (!th || norm(r.theme || '') === th) && (!lv || r.level === lv)); if (f.length) rs = f; }
+  if (c.order === 'level') rs = rs.map((r, i) => [r, i]).sort((a, b) => (LV[a[0].level] || 2) - (LV[b[0].level] || 2) || a[1] - b[1]).map((x) => x[0]); else if (c.order === 'mix') rs = shuffle(rs.slice());
+  st.rs = rs;
+}
+const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n > 0 && (st.r + 1) % n === 0 && st.r + 1 < st.rs.length; };
   function nextStep(ev, st) { if (st.phase === 'reveal' && needBreak(st)) { st.endsAt = 0; setPhase(st, 'break'); fx(ev, 'ding'); } else startRound(ev, st); }
   function reveal(ev, st) {
     if (st.phase !== 'play') return;
@@ -102,6 +109,7 @@ function makeRounds(h) {
       const cfg = Object.assign({ time: 20 }, game.cfg || {}, item.cfg || {});
       const fixed = game.fixed || {};
       const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null };
+      filterRounds(st);
       if (h.init) h.init(ev, st, item);
       if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r));
       return st;

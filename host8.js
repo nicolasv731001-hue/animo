@@ -3,7 +3,7 @@
   'use strict';
   const { H, el, btn, input, select, check, area, D, modal, sect, row } = window._H;
   const V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE;
-  const HS = () => SNAP().host || {}, X4 = () => HS().x4 || {}, ST = () => HS().settings || {};
+  const HS = () => (SNAP() || {}).host || {}, X4 = () => HS().x4 || {}, ST = () => HS().settings || {};
   const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
   const err = async (p) => { try { const r = await p; if (r && r.err) A.toast(r.err); return r; } catch (e) { /* toast déjà affiché */ } };
   const tog = (k, l) => check('s_' + k, l, { v: !!ST()[k], on: (v) => H('settings', { patch: { [k]: v } }) });
@@ -76,4 +76,23 @@
     return sect('🏆 Points → jetons', box);
   }
   const bar0 = V.bar; V.bar = (root) => { bar0(root); if (isHost()) root.appendChild(ptsCard()); };
+
+  /* ---------- Boîte « à valider » : tout ce que les invités envoient passe par l'animateur ---------- */
+  (function inbox() {
+    const box = el('div'); box.id = 'inbox'; box.style.cssText = 'position:fixed;right:.6em;bottom:.6em;z-index:80;width:min(24em,92vw);max-height:70vh;overflow:auto;display:none;background:var(--card,#fff);color:var(--ink,#222);border:2px solid var(--ac2,#c0392b);border-radius:1em;padding:.6em;box-shadow:0 .5em 2em rgba(0,0,0,.35)';
+    document.body.appendChild(box); let known = new Set(), first = true, base = document.title, ac = null;
+    const beep = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(ac.currentTime + 0.18); } catch (e) { /* */ } try { navigator.vibrate && navigator.vibrate(120); } catch (e) { /* */ } };
+    const pend = () => (HS().x5 || {}).pending || [];
+    const render = () => { let L = []; try { L = pend(); } catch (e) { /* */ }
+      const fresh = L.filter((x) => !known.has(x.k)); if (fresh.length && !first) { beep(); try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('À valider : ' + fresh[0].kind, { body: fresh[0].who + (fresh[0].text ? ' : ' + fresh[0].text : '') }); } catch (e) { /* */ } }
+      known = new Set(L.map((x) => x.k)); if (HS().x3) first = false;
+      document.title = (L.length ? '(' + L.length + ') ' : '') + base.replace(/^\(\d+\) /, '');
+      if (!L.length) { box.style.display = 'none'; box.textContent = ''; return; }
+      const sig = JSON.stringify(L.map((x) => x.k)); if (box._sig === sig) return; box._sig = sig; box.style.display = 'block'; box.textContent = '';
+      const hd = el('div'); hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-weight:800'; hd.append(el('span', null, '🔔 ' + L.length + ' à valider'), btn('✔ Tout valider', () => L.forEach((x) => H(x.ok[0], x.ok[1])), 'ghost sm')); box.appendChild(hd);
+      L.slice(0, 5).forEach((x) => { const c = el('div', 'card'); c.style.margin = '.4em 0'; c.appendChild(el('div', 'small muted', x.kind + ' — ' + x.who)); if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-width:100%;max-height:12em;border-radius:.5em;display:block;margin:.3em 0'; c.appendChild(im); } if (x.text) c.appendChild(el('div', null, x.text)); c.appendChild(row(btn('✔ Afficher', () => H(x.ok[0], x.ok[1]), 'ok sm'), btn('✖ Refuser', () => H(x.no[0], x.no[1]), 'ghost sm'))); box.appendChild(c); });
+      if (L.length > 5) box.appendChild(el('div', 'small muted', '+ ' + (L.length - 5) + ' autre(s) en attente'));
+      try { if (window.Notification && Notification.permission === 'default') { const b = btn('🔔 Recevoir aussi une alerte quand l\'onglet est caché', () => Notification.requestPermission(), 'ghost sm'); box.appendChild(b); } } catch (e) { /* */ } };
+    setInterval(render, 700);
+  })();
 })();

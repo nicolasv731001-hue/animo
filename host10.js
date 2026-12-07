@@ -1,0 +1,242 @@
+/* Animo — interface animateur 10 : mini-jeux, bataille navale, équipes (genre / âge / libres), rotation des affrontements,
+   vote du public, questions, cagnotte, minuit, chasse QR, tables, menu, billetterie, scripts du micro, alertes */
+(function () {
+  'use strict';
+  const { H, el, btn, input, select, check, area, D, modal, sect, row } = window._H;
+  const V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE;
+  const HS = () => (SNAP() || {}).host || {}, X6 = () => HS().x6 || {}, ST = () => HS().settings || {};
+  const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
+  const err = async (p) => { try { const r = await p; if (r && r.err) A.toast(r.err); else if (r && r.warn && r.warn.length) A.toast(r.warn.join(' · ')); return r; } catch (e) { /* déjà affiché */ } };
+  const act = (a, d) => err(H(a, d));
+  const esc = (t) => String(t == null ? '' : t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const TM = () => (window.CATALOG && window.CATALOG.TEAMS) || [];
+  const tn = (i) => { const tc = ((HS().x3 || {}).teamCustom || {})[i]; return (tc && tc.n) || (TM()[i] && TM()[i].n) || 'Équipe ' + (i + 1); };
+  const te = (i) => (TM()[i] && TM()[i].e) || '';
+  const nTeams = () => ST().teams || 0;
+  const teamOpts = () => Array.from({ length: nTeams() }, (_, i) => [String(i), te(i) + ' ' + tn(i)]);
+  const lab = (t) => { const s = el('span', 'small muted', t); return s; };
+  const lnk = (p) => location.origin + p;
+  const lobbyBtn = (mode, label) => btn(label, () => act('lobby', { mode }), 'ghost sm');
+
+  /* ----- alertes animateur ----- */
+  function alertsCard() {
+    const x = X6(), box = el('div');
+    (x.alerts || []).slice(0, 6).forEach((a) => box.appendChild(el('div', 'small', '🔔 ' + new Date(a.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' — ' + a.text)));
+    if (!(x.alerts || []).length) box.appendChild(el('div', 'small muted', 'Aucune alerte. Tu seras prévenu : stock bas ou rupture, message à valider depuis plus de 5 min, bar fermé depuis plus de 10 min.'));
+    const vap = (SNAP().ev || {}).vapid, ok = vap && 'serviceWorker' in navigator && 'PushManager' in window;
+    box.appendChild(row(btn(x.hostPush ? '🔔 Alertes actives sur un téléphone ✔ (réactiver ici)' : '🔔 Recevoir les alertes sur ce téléphone', async () => {
+      if (!ok) return A.toast("Notifications non disponibles sur cet appareil (sur iPhone, ajoute d'abord le site à l'écran d'accueil)");
+      const perm = await Notification.requestPermission(); if (perm !== 'granted') return A.toast('Notifications refusées');
+      const reg = await navigator.serviceWorker.ready, key = Uint8Array.from(atob(vap.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+      await A.api('/api/hostpush', { e: CODE(), sub: sub.toJSON() }); A.toast('Alertes activées sur ce téléphone ✔');
+    }, 'ok'), (x.alerts || []).length ? btn('Effacer', () => act('ha.clear'), 'ghost sm') : null));
+    box.appendChild(el('div', 'small muted', "Les alertes arrivent aussi ici tant que cette page est ouverte. L'envoi sur téléphone fermé dépend du navigateur."));
+    return sect('🔔 Alertes pour toi', box);
+  }
+
+  /* ----- équipes ----- */
+  function teamsCard() {
+    const x = X6(), box = el('div'), mode = x.teamMode || 'random', n = nTeams();
+    box.appendChild(row(lab('Nombre d\'équipes :'), select('t6n', Array.from({ length: 13 }, (_, i) => [String(i), i ? i + ' équipes' : 'Pas d\'équipes']), { v: String(n), on: (v) => act('settings', { patch: { teams: +v } }) })));
+    box.appendChild(row(lab('Comment former les équipes ?'), select('t6m', [['random', '🎲 Au hasard'], ['gender', '👧👦 Filles / garçons'], ['age', '🧒👴 Jeunes / plus âgés'], ['manual', '✋ Je les compose moi-même'], ['free', '🙋 Les invités créent leurs équipes']], { v: mode, on: (v) => act('settings', { patch: { teamMode: v } }) })));
+    if (mode === 'gender' || mode === 'age') {
+      const gA = mode === 'gender' ? 'équipes de filles' : 'équipes de jeunes';
+      box.appendChild(row(lab('Nombre d\'' + gA + ' (les autres : ' + (mode === 'gender' ? 'garçons' : 'plus âgés') + ') :'), select('t6g', Array.from({ length: n + 1 }, (_, i) => [String(i), String(i)]), { v: String(x.teamGirls == null ? 0 : x.teamGirls), on: (v) => act('settings', { patch: { teamGirls: +v } }) })));
+      if (mode === 'age') { box.appendChild(check('t6ab', 'Demander la tranche d\'âge à l\'inscription', { v: !!ST().askBand, on: (v) => act('settings', { patch: { askBand: v } }) })); box.appendChild(row(lab('Les « jeunes » vont jusqu\'à :'), select('t6c', [['0', '-18 ans'], ['1', '30 ans'], ['2', '45 ans'], ['3', '60 ans']], { v: String(x.ageCut == null ? 1 : x.ageCut), on: (v) => act('settings', { patch: { ageCut: +v } }) }))); }
+    }
+    if (mode !== 'manual' && mode !== 'free') box.appendChild(btn('🎲 Refaire la répartition', () => act('regroup'), 'ghost sm'));
+    if (mode === 'free') box.appendChild(check('t6cr', 'Les invités peuvent créer une équipe', { v: ST().teamCreate !== false, on: (v) => act('tm.free', { on: v }) }));
+    const nm = input('t6nm', 'Nom de la nouvelle équipe'), cr = input('t6cry', 'Cri (facultatif)');
+    box.appendChild(row(nm, cr, btn('➕ Créer une équipe', async () => { const r = await act('tm.create', { n: nm.value, cry: cr.value }); if (r && r.ok) { D.t6nm = ''; nm.value = ''; } }, 'ok')));
+    if (n) box.appendChild(btn('🗑 Supprimer la dernière équipe (si vide)', () => act('tm.del'), 'ghost sm'));
+    const pls = (HS().players || []).slice().sort((a, b) => (a.team == null ? 99 : a.team) - (b.team == null ? 99 : b.team) || a.name.localeCompare(b.name));
+    if (n && pls.length) { const det = el('details'); det.appendChild(el('summary', null, '✋ Déplacer des joueurs (' + pls.length + ')')); pls.slice(0, 200).forEach((p) => { const s = el('select'); [['', '— aucune —']].concat(teamOpts()).forEach(([v, l]) => { const o = el('option', null, l); o.value = v; s.appendChild(o); }); s.value = p.team == null ? '' : String(p.team); s.onchange = () => act('tm.move', { pid: p.id, team: s.value }); det.appendChild(row(el('span', null, p.av + ' ' + p.name + (p.sex === 'f' ? ' 👧' : p.sex === 'm' ? ' 👦' : '') + (p.band ? ' · ' + p.band : '')), s)); }); box.appendChild(det); }
+    box.appendChild(el('div', 'small muted', 'Les noms et cris se modifient aussi dans « Équipes » (réglages). Les équipes créées par les invités apparaissent ici et peuvent être renommées.'));
+    return sect('👥 Équipes : composition, noms, création par les invités', box);
+  }
+
+  /* ----- rotation des affrontements ----- */
+  function matchCard() {
+    const M = X6().match, n = nTeams(); if (!M || n < 2) return null; const box = el('div');
+    const a = select('m6a', teamOpts(), { v: '0' }), b = select('m6b', teamOpts(), { v: '1' }), g = input('m6g', 'Jeu (facultatif)');
+    const warn = el('div', 'small'); const upd = () => { const x = +a.value, y = +b.value, k = Math.min(x, y) + '-' + Math.max(x, y), minP = Math.min(...M.played), w = []; if (x === y) w.push('Choisis deux équipes différentes'); else { [x, y].forEach((t) => { if (M.played[t] > minP) w.push('⚠ ' + tn(t) + ' a déjà joué ' + M.played[t] + ' fois (minimum : ' + minP + ')'); }); if (M.pair[k]) w.push('🔁 ' + tn(x) + ' contre ' + tn(y) + ' déjà vu ' + M.pair[k] + ' fois'); } warn.textContent = w.length ? w.join('\n') : '✅ Bon choix : équilibré'; warn.style.cssText = 'white-space:pre-line;font-weight:700;color:' + (w.length ? '#f59e0b' : '#22c55e'); };
+    a.addEventListener('change', upd); b.addEventListener('change', upd); upd();
+    box.appendChild(row(a, el('b', null, 'VS'), b, g));
+    box.appendChild(warn);
+    box.appendChild(row(btn('📝 Enregistrer cet affrontement', () => act('match.rec', { a: a.value, b: b.value, g: g.value }), 'ok'), M.suggest ? btn('💡 Conseillé : ' + M.suggest.an + ' vs ' + M.suggest.bn, () => { a.value = String(M.suggest.a); b.value = String(M.suggest.b); D.m6a = a.value; D.m6b = b.value; upd(); }, 'ghost sm') : null, btn('↩ Annuler le dernier', () => act('match.undo'), 'ghost sm')));
+    const tb = el('div', 'small'); tb.textContent = 'Matchs joués : ' + Array.from({ length: n }, (_, i) => te(i) + ' ' + tn(i) + ' ' + M.played[i]).join(' · '); box.appendChild(tb);
+    (M.log || []).slice(0, 5).forEach((m) => box.appendChild(el('div', 'small muted', '• ' + m.a + ' vs ' + m.b + (m.g ? ' (' + m.g + ')' : ''))));
+    box.appendChild(el('div', 'small muted', 'Un avertissement s\'affiche si une équipe a déjà plus joué que les autres ou si le même duel revient. Tu restes libre de choisir.'));
+    return sect('⚖ Qui joue contre qui ? (rotation des équipes)', box);
+  }
+
+  /* ----- bataille navale ----- */
+  function navyCard() {
+    const x = X6(), N = x.navy, n = nTeams(), box = el('div');
+    if (N) {
+      box.appendChild(el('div', 'card', '⚓ ' + N.A.n + ' (' + N.A.left + ' bateaux) vs ' + N.B.n + ' (' + N.B.left + ' bateaux) — ' + (N.state === 'end' ? '🏆 ' + tn(N.winner) + ' gagne' : 'tour de ' + N.turnName) + (N.last ? ' · ' + N.last : '')));
+      box.appendChild(row(btn('🔫 Tirer maintenant (case la plus votée)', () => act('navy.fire'), 'ok'), lobbyBtn('navy', '📺 Afficher la bataille'), btn('⏹ Arrêter', () => act('navy.stop'), 'ghost sm')));
+    } else if (n < 2) box.appendChild(el('div', 'small muted', 'Active au moins 2 équipes (bloc « Équipes ») pour lancer une bataille navale.'));
+    else { const a = select('n6a', teamOpts(), { v: '0' }), b = select('n6b', teamOpts(), { v: '1' }), s = input('n6s', 'Secondes par tour', { type: 'number', min: 8, max: 90, v: 20 }); box.appendChild(row(a, el('b', null, 'VS'), b, s, btn('⚓ Lancer', () => act('navy.start', { a: a.value, b: b.value, secs: s.value }), 'ok'))); box.appendChild(el('div', 'small muted', 'Chaque équipe a 5 bateaux cachés sur une grille 8×8. À chaque tour, les joueurs de l\'équipe votent une case sur leur téléphone ; la plus votée est tirée. Touché = on rejoue. Le premier qui coule toute la flotte adverse gagne des points pour toute son équipe.')); }
+    return sect('⚓ Bataille navale par équipes', box);
+  }
+
+  /* ----- mini-jeux ----- */
+  function mgCard() {
+    const x = X6(), M = x.mg, T = x.types || {}, box = el('div');
+    if (M) {
+      box.appendChild(el('div', 'card', '🎯 ' + (T[M.type] || M.type) + ' — état : ' + M.state + ' · ' + M.n + ' réponse(s)' + (M.type === 'vrai' ? ' · ' + M.stmts + ' phrase(s)' : '')));
+      const r = [];
+      if (M.type === 'qui') r.push(btn('💡 Indice suivant (' + M.shown + '/' + M.hints + ')', () => act('mg.hint'), 'ok'));
+      if (M.type === 'doigts' && M.state !== 'run' && M.state !== 'reveal') r.push(btn('🚦 Lancer la course', () => act('mg.go'), 'ok'));
+      if (M.type === 'vrai') r.push(btn('➡ Phrase suivante', () => act('mg.next'), 'ok'));
+      if (M.type === 'pari') (M.opts || []).forEach((o, i) => r.push(btn('✅ Résultat : ' + o, () => act('mg.reveal', { win: i }), 'ok')));
+      else if (M.type !== 'doigts') r.push(btn('👁 Révéler / valider', () => act('mg.reveal'), 'ok'));
+      if (M.type === 'commun') r.push(btn('🔁 Nouvelle paire', () => act('mg.again'), 'ghost sm'));
+      r.push(lobbyBtn('mg', '📺 Écran'), btn('⏹ Terminer', () => act('mg.close'), 'ghost sm')); box.appendChild(row(...r));
+    } else {
+      const ty = select('g6t', Object.entries(T).map(([k, v]) => [k, v]), { v: 'qui' }), holder = el('div');
+      const draw = () => {
+        holder.textContent = ''; const t = ty.value, p = input('g6p', t === 'qui' ? 'Titre (facultatif)' : t === 'prix' ? "Nom de l'objet" : t === 'pyramide' ? 'Thème (ex. fruits rouges)' : t === 'sondage' ? 'Le plus susceptible de… (ex. oublier son sac)' : t === 'pari' ? 'Le défi (ex. Léa finit son verre en 10 s ?)' : t === 'vrai' ? 'Consigne (facultatif)' : 'Consigne (facultatif)'), pts = input('g6pt', 'Points', { type: 'number', v: t === 'prix' ? 100 : 50 });
+        holder.appendChild(p);
+        if (t === 'qui') { holder.append(input('g6a', 'Réponse (ex. Éléphant)'), area('g6h', 'Indices, un par ligne (du plus difficile au plus facile)', 5)); }
+        if (t === 'prix') { holder.append(input('g6a', 'Prix juste en € (ex. 249)', { type: 'number' }), input('g6e', 'Emoji de l\'objet (ex. 🎧)')); }
+        if (t === 'pari') holder.append(area('g6o', 'Choix, un par ligne', 3));
+        if (t === 'doigts') holder.append(input('g6s', 'Durée (s)', { type: 'number', v: 10 }));
+        holder.appendChild(row(lab('Points :'), pts, btn('▶ Lancer', async () => { const d = { type: t, prompt: D.g6p, pts: D.g6pt, answer: D.g6a, hints: D.g6h, emoji: D.g6e, opts: D.g6o, secs: D.g6s }; const r = await act('mg.start', d); if (r && r.ok) { ['g6p', 'g6a', 'g6h', 'g6e', 'g6o'].forEach((k) => { D[k] = ''; }); } }, 'ok')));
+      };
+      ty.addEventListener('change', draw); box.append(ty, holder); draw();
+      box.appendChild(el('div', 'small muted', 'Déjà dans les jeux : Mime, Tapotage, Blind test (extraits audio, bonus rapidité) et Défis photo.'));
+    }
+    return sect('🎯 Mini-jeux express', box);
+  }
+
+  /* ----- vote du public ----- */
+  function voteCard() {
+    const V6 = X6().vote || {}, box = el('div'), t = input('v6t', 'Titre (ex. Meilleur déguisement)', { v: V6.title || '' });
+    box.appendChild(row(t, check('v6l', 'Résultat en direct', { v: V6.live !== false }), check('v6s', 'Les invités peuvent se présenter', { v: V6.self !== false }), btn('💾', () => act('vote.set', { title: t.value, live: D.v6l !== false, self: D.v6s !== false }), 'ghost sm')));
+    const nm = input('v6n', 'Ajouter un candidat (plat, déguisement…)'); box.appendChild(row(nm, btn('➕', async () => { const r = await act('vote.add', { name: nm.value }); if (r && r.ok) { D.v6n = ''; nm.value = ''; } }, 'ok'), btn('👥 Ajouter tous les invités', () => act('vote.fromPlayers'), 'ghost sm')));
+    (V6.board || []).forEach((c) => box.appendChild(el('div', 'small', c.l + ' — ' + c.n + ' vote(s)')));
+    (V6.cands || []).slice(0, 40).forEach((c) => box.appendChild(row(el('span', 'small', '• ' + c.name), btn('✕', () => act('vote.del', { id: c.id }), 'ghost sm'))));
+    box.appendChild(row(V6.on ? btn('🔒 Clôturer et annoncer le podium', () => act('vote.close'), 'ok') : btn('🗳 Ouvrir le vote', () => act('vote.open'), 'ok'), lobbyBtn('contest', '📺 Écran'), btn('↺ Remettre à zéro', () => act('vote.reset'), 'ghost sm'), el('span', 'small muted', (V6.total || 0) + ' vote(s)')));
+    return sect('🗳 Vote du public', box);
+  }
+
+  /* ----- questions ----- */
+  function qnaCard() {
+    const Q = X6().qna || {}, box = el('div');
+    box.appendChild(row(check('q6o', 'Questions ouvertes', { v: !!Q.open, on: (v) => act('qna.open', { on: v, mod: D.q6m !== false }) }), check('q6m', 'Je valide chaque question avant publication', { v: Q.mod !== false, on: (v) => act('qna.open', { on: !!Q.open, mod: v }) }), lobbyBtn('qna', '📺 Écran'), btn('Tout effacer', () => act('qna.clear'), 'ghost sm')));
+    (Q.items || []).slice(0, 12).forEach((i) => box.appendChild(row(el('span', 'small', '👍 ' + i.v + ' · ' + i.name + ' : ' + i.text + (i.answered ? ' ✔' : '')), btn(Q.shown === i.id ? 'Masquer' : '📺 Afficher', () => act(Q.shown === i.id ? 'qna.hide' : 'qna.show', { id: i.id }), 'ghost sm'), btn('✔ Répondu', () => act('qna.done', { id: i.id }), 'ghost sm'))));
+    box.appendChild(el('div', 'small muted', 'Les nouvelles questions arrivent dans la boîte « À valider » avec une notification.'));
+    return sect('❓ Questions des invités', box);
+  }
+
+  /* ----- cagnotte ----- */
+  function fundCard() {
+    const F = X6().fund || {}, box = el('div'), g = input('f6g', 'Objectif en €', { type: 'number', v: F.goal || 1000 }), l = input('f6l', 'Libellé', { v: F.label || 'Notre objectif' });
+    box.appendChild(row(g, l, check('f6b', 'Jauge en bandeau sur l\'écran', { v: F.band !== false }), btn('💾 Enregistrer', () => act('fund.set', { goal: g.value, label: l.value, on: true, band: D.f6b !== false }), 'ok')));
+    box.appendChild(el('div', null, '💶 ' + (F.sum || 0) + ' € / ' + (F.goal || 0) + ' €'));
+    const am = input('f6a', 'Montant €', { type: 'number', step: '0.5' }), no = input('f6nt', 'Note (don, tombola…)'); box.appendChild(row(am, no, check('f6an', 'Annoncer à l\'écran', { v: false }), btn('➕ Ajouter', async () => { const r = await act('fund.add', { amt: am.value, note: no.value, announce: !!D.f6an }); if (r && r.ok) { D.f6a = ''; D.f6nt = ''; am.value = ''; no.value = ''; } }, 'ok'), lobbyBtn('fund', '📺 Grande jauge')));
+    (F.entries || []).slice(0, 6).forEach((e) => box.appendChild(row(el('span', 'small', '+' + e.amt + ' € ' + (e.note || '')), btn('✕', () => act('fund.del', { id: e.id }), 'ghost sm'))));
+    return sect('💶 Cagnotte / dons en direct', box);
+  }
+
+  /* ----- minuit ----- */
+  function midCard() {
+    const M = X6().mid || {}, box = el('div'), t = el('input'); t.type = 'time'; const lb = input('md6l', 'Message final', { v: M.label || 'Bonne année !' });
+    box.appendChild(row(t, lb, btn('⏰ Programmer', () => { if (!t.value) return A.toast('Choisis une heure'); const [hh, mm] = t.value.split(':').map(Number), d = new Date(); d.setHours(hh, mm, 0, 0); if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1); act('mid.set', { at: d.getTime(), label: lb.value }); act('mid.show'); }, 'ok'), btn('🎆 Lancer un décompte de 10 s', () => act('mid.now', { secs: 10 }), 'ghost'), lobbyBtn('midnight', '📺 Écran')));
+    if (M.at) box.appendChild(el('div', 'small muted', 'Prévu à ' + new Date(M.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })));
+    return sect('🎆 Compte à rebours (minuit, Nouvel An)', box);
+  }
+
+  /* ----- chasse au trésor ----- */
+  function printHunt(H6) {
+    const w = window.open('', '_blank'); if (!w) return A.toast('Autorise les fenêtres pour imprimer');
+    const cells = H6.spots.map((s) => '<div class="c"><h2>' + esc(s.name) + '</h2>' + window.QR.svg(lnk('/play.html?e=' + CODE() + '&hunt=' + s.code), { fg: '#000', bg: '#fff', margin: 1 }) + '<p>Code : <b>' + s.code + '</b> · ' + s.pts + ' pts</p></div>').join('');
+    w.document.write('<html><head><title>Chasse au trésor</title><style>body{font-family:sans-serif}.c{display:inline-block;width:45%;margin:1.5%;text-align:center;border:2px dashed #888;padding:.5em;page-break-inside:avoid}svg{width:70%}</style></head><body><h1>🗺 ' + esc((SNAP().ev || {}).name || '') + ' — Chasse au trésor</h1>' + cells + '</body></html>'); w.document.close(); setTimeout(() => w.print(), 400);
+  }
+  function huntCard() {
+    const H6 = X6().hunt || { spots: [] }, box = el('div');
+    box.appendChild(row(check('h6o', 'Chasse ouverte aux invités', { v: !!H6.on, on: (v) => act('hunt.on', { on: v }) }), lobbyBtn('hunt', '📺 Classement'), btn('↺ Remettre à zéro', () => act('hunt.reset'), 'ghost sm')));
+    const nm = input('h6n', 'Nom de l\'étape (ex. Derrière le bar)'), pt = input('h6p', 'Pts', { type: 'number', v: 20 }), hi = input('h6h', 'Indice pour la trouver'); pt.style.width = '5em';
+    box.appendChild(row(nm, pt, hi, btn('➕ Ajouter', async () => { const r = await act('hunt.add', { name: nm.value, pts: pt.value, hint: hi.value }); if (r && r.ok) { D.h6n = ''; D.h6h = ''; nm.value = ''; hi.value = ''; } }, 'ok')));
+    H6.spots.forEach((s) => box.appendChild(row(el('span', 'small', '📍 ' + s.name + ' · code ' + s.code + ' · ' + s.pts + ' pts'), btn('✕', () => act('hunt.del', { id: s.id }), 'ghost sm'))));
+    const fn = input('h6f', 'Code de la finale à deviner (ex. SOLEIL)', { v: H6.final || '' }), fp = input('h6fp', 'Pts finale', { type: 'number', v: H6.finalPts || 100 }), nd = input('h6nd', 'Étapes requises', { type: 'number', v: H6.need || 0 }); fp.style.width = '6em'; nd.style.width = '6em';
+    box.appendChild(row(fn, fp, nd, btn('💾 Finale', () => act('hunt.cfg', { final: fn.value, finalPts: fp.value, need: nd.value }), 'ghost sm')));
+    box.appendChild(row(btn('🖨 Imprimer les QR codes', () => printHunt(H6), 'ok'), el('span', 'small muted', (H6.board || []).length + ' joueur(s) en jeu · ' + (H6.nFin || 0) + ' finale(s)')));
+    box.appendChild(el('div', 'small muted', 'Cache les QR imprimés dans la salle. Chaque invité les scanne avec l\'appareil photo de son téléphone : il arrive sur la soirée et gagne les points. Le code de la finale est à révéler (ou à cacher) à la fin du parcours.'));
+    return sect('🗺 Chasse au trésor (QR codes)', box);
+  }
+
+  /* ----- tables ----- */
+  function tablesCard() {
+    const T = X6().tables || [], box = el('div'), a = area('tb6', 'Une table par ligne :\nTable 1;Léa;Tom;Sam\nTable 2;Paul;Inès', 5);
+    box.appendChild(a); box.appendChild(row(btn('📥 Importer', async () => { const r = await act('tbl.import', { text: a.value }); if (r && r.ok) { D.tb6 = ''; a.value = ''; } }, 'ok'), lobbyBtn('tables', '📺 Plan de salle'), btn('Tout effacer', () => act('tbl.clear'), 'ghost sm')));
+    T.forEach((t) => box.appendChild(el('div', 'small', '🍽 ' + t.name + ' : ' + t.guests.join(', '))));
+    box.appendChild(el('div', 'small muted', 'Chaque invité voit sa table et ses voisins dans l\'onglet « Moi » (reconnu par son pseudo : utilise le même nom que sur ta liste).'));
+    return sect('🍽 Plan de table', box);
+  }
+
+  /* ----- menu & allergies ----- */
+  function printMenu(M) {
+    const w = window.open('', '_blank'); if (!w) return A.toast('Autorise les fenêtres pour imprimer'); const T = M.totals || { allergies: {}, diets: {} };
+    const li = (o) => Object.keys(o).map((k) => '<li><b>' + esc(k) + ' : ' + o[k].length + '</b> — ' + esc(o[k].join(', ')) + '</li>').join('') || '<li>Aucun</li>';
+    w.document.write('<html><head><title>Régimes</title><style>body{font-family:sans-serif}</style></head><body><h1>' + esc((SNAP().ev || {}).name || '') + ' — Régimes et allergies</h1><p>' + T.answered + ' réponse(s) sur ' + T.total + ' invité(s)</p><h2>Allergies</h2><ul>' + li(T.allergies) + '</ul><h2>Régimes</h2><ul>' + li(T.diets) + '</ul></body></html>'); w.document.close(); setTimeout(() => w.print(), 400);
+  }
+  function menuCard() {
+    const M = X6().menu || { dishes: [], allergens: [], diets: [], totals: { allergies: {}, diets: {} } }, box = el('div');
+    box.appendChild(check('m6o', 'Afficher le menu aux invités', { v: !!M.on, on: (v) => act('menu.on', { on: v }) }));
+    const nm = input('m6n', 'Plat (ex. Lasagnes)'), co = input('m6c', 'Service (Entrée, Plat, Dessert)', { v: 'Plat' }), al = el('div', 'small'); const chk = {}; (M.allergens || []).forEach((a) => { const c = check('m6a_' + a, a, { v: false }); chk[a] = c; al.appendChild(c); });
+    const dt = el('div', 'small'); (M.diets || []).forEach((a) => { dt.appendChild(check('m6d_' + a, 'convient : ' + a, { v: false })); });
+    box.append(nm, co, el('div', 'small muted', 'Contient :'), al, dt, btn('➕ Ajouter le plat', async () => { const r = await act('menu.add', { name: nm.value, course: co.value, allergens: (M.allergens || []).filter((a) => D['m6a_' + a]), diets: (M.diets || []).filter((a) => D['m6d_' + a]) }); if (r && r.ok) { D.m6n = ''; nm.value = ''; (M.allergens || []).forEach((a) => { D['m6a_' + a] = false; }); (M.diets || []).forEach((a) => { D['m6d_' + a] = false; }); } }, 'ok'));
+    M.dishes.forEach((d) => box.appendChild(row(el('span', 'small', '🍴 ' + d.course + ' — ' + d.name + (d.allergens.length ? ' (contient : ' + d.allergens.join(', ') + ')' : '') + (d.diets.length ? ' · ' + d.diets.join(', ') : '')), btn('✕', () => act('menu.del', { id: d.id }), 'ghost sm'))));
+    const T = M.totals || { allergies: {}, diets: {} }; box.appendChild(el('div', null, '📋 ' + T.answered + ' réponse(s) sur ' + T.total + ' invités'));
+    Object.keys(T.allergies).forEach((k) => box.appendChild(el('div', 'small', '⚠ ' + k + ' : ' + T.allergies[k].length + ' (' + T.allergies[k].join(', ') + ')')));
+    Object.keys(T.diets).forEach((k) => box.appendChild(el('div', 'small', '🥗 ' + k + ' : ' + T.diets[k].length + ' (' + T.diets[k].join(', ') + ')')));
+    box.appendChild(btn('🖨 Imprimer le récap pour le traiteur', () => printMenu(M), 'ghost sm'));
+    return sect('🍽 Menu, allergies et régimes', box);
+  }
+
+  /* ----- billetterie ----- */
+  function tixCard() {
+    const T = X6().tix || { totals: {} }, box = el('div'), tt = T.totals || {}, pr = input('x6p', 'Prix du billet €', { type: 'number', v: T.price || 0 }), mx = input('x6m', 'Places max (0 = illimité)', { type: 'number', v: T.max || 0 });
+    box.appendChild(row(check('x6o', 'Inscription en ligne ouverte', { v: !!T.open }), pr, mx, btn('💾', () => act('tix.cfg', { open: !!D.x6o, price: pr.value, max: mx.value }), 'ok')));
+    const url = lnk('/ticket.html?e=' + CODE()); box.appendChild(row(el('span', 'small', url), btn('📋 Copier', () => { navigator.clipboard && navigator.clipboard.writeText(url); A.toast('Lien copié'); }, 'ghost sm')));
+    const q = el('div'); q.style.cssText = 'width:120px;background:#fff;padding:5px;border-radius:.5em'; A.qr(q, url); box.appendChild(q);
+    box.appendChild(el('div', null, '🎟 ' + (tt.n || 0) + ' billet(s) · ✅ payés ' + (tt.paid || 0) + ' (' + (tt.cash || 0) + ' €) · 💶 à encaisser ' + (tt.due || 0) + ' (' + (tt.toCollect || 0) + ' €)'));
+    const nm = input('x6n', 'Ajouter un invité à la main'); box.appendChild(row(nm, btn('➕ Créer le billet', async () => { const r = await act('tix.add', { name: nm.value, paid: false }); if (r && r.ok) { D.x6n = ''; nm.value = ''; } }, 'ok')));
+    ((HS().x4 || {}).door || { guests: [] }).guests.filter((g) => g.web || g.price).slice(0, 80).forEach((g) => box.appendChild(row(el('span', 'small', '🎟 ' + g.name + ' · ' + g.ticket + ' · ' + (g.price || 0) + ' € ' + (g.present ? '· ✔ entré' : '')), btn(g.paid ? '✅ Payé' : '💶 Marquer payé', () => act('tix.paid', { id: g.id, on: !g.paid }), g.paid ? 'ghost sm' : 'ok sm'))));
+    box.appendChild(el('div', 'small muted', 'Pas de paiement en ligne : le billet est gratuit à créer, tu notes « payé » à la main. À l\'entrée, le scan affiche « à encaisser » si le billet n\'est pas payé.'));
+    return sect('🎟 Billetterie légère', box);
+  }
+
+  /* ----- scripts du micro ----- */
+  function scriptsCard(root) {
+    const S = X6().scripts || {}, prog = (HS().program || []).filter((p) => p.on !== false), box = el('div');
+    if (!prog.length) return null;
+    const defs = (window.CATALOG && window.CATALOG.GAMES) || [];
+    const getDef = (p) => { try { const g = (Array.isArray(defs) ? defs : Object.values(defs)).find((x) => x.key === p.key); return g || {}; } catch (e) { return {}; } };
+    prog.slice(0, 40).forEach((p, i) => {
+      const s = S[p.id] || {}, d = getDef(p), det = el('details'); det.appendChild(el('summary', null, (i + 1) + '. ' + (p.title || p.key)));
+      const a = input('s6i' + p.id, "Phrase d'intro", { v: s.intro || '' }), r = input('s6r' + p.id, 'Règles en 2 lignes', { v: s.rules || (d.desc || '') }), n = input('s6n' + p.id, 'Quoi lancer ensuite', { v: s.next || ((prog[i + 1] && (prog[i + 1].title || prog[i + 1].key)) ? 'Ensuite : ' + (prog[i + 1].title || prog[i + 1].key) : '') });
+      det.append(a, r, n, btn('💾 Enregistrer', () => act('script.set', { id: p.id, intro: a.value, rules: r.value, next: n.value }), 'ghost sm')); box.appendChild(det);
+    });
+    box.appendChild(btn('🖨 Imprimer les cartes du micro', () => { const w = window.open('', '_blank'); if (!w) return A.toast('Autorise les fenêtres pour imprimer'); w.document.write('<html><head><title>Script</title><style>body{font-family:sans-serif}.c{border:2px solid #333;border-radius:10px;padding:.6em 1em;margin:.6em 0;page-break-inside:avoid}h2{margin:.2em 0}</style></head><body><h1>🎤 ' + esc((SNAP().ev || {}).name || '') + '</h1>' + prog.map((p, i) => { const s = S[p.id] || {}, d = getDef(p); return '<div class="c"><h2>' + (i + 1) + '. ' + esc(p.title || p.key) + '</h2><p>🗣 <b>Intro :</b> ' + esc(D['s6i' + p.id] != null ? D['s6i' + p.id] : s.intro || '') + '</p><p>📜 <b>Règles :</b> ' + esc(D['s6r' + p.id] != null ? D['s6r' + p.id] : s.rules || d.desc || '') + '</p><p>➡ <b>Ensuite :</b> ' + esc(D['s6n' + p.id] != null ? D['s6n' + p.id] : s.next || '') + '</p></div>'; }).join('') + '</body></html>'); w.document.close(); setTimeout(() => w.print(), 400); }, 'ok'));
+    return sect('🎤 Script du micro (une carte par jeu)', box);
+  }
+
+  /* ----- chronomètre : suggestion de raccourcir ----- */
+  function tempoCard() {
+    const h = HS(), x = h.x || {}; if (!x.startAt || !h.program) return null;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(x.startAt), st = +m[1] * 60 + +m[2], now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
+    let acc = st, nxt = null, cur = null; (h.program || []).filter((p) => p.on !== false).forEach((p) => { const mins = (x.mins || {})[p.id] || 8; if (p.cur) cur = { p, at: acc, mins }; else if (!p.done && !nxt) nxt = { p, at: acc, mins }; acc += mins; });
+    if (!nxt) return null; const delay = cur ? Math.max(0, nowM - (cur.at + cur.mins)) : nowM - nxt.at; if (delay < 3) return null;
+    const cut = Math.min(delay, Math.max(0, nxt.mins - 3)); if (cut < 1) return null; const box = el('div');
+    box.appendChild(el('div', null, '⏰ Tu as ' + delay + ' min de retard. Suggestion : raccourcir « ' + (nxt.p.title || nxt.p.key) + ' » de ' + nxt.mins + ' à ' + (nxt.mins - cut) + ' min.'));
+    box.appendChild(row(btn('✂ Appliquer', () => act('plan.mins', { id: nxt.p.id, mins: nxt.mins - cut }), 'ok'), btn('⏱ Plutôt recaler le planning', () => act('plan.rebase', { nowMin: nowM }), 'ghost sm'))); return sect('✂ Rattraper le retard', box);
+  }
+
+  const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) return; [tempoCard(), alertsCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard()].forEach((c) => c && root.appendChild(c)); };
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [teamsCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].forEach((c) => c && root.appendChild(c)); };
+})();

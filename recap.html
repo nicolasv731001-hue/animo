@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Récap</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg">
+<style>.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:.6em;text-align:center}.stats b{display:block;font-size:2em;color:var(--ac2)}.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(9em,1fr));gap:.5em}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:.6em}.row2{display:flex;justify-content:space-between;padding:.3em 0;border-bottom:1px solid var(--line)}.gbi{margin:.4em 0;padding:.5em;border-radius:.6em;background:rgba(127,127,127,.12)}.gbi img{max-width:100%;max-height:12em;border-radius:.5em}</style></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:44em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(async function(){
+  const e=(A.q('e')||'').toUpperCase(), $=A.$, el=A.el;
+  try{ const R=await A.api('/api/pubrecap?e='+e); A.themeEv&&A.themeEv(R); document.title='Récap — '+R.name; const app=$('#app'); app.textContent='';
+    app.append(el('h1',null,'🎉 '+R.name), el('div','muted',new Date(R.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})));
+    const st=R.stats, sc=el('div','card stats'); [[st.players,'invités'],[st.games,'jeux joués'],[st.drinks,'boissons servies']].forEach(([n,l])=>{const d=el('div'); d.append(el('b',null,String(n)),el('span','small muted',l)); sc.appendChild(d)}); app.appendChild(sc);
+    if(st.mvp||st.topItem){ const c=el('div','card'); if(st.mvp)c.appendChild(el('div',null,'👑 MVP de la soirée : '+st.mvp)); if(st.topItem)c.appendChild(el('div',null,'🍹 Boisson star : '+st.topItem)); app.appendChild(c) }
+    if(R.ranking.length){ const c=el('div','card'); c.appendChild(el('h3',null,'🏆 Classement')); R.ranking.forEach(r=>{const d=el('div','row2'); d.append(el('span',null,(r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank+'.')+' '+r.av+' '+r.name),el('b',null,r.score+' pts')); c.appendChild(d)}); app.appendChild(c) }
+    if(R.photos.length){ const c=el('div','card'); c.appendChild(el('h3',null,'📸 Les photos ('+R.photos.length+')')); const g=el('div','ph'); R.photos.forEach(id=>{const a=el('a'); a.href='/m/'+id; a.target='_blank'; const im=el('img'); im.src='/m/'+id; im.loading='lazy'; a.appendChild(im); g.appendChild(a)}); c.appendChild(g); app.appendChild(c) }
+    if(R.gb.length){ const c=el('div','card'); c.appendChild(el('h3',null,'📖 Livre d\'or')); R.gb.forEach(x=>{const d=el('div','gbi'); if(x.img){const im=el('img'); im.src='/m/'+x.img; d.appendChild(im)} if(x.text)d.appendChild(el('div',null,'« '+x.text+' »')); d.appendChild(el('div','small muted',x.av+' '+x.name)); c.appendChild(d)}); app.appendChild(c) }
+    const sh=el('button','btn block','📤 Partager ce récap'); sh.onclick=()=>{ if(navigator.share) navigator.share({title:R.name,url:location.href}).catch(()=>{}); else { navigator.clipboard&&navigator.clipboard.writeText(location.href); A.toast('Lien copié') } }; app.appendChild(sh);
+  }catch(x){ $('#app').innerHTML='<div class="card">'+(x.message||'Récap indisponible')+'</div>' }
+})();
+</script></body></html>

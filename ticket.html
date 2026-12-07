@@ -1,0 +1,18 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mon billet</title>
+<link rel="stylesheet" href="common.css"><style>body{padding:1em;max-width:30em;margin:auto}.tk{background:#fff;color:#000;border-radius:1em;padding:1em;text-align:center}.tk svg{width:70%}</style></head><body>
+<div id="app"><p class="muted">Chargement…</p></div>
+<script src="qr.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const code=(A.q('e')||'').toUpperCase(), app=document.getElementById('app'), el=A.el, KEY='tix.'+code;
+  function show(t){ app.textContent=''; const c=el('div','tk'); c.append(el('h2',null,'🎟 Mon billet'),el('div',null,t.name)); const q=el('div'); q.innerHTML=window.QR.svg(t.ticket,{fg:'#000',bg:'#fff',margin:1}); c.append(q,el('b',null,t.ticket)); c.append(el('div',null,t.price?(t.paid?'✅ Payé':'💶 À régler à l\'entrée : '+t.price+' €'):'Entrée gratuite')); app.append(c,el('p','small muted','Présente ce QR code à l\'entrée. Garde cette page (capture d\'écran conseillée).')) }
+  async function main(){ if(!code){app.textContent='Lien invalide';return} let info; try{info=await (await fetch('/api/tix/info?e='+code)).json()}catch(e){} if(!info||info.err){app.textContent='Soirée introuvable';return}
+    let saved=null; try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){} if(saved){show(saved);return}
+    app.textContent=''; app.append(el('h2',null,'🎟 '+info.name)); if(!info.open){app.append(el('p',null,'Les inscriptions ne sont pas ouvertes.'));return}
+    app.append(el('p',null,info.price?'Billet : '+info.price+' € (à régler sur place ou auprès de l\'organisateur)':'Entrée gratuite sur inscription'));
+    const n=el('input'); n.placeholder='Prénom et nom'; n.style.cssText='width:100%;margin:.3em 0'; const m=el('input'); m.placeholder='Email (facultatif)'; m.style.cssText='width:100%;margin:.3em 0'; const b=el('button','btn block ok','Obtenir mon billet'); const er=el('div','small'); er.style.color='#ef4444';
+    b.onclick=async()=>{ b.disabled=true; try{ const r=await fetch('/api/tix/reg',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name:n.value,email:m.value})}); const j=await r.json(); if(!r.ok){er.textContent=j.err||'Erreur'} else { try{localStorage.setItem(KEY,JSON.stringify(j))}catch(e){} show(j) } }catch(e){er.textContent='Erreur réseau'} b.disabled=false };
+    app.append(n,m,b,er) }
+  main();
+})();
+</script></body></html>

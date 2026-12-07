@@ -20,7 +20,13 @@
   function filePick(label, accept, onFile, cls) { const f = el('input'); f.type = 'file'; f.accept = accept; f.hidden = true; const b = btn(label, async (bb) => { f.click(); }, cls || 'ghost sm'); f.onchange = async () => { if (!f.files[0]) return; b.textContent = '…'; try { await onFile(f.files[0]); } catch (e) { A.toast(e.message); } b.textContent = label; f.value = ''; }; const w = el('span'); w.append(b, f); return w; }
 
   /* ---------- connexion ---------- */
+  async function showInvite() {
+    app.textContent = ''; A.theme('disco'); const c = el('div', 'card login'), nm = input('ivn', 'Ton prénom');
+    c.append(el('h1', 'center', '🤝 Invitation co-animateur'), el('p', 'muted center', 'Tu as été invité(e) à aider à animer cette soirée.'), nm, btn('Rejoindre', async () => { try { const r = await A.api('/api/invite/accept', { token: A.q('invite'), name: nm.value }); A.store.set('tok', r.token); location.href = '/host.html' + (A.q('e') ? '?e=' + A.q('e') : ''); } catch (e) { /* toast */ } }));
+    app.appendChild(c);
+  }
   async function showLogin() {
+    if (A.q('invite')) return showInvite();
     app.textContent = ''; A.theme('disco'); let st = {}; try { st = await A.api('/api/setup'); } catch (e) { /* */ }
     const c = el('div', 'card login'); c.append(el('h1', 'center', '🎤 Espace animateur'));
     const l = input('lg', 'Identifiant'), k = input('cd', 'Code', { type: 'password' }), key = st.needsSetup && st.needsKey ? input('sk', 'Clé d\'installation', { type: 'password' }) : null;
@@ -46,9 +52,11 @@
     if (ME.role === 'host') { const n = el('div', 'card'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)'), th = select('nth', C.THEMES.map((t) => [t.id, t.emoji + ' ' + t.name]));
       let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
       const tp = select('ntp', [['', '✨ Soirée vide']].concat(tpls.map((t) => [t.id, t.emoji + ' ' + t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' });
-      const f = el('div', 'row'); nm.style.flex = 1; f.append(nm, tp, th, btn('➕ Créer', async () => { const r = await A.api('/api/events', { name: nm.value || 'Ma soirée', theme: th.value, tpl: tp.value || undefined }); location.href = '/host.html?e=' + r.code; })); n.append(el('h3', null, 'Nouvelle soirée'), f); app.appendChild(n); }
-    const g = el('div'); g.style.cssText = 'display:grid;gap:.7em;margin-top:.8em;grid-template-columns:repeat(auto-fill,minmax(18em,1fr))';
-    list.forEach((e) => { const c = el('div', 'card'), th = C.THEMES.find((t) => t.id === e.theme) || {}; c.append(el('h3', null, (th.emoji || '🎉') + ' ' + e.name), el('div', 'muted small', 'Code ' + e.code + ' · ' + ({ prep: 'en préparation', live: 'en direct', ended: 'terminée' }[e.status] || e.status) + ' · ' + e.players + ' joueurs · ' + e.items + ' jeux'));
+      const f = el('div', 'row'); nm.style.flex = 1; const dt = input('ndt', 'Date prévue', { type: 'date' }); f.append(nm, tp, th, dt, btn('➕ Créer', async () => { const r = await A.api('/api/events', { name: nm.value || 'Ma soirée', theme: th.value, tpl: tp.value || undefined, date: D.ndt || '' }); location.href = '/host.html?e=' + r.code; })); n.append(el('h3', null, 'Nouvelle soirée'), f); app.appendChild(n); }
+    const grp = { live: '🔴 En direct', prep: '📅 À venir (en préparation)', ended: '✅ Terminées' }; const g = el('div'); g.style.cssText = 'display:grid;gap:.7em;margin-top:.8em;grid-template-columns:repeat(auto-fill,minmax(18em,1fr))';
+    if (list.length > 1) { const sm = el('div', 'card small muted'); sm.textContent = '📊 ' + list.length + ' soirée(s) · ' + list.filter((e) => e.status === 'live').length + ' en direct · ' + list.filter((e) => e.status === 'prep').length + ' à venir · ' + list.filter((e) => e.status === 'ended').length + ' terminée(s) · ' + list.reduce((a, e) => a + e.players, 0) + ' invités au total · ' + list.reduce((a, e) => a + (e.drinks || 0), 0) + ' boissons servies'; app.appendChild(sm); }
+    list.sort((a, b) => ['live', 'prep', 'ended'].indexOf(a.status) - ['live', 'prep', 'ended'].indexOf(b.status) || (a.status === 'prep' ? ((a.date || 'z') < (b.date || 'z') ? -1 : 1) : b.created - a.created));
+    let lastSt = ''; list.forEach((e) => { if (e.status !== lastSt) { lastSt = e.status; const h = el('h3', null, grp[e.status] || e.status); h.style.gridColumn = '1/-1'; g.appendChild(h); } const c = el('div', 'card'), th = C.THEMES.find((t) => t.id === e.theme) || {}; c.append(el('h3', null, (th.emoji || '🎉') + ' ' + e.name), el('div', 'muted small', (e.date ? '📅 ' + new Date(e.date).toLocaleDateString('fr-FR') + ' · ' : '') + 'Code ' + e.code + ' · ' + ({ prep: 'en préparation', live: 'en direct', ended: 'terminée' }[e.status] || e.status) + ' · ' + e.players + ' joueurs · ' + e.items + ' jeux'));
       const r = el('div', 'row'); r.style.marginTop = '.6em'; r.append(btn('Ouvrir', () => { location.href = '/host.html?e=' + e.code; }));
       if (ME.role === 'host') { r.append(btn('Dupliquer', async () => { const x = await A.api('/api/events', { name: e.name + ' (copie)', copyFrom: e.code }); location.href = '/host.html?e=' + x.code; }, 'ghost sm'), btn('🗑', async () => { if (confirm('Supprimer définitivement « ' + e.name + ' » ?')) { await A.api('/api/event/delete', { e: e.code }); showEvents(); } }, 'danger sm')); }
       c.append(r); g.appendChild(c); });
@@ -99,7 +107,7 @@
   let lastKey = '';
   function paint(force) {
     if (!BODY || !SNAP) return; const act = document.activeElement;
-    const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x4, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
+    const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
     if (!force && key === lastKey) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
     lastKey = key; BODY.textContent = '';
