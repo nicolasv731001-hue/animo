@@ -152,3 +152,11 @@ Sur le PC de VirtualDJ : `node vdj-bridge.js --url https://TON-SITE.onrender.com
 
 ## Quiz : tirer X faciles / Y moyennes / Z difficiles
 Dans les réglages d'un jeu à questions, « 🎲 Tirer au hasard » : indique par exemple 5 / 10 / 5. À chaque lancement, la plateforme tire au hasard dans ta banque de questions (filtre de thème appliqué) 5 faciles, 10 moyennes et 5 difficiles, rangées du plus facile au plus difficile (ou mélangées via « Ordre »). 0 partout = désactivé. Une question sans niveau compte comme « moyenne ».
+
+Points par niveau : dans les mêmes réglages, « ⭐ Points d'une question FACILE / MOYENNE / DIFFICILE » (0 = points par défaut du jeu). Un nombre de points saisi sur une question précise reste prioritaire. Le bonus de rapidité s'applique par-dessus.
+
+## Direct : « Qui a répondu quoi »
+Dans la carte Régie, la liste des réponses des joueurs (✅/❌, réponse, temps de réponse) s'affiche en direct, plus les joueurs en ligne qui n'ont pas encore répondu. Visible seulement par l'animateur. Dans l'éditeur de questions, les boutons Ajouter / Importer CSV / Modèle / Enregistrer sont dans une colonne fixe à droite (en barre fixe en bas sur téléphone).
+
+## Direct : tuiles libres
+Bouton « ✥ Disposer les tuiles » en haut de l'onglet Direct : glisse une tuile par sa poignée ⠿ pour la déplacer, tire le coin ◢ pour changer sa largeur (grille de 12 colonnes) et sa hauteur ; double-clic sur ◢ = taille automatique ; « ↺ Disposition par défaut » remet tout à zéro. La disposition est mémorisée dans le navigateur de l'ordinateur de l'animateur.

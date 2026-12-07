@@ -4,7 +4,7 @@ const { C, now, rnd, shuffle, pick, clamp, norm, same, allPlayers, online, pname
 
 const E = {};
 const pl = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
-const ptsOf = (st, rd) => +(rd && rd.pts) || +st.cfg.pts || 10;
+const ptsOf = (st, rd) => { const c = st.cfg || {}, lv = rd && rd.level, lp = lv === 'facile' ? +c.ptsEasy : lv === 'difficile' ? +c.ptsHard : lv === 'moyen' ? +c.ptsMid : (+c.ptsMid || 0); return +(rd && rd.pts) || lp || +c.pts || 10; };
 const answeredPill = (ev, st, n) => ({ t: 'pill', text: (n != null ? n : Object.keys(st.ans).length) + ' / ' + online(ev).length + ' ont répondu' });
 const mineFb = (st, pid) => { const g = (st.rg && st.rg[pid]) || 0; return { t: 'fb', ok: g > 0, text: g > 0 ? '+' + g + ' pts 🎉' : g < 0 ? g + ' pts' : 'Pas de point cette fois' }; };
 const speedMul = (st, t) => (st.total ? clamp(1 - (t - st.startedAt) / (st.total * 1000), 0, 1) : 0.5);

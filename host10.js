@@ -258,6 +258,13 @@
     if (seenOk[key] == null) seenOk[key] = okN; else if (okN > seenOk[key]) { const nw = lv.correct.slice(seenOk[key]); seenOk[key] = okN; try { A.sound('ding'); } catch (e) { /* */ } A.toast('✅ ' + nw.join(', ') + (nw.length > 1 ? ' ont' : ' a') + ' la bonne réponse !'); }
     const on = h.online || 0, nAns = h.info && h.info.n != null ? h.info.n : null;
     if (nAns != null) box.appendChild(el('div', null, '✍ ' + nAns + ' réponse(s)' + (on ? ' sur ' + on + ' joueur(s) en ligne' : '') + (lv && lv.wrong ? ' · ❌ ' + lv.wrong + ' fausse(s)' : '')));
+    if (lv && lv.answers && lv.answers.length) {
+      const wl = el('div', 'ansl'); wl.style.cssText = 'max-height:16em;overflow:auto;margin:.4em 0;border:1px solid var(--line);border-radius:.6em;padding:.3em .5em;font-size:.9em';
+      wl.appendChild(el('div', 'small muted', '👀 Qui a répondu quoi (visible seulement par toi)'));
+      lv.answers.forEach((x) => { const r = el('div'); r.style.cssText = 'display:flex;gap:.5em;align-items:center;padding:.12em 0;border-bottom:1px dashed var(--line)'; r.appendChild(el('span', null, (x.g === true ? '✅' : x.g === false ? '❌' : '•') + ' ' + x.av + ' ' + x.n)); const a = el('b', null, x.a); a.style.cssText = 'margin-left:auto;text-align:right'; r.appendChild(a); if (x.s != null) r.appendChild(el('span', 'small muted', x.s + ' s')); wl.appendChild(r); });
+      box.appendChild(wl);
+      if (lv.waiting && lv.waiting.length) box.appendChild(el('div', 'small muted', '⏳ Pas encore répondu : ' + lv.waiting.join(', ')));
+    }
     if (lv && lv.correct && lv.correct.length) box.appendChild(el('div', 'good', '🎯 Bonne réponse : ' + lv.correct.join(', ')));
     else if (lv && lv.correct && ph === 'play') box.appendChild(el('div', 'small muted', 'Personne n\'a encore trouvé…'));
     if (h.info && h.info.who && h.info.who.length) box.appendChild(el('div', 'small muted', h.info.who.slice(0, 14).join(', ')));
@@ -279,12 +286,40 @@
     box.appendChild(el('div', 'small muted', "Automatique avec VirtualDJ : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README). Le titre s'affiche sur l'écran projeté et sur les téléphones, et coche « joué » la demande de morceau correspondante."));
     return sect('🔊 Musique en cours (VirtualDJ)', box);
   }
+  /* ----- Direct : tuiles libres (déplacer / redimensionner), mémorisées sur cet ordinateur ----- */
+  let editTiles = false; const TK = 'animo.tiles.v2';
+  const loadT = () => { try { return JSON.parse(localStorage.getItem(TK) || '{}') || {}; } catch (e) { return {}; } };
+  const saveT = (m) => { try { localStorage.setItem(TK, JSON.stringify(m)); } catch (e) { /* ignore */ } };
   function relayout(root) {
-    const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); }); const L = el('div', 'lcol'), R = el('div', 'rcol'), title = (k) => (k.querySelector && k.querySelector('h3') ? k.querySelector('h3').textContent.replace(/^[\u2800-\u28ff\s]+/, '') : '');
+    const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });
+    const title = (k) => (k.querySelector && k.querySelector('h3') ? k.querySelector('h3').textContent.replace(/^[⠀-⣿\s]+/, '') : '');
     const RIGHT = /^(📋 Programme|📺 Écran|🎁 Animations|👥 Joueurs|🧰 Plus d'outils|💬|🖼|🔊|😀|📜|⚙|🔔 Notification|📱)/;
-    L.appendChild(regieCard());
-    kids.forEach((k) => { const t = title(k); if (/^🎮 Contrôles/.test(t)) return; (RIGHT.test(t) ? R : L).appendChild(k); });
-    root.textContent = ''; root.append(L, R);
+    const tiles = [{ key: 'regie', node: regieCard(), dw: 8 }];
+    kids.forEach((k) => { const t = title(k); if (/^🎮 Contrôles/.test(t)) return; tiles.push({ key: t || ('t' + tiles.length), node: k, dw: RIGHT.test(t) ? 4 : 6 }); });
+    const M = loadT(); const grid = el('div', 'tgrid' + (editTiles ? ' editing' : ''));
+    const bar = el('div', 'tbar');
+    bar.append(btn(editTiles ? '✔ Terminer la disposition' : '✥ Disposer les tuiles', () => { editTiles = !editTiles; window._H.paint(true); }, editTiles ? 'ok sm' : 'ghost sm'));
+    if (editTiles) { bar.append(el('span', 'small muted', ' Glisse une tuile par sa poignée ⠿ pour la déplacer ; tire le coin en bas à droite pour changer sa taille. Double-clic sur le coin = taille automatique.'), btn('↺ Disposition par défaut', () => { saveT({}); window._H.paint(true); }, 'ghost sm')); }
+    root.textContent = ''; root.append(bar, grid);
+    const order = tiles.map((t, i) => ({ t, o: M[t.key] && M[t.key].o != null ? M[t.key].o : i })).sort((x, y) => x.o - y.o).map((x) => x.t);
+    const apply = (t) => { const c = M[t.key] || {}, n = t.node; n.style.gridColumn = 'span ' + Math.max(2, Math.min(12, c.w || t.dw)); if (c.h) { n.style.height = c.h + 'px'; n.style.overflow = 'auto'; } else { n.style.height = ''; n.style.overflow = ''; } };
+    const persistOrder = () => { Array.from(grid.children).forEach((n, i) => { const k = n._tk; M[k] = Object.assign(M[k] || {}, { o: i }); }); saveT(M); };
+    order.forEach((t) => {
+      const n = t.node; n._tk = t.key; n.classList.add('tile'); apply(t); grid.appendChild(n);
+      if (!editTiles) return;
+      n.classList.add('tedit');
+      const mv = el('div', 'tmove', '⠿ ' + (t.key === 'regie' ? 'Régie' : t.key.slice(0, 28))); mv.draggable = true;
+      mv.ondragstart = (e) => { window._holdPaint = 1; n.classList.add('tdrag'); try { e.dataTransfer.setData('text/plain', t.key); e.dataTransfer.setDragImage(n, 20, 10); } catch (x) { /* */ } };
+      mv.ondragend = () => { n.classList.remove('tdrag'); window._holdPaint = 0; persistOrder(); };
+      n.ondragover = (e) => { const d = grid.querySelector('.tdrag'); if (!d || d === n) return; e.preventDefault(); const r = n.getBoundingClientRect(), after = (e.clientY - r.top) > r.height / 2 && (e.clientX - r.left) > r.width / 2 || e.clientY > r.bottom - 8; grid.insertBefore(d, after ? n.nextSibling : n); };
+      n.ondrop = (e) => e.preventDefault();
+      const rz = el('div', 'tsize', '◢');
+      rz.ondblclick = () => { delete (M[t.key] || {}).h; if (M[t.key]) delete M[t.key].w; saveT(M); apply(t); };
+      rz.onpointerdown = (e) => { e.preventDefault(); window._holdPaint = 1; rz.setPointerCapture(e.pointerId); const g = grid.getBoundingClientRect(), colw = (g.width + 10) / 12, r0 = n.getBoundingClientRect();
+        rz.onpointermove = (m) => { const w = Math.max(2, Math.min(12, Math.round((m.clientX - r0.left) / colw))), h = Math.max(70, Math.round(m.clientY - r0.top)); M[t.key] = Object.assign(M[t.key] || {}, { w, h }); apply(t); };
+        rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; saveT(M); }; };
+      n.append(mv, rz);
+    });
   }
 
   /* ----- mise en page de l'écran projeté ----- */

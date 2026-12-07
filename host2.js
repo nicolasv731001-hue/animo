@@ -70,7 +70,8 @@
   }
   function itemEditor(it, save) {
     const def = defOf(it); if (!def) return; const schema = C.SCHEMAS[def.schema] || [];
-    modal(def.emoji + ' ' + def.name, (box, close) => {
+    modal(def.emoji + ' ' + def.name, (box0, close) => {
+      const box = el('div', 'edmain'), bar = el('div', 'edbar'), wrap = el('div', 'edwrap'); let redrawAll = null;
       box.append(field('Titre affiché', Object.assign(input('t' + it.id, '', { v: it.title }), { oninput() { it.title = this.value; } })));
       const cf = (def.cfgf || []); if (cf.length) { const c = el('div', 'edit'); c.append(el('h3', null, 'Réglages')); cf.forEach((f) => c.appendChild(fieldNode(f, it.cfg))); box.appendChild(c); }
       if (schema.length) {
@@ -78,10 +79,11 @@
           rw.textContent = ''; rw.append(el('h3', null, 'Contenu (' + it.rounds.length + ')'));
           it.rounds.forEach((r, i) => { const c = el('div', 'rcard'); const h = el('div', 'rh'); h.append(el('span', null, (def.schema === 'steps' ? 'Étape ' : '#') + (i + 1)), row(btn('↑', () => { if (i) { [it.rounds[i - 1], it.rounds[i]] = [it.rounds[i], it.rounds[i - 1]]; draw(); } }, 'ghost sm'), btn('⎘', () => { it.rounds.splice(i + 1, 0, JSON.parse(JSON.stringify(r))); draw(); }, 'ghost sm'), btn('🗑', () => { it.rounds.splice(i, 1); draw(); }, 'danger sm'))); c.appendChild(h);
             const sub = el('div'); const redraw = () => { sub.textContent = ''; schema.forEach((f) => sub.appendChild(fieldNode(f, r, redraw))); }; redraw(); c.appendChild(sub); rw.appendChild(c); });
-          rw.appendChild(row(btn('➕ Ajouter', () => { it.rounds.push({}); draw(); }), btn('📥 Importer un tableur (CSV)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm')));
-        }; draw(); box.appendChild(rw);
+        }; draw(); redrawAll = draw; box.appendChild(rw);
+        bar.append(btn('➕ Ajouter une question', () => { it.rounds.push({}); draw(); const cs = rw.querySelectorAll('.rcard'); if (cs.length) cs[cs.length - 1].scrollIntoView({ block: 'center' }); }), btn('📥 Importer un tableur (CSV)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm'));
       }
-      box.appendChild(row(btn('✔ Enregistrer', async () => { await save(); close(); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.')));
+      bar.append(btn('✔ Enregistrer', async () => { await save(); close(); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.'));
+      wrap.append(box, bar); box0.appendChild(wrap);
     });
   }
 

@@ -248,3 +248,21 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .hostpage .host{height:auto!important;overflow:visible!important}
 .hbody.tiles:not(.livemode){column-width:23em;column-count:auto!important;zoom:1!important;width:auto!important}
 .hbody.livemode{zoom:1!important;width:auto!important}
+
+.modal .box:has(.edwrap){max-width:1100px}.edwrap{display:flex;gap:1em;align-items:flex-start}.edmain{flex:1;min-width:0}.edbar{position:sticky;top:0;display:flex;flex-direction:column;gap:.5em;width:13em;flex:none;align-self:flex-start;z-index:5}.edbar .btn{width:100%}
+@media(max-width:760px){.edwrap{flex-direction:column}.edbar{position:sticky;bottom:0;top:auto;width:100%;flex-direction:row;flex-wrap:wrap;background:var(--bgs);padding:.5em 0;border-top:1px solid var(--line)}.edbar .btn{width:auto;flex:1}}
+
+/* ===== Direct : tuiles libres ===== */
+.hbody.livemode{display:block!important}
+.tgrid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.8em;align-items:start;grid-auto-flow:row dense}
+.tgrid>.tile{margin:0!important;width:auto!important;display:block!important;min-width:0;position:relative}
+.tgrid>.tile.regie{position:sticky}
+.tbar{display:flex;gap:.6em;align-items:center;flex-wrap:wrap;margin:0 0 .6em}
+.tgrid.editing>.tile{outline:2px dashed var(--ac2,#a855f7);outline-offset:2px}
+.tgrid.editing>.tile.regie{position:relative}
+.tmove{position:sticky;top:0;z-index:50;cursor:grab;background:var(--ac2,#a855f7);color:#fff;font-weight:800;font-size:.8em;padding:.25em .6em;border-radius:.5em;margin-bottom:.4em;user-select:none;width:fit-content}
+.tsize{position:absolute;right:2px;bottom:2px;z-index:60;width:1.6em;height:1.6em;line-height:1.6em;text-align:center;cursor:nwse-resize;background:var(--ac2,#a855f7);color:#fff;border-radius:.4em;touch-action:none;user-select:none}
+.tdrag{opacity:.4}
+@media(max-width:900px){.tgrid>.tile{grid-column:1/-1!important}}
+.hbody.livemode>.tgrid{display:grid!important;width:100%!important;vertical-align:initial}
+.hbody.tiles .tgrid>.tile{display:block!important;width:auto!important;margin:0!important}
