@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: animo
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: HOST_LOGIN
+        sync: false
+      - key: HOST_CODE
+        sync: false
+      - key: COHOST_LOGIN
+        sync: false
+      - key: COHOST_CODE
+        sync: false
+      - key: DATA_DIR
+        value: /data

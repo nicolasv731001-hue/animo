@@ -1,0 +1,97 @@
+/* Animo — régie animateur / co-animateur */
+(function () {
+  'use strict';
+  const C = window.CATALOG, $ = A.$, el = A.el, app = $('#app');
+  const GAMES = C.GAMES, ANIMS = C.ANIMS, byKey = (k, kind) => (kind === 'anim' ? ANIMS : GAMES).find((x) => x.key === k);
+  let ME = null, CODE = A.q('e'), EVD = null, SNAP = null, TAB = A.q('tab') || A.store.get('htab') || 'live', stopStream = null, BODY = null;
+  const D = {}; // brouillons de formulaires (survivent aux rafraîchissements)
+
+  /* ---------- petits constructeurs de formulaire ---------- */
+  const btn = (label, fn, cls) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { A.toast(e.message); } b.disabled = false; }; return b; };
+  const field = (label, node) => { const w = el('div'); w.append(el('label', 'f', label), node); return w; };
+  function input(key, ph, o) { o = o || {}; const i = el('input'); i.type = o.type || 'text'; i.placeholder = ph || ''; if (o.min != null) i.min = o.min; if (o.max != null) i.max = o.max; if (o.step) i.step = o.step; if (D[key] != null) i.value = D[key]; else if (o.v != null) { i.value = o.v; D[key] = o.v; } i.oninput = () => { D[key] = i.value; o.on && o.on(i.value); }; return i; }
+  function select(key, opts, o) { o = o || {}; const s = el('select'); opts.forEach(([v, l]) => { const x = el('option', null, l); x.value = v; s.appendChild(x); }); if (D[key] == null) D[key] = o.v != null ? o.v : opts[0][0]; s.value = D[key]; s.onchange = () => { D[key] = s.value; o.on && o.on(s.value); }; return s; }
+  function check(key, label, o) { o = o || {}; const w = el('label', 'row'), c = el('input'); c.type = 'checkbox'; c.style.width = 'auto'; if (D[key] == null) D[key] = !!o.v; c.checked = !!D[key]; c.onchange = () => { D[key] = c.checked; o.on && o.on(c.checked); }; w.append(c, el('span', null, label)); return w; }
+  function area(key, ph, rows) { const t = el('textarea'); t.placeholder = ph || ''; t.rows = rows || 4; if (D[key] != null) t.value = D[key]; t.oninput = () => { D[key] = t.value; }; return t; }
+  const H = async (a, d) => { try { return await A.api('/api/host', { e: CODE, a, d: d || {} }); } catch (e) { A.toast(e.message); throw e; } };
+  const modal = (title, build) => { const m = el('div', 'modal'), box = el('div', 'box'); m.appendChild(box); const h = el('div', 'row sb'); h.append(el('h2', null, title), btn('✕', () => m.remove(), 'ghost sm')); box.append(h); build(box, () => m.remove()); m.onclick = (e) => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; };
+  const copy = (txt) => { try { navigator.clipboard.writeText(txt); A.toast('Copié !'); } catch (e) { prompt('Copie ce lien :', txt); } };
+  const uploadImg = async (file, kind) => { const bl = await A.resize(file, 900); return A.upload(bl, { kind: kind || 'host', e: CODE }); };
+  function filePick(label, accept, onFile, cls) { const f = el('input'); f.type = 'file'; f.accept = accept; f.hidden = true; const b = btn(label, async (bb) => { f.click(); }, cls || 'ghost sm'); f.onchange = async () => { if (!f.files[0]) return; b.textContent = '…'; try { await onFile(f.files[0]); } catch (e) { A.toast(e.message); } b.textContent = label; f.value = ''; }; const w = el('span'); w.append(b, f); return w; }
+
+  /* ---------- connexion ---------- */
+  async function showLogin() {
+    app.textContent = ''; A.theme('disco'); let st = {}; try { st = await A.api('/api/setup'); } catch (e) { /* */ }
+    const c = el('div', 'card login'); c.append(el('h1', 'center', '🎤 Espace animateur'));
+    const l = input('lg', 'Identifiant'), k = input('cd', 'Code', { type: 'password' }), key = st.needsSetup && st.needsKey ? input('sk', 'Clé d\'installation', { type: 'password' }) : null;
+    c.append(el('p', 'center muted', st.needsSetup ? 'Première utilisation : crée ton compte animateur.' : 'Connecte-toi avec ton identifiant et ton code.'), field('Identifiant', l), field('Code', k)); if (key) c.append(field('Clé d\'installation (SETUP_KEY)', key));
+    const err = el('div', 'fb ko hidden'); c.append(err);
+    const go = btn(st.needsSetup ? 'Créer mon compte' : 'Connexion', async () => {
+      err.classList.add('hidden');
+      try { if (st.needsSetup) await A.api('/api/setup', { login: l.value, code: k.value, key: key && key.value }); const r = await A.api('/api/login', { login: l.value, code: k.value }); A.store.set('tok', r.token); ME = r; D.cd = ''; boot(); }
+      catch (e) { err.textContent = e.message; err.classList.remove('hidden'); }
+    }, 'block'); c.append(go); k.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+    c.append(el('a', null, '← Accueil')); c.lastChild.href = '/'; c.lastChild.style.cssText = 'display:block;text-align:center;margin-top:1em'; app.appendChild(c);
+  }
+  async function boot() {
+    try { ME = await A.api('/api/me'); } catch (e) { return showLogin(); }
+    CODE ? openEvent(CODE) : showEvents();
+  }
+  const bar = (title, right) => { const b = el('div', 'card hbar'); b.append(el('h1', null, title), el('span', 'grow'), right || '', el('span', 'chip', (ME.role === 'host' ? '🎤 ' : '🤝 ') + ME.login), btn('Déconnexion', async () => { try { await A.api('/api/logout', {}); } catch (e) { /* */ } A.store.set('tok', null); location.href = '/host.html'; }, 'ghost sm')); return b; };
+
+  /* ---------- liste des soirées ---------- */
+  async function showEvents() {
+    if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('disco'); const list = await A.api('/api/events');
+    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? btn('👥 Comptes', accounts, 'ghost sm') : ''));
+    if (ME.role === 'host') { const n = el('div', 'card'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)'), th = select('nth', C.THEMES.map((t) => [t.id, t.emoji + ' ' + t.name]));
+      let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
+      const tp = select('ntp', [['', '✨ Soirée vide']].concat(tpls.map((t) => [t.id, t.emoji + ' ' + t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' });
+      const f = el('div', 'row'); nm.style.flex = 1; f.append(nm, tp, th, btn('➕ Créer', async () => { const r = await A.api('/api/events', { name: nm.value || 'Ma soirée', theme: th.value, tpl: tp.value || undefined }); location.href = '/host.html?e=' + r.code; })); n.append(el('h3', null, 'Nouvelle soirée'), f); app.appendChild(n); }
+    const g = el('div'); g.style.cssText = 'display:grid;gap:.7em;margin-top:.8em;grid-template-columns:repeat(auto-fill,minmax(18em,1fr))';
+    list.forEach((e) => { const c = el('div', 'card'), th = C.THEMES.find((t) => t.id === e.theme) || {}; c.append(el('h3', null, (th.emoji || '🎉') + ' ' + e.name), el('div', 'muted small', 'Code ' + e.code + ' · ' + ({ prep: 'en préparation', live: 'en direct', ended: 'terminée' }[e.status] || e.status) + ' · ' + e.players + ' joueurs · ' + e.items + ' jeux'));
+      const r = el('div', 'row'); r.style.marginTop = '.6em'; r.append(btn('Ouvrir', () => { location.href = '/host.html?e=' + e.code; }));
+      if (ME.role === 'host') { r.append(btn('Dupliquer', async () => { const x = await A.api('/api/events', { name: e.name + ' (copie)', copyFrom: e.code }); location.href = '/host.html?e=' + x.code; }, 'ghost sm'), btn('🗑', async () => { if (confirm('Supprimer définitivement « ' + e.name + ' » ?')) { await A.api('/api/event/delete', { e: e.code }); showEvents(); } }, 'danger sm')); }
+      c.append(r); g.appendChild(c); });
+    if (!list.length) g.appendChild(el('div', 'muted', 'Aucune soirée pour le moment.')); app.appendChild(g);
+  }
+  async function accounts() {
+    const a = await A.api('/api/accounts');
+    modal('👥 Comptes', (box, close) => {
+      box.append(el('h3', null, 'Co-animateur'), el('p', 'muted small', 'Peut lancer les jeux, attribuer des points, envoyer messages/sons/images, gérer tournois et tableaux de marque. Ne peut pas modifier le programme, les réglages, les codes ni supprimer.'));
+      const l = input('cl', 'Identifiant co-animateur', { v: a.cohost || '' }), c = input('cc', 'Nouveau code (4 caractères min.)', { type: 'password' });
+      box.append(field('Identifiant', l), field('Code', c), btn('Enregistrer le co-animateur', async () => { await A.api('/api/accounts', { cohostLogin: l.value, cohostCode: c.value }); A.toast('Co-animateur enregistré'); close(); }));
+      if (a.cohost) box.append(btn('Supprimer le co-animateur', async () => { await A.api('/api/accounts', { removeCohost: true }); close(); }, 'danger sm'));
+      if (!a.env) { const n = input('nc', 'Nouveau code animateur', { type: 'password' }); box.append(el('hr'), field('Changer mon code', n), btn('Changer', async () => { await A.api('/api/accounts', { newCode: n.value }); A.toast('Code modifié'); close(); }, 'ghost')); }
+    });
+  }
+
+  /* ---------- une soirée ---------- */
+  const TABS = [['live', '🔴 Direct'], ['jj', '🎛 Jour J'], ['prog', '📋 Programme'], ['sport', '🏅 Sport & sondages'], ['bar', '🍹 Buvette'], ['setup', '⚙️ Soirée'], ['res', '📊 Résultats']];
+  async function openEvent(code) {
+    CODE = code; app.textContent = '';
+    try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
+    A.theme(EVD.theme); ME.role = EVD.role;
+    stopStream = A.connect({ e: code, role: 'host', onSnap(s) { SNAP = s; if (s.ev.theme !== EVD.theme) { EVD.theme = s.ev.theme; A.theme(EVD.theme); } paint(); }, onFatal() { A.store.set('tok', null); location.reload(); } });
+    drawFrame();
+  }
+  function drawFrame() {
+    app.textContent = '';
+    const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
+    app.appendChild(bar('🎉 ' + EVD.name, right));
+    const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; TABS.forEach(([k, l]) => { if (ME.role !== 'host' && (k === 'prog' || k === 'setup')) { if (k === 'setup') return; } const b = el('button', k === TAB ? 'on' : '', l); b.onclick = () => { TAB = k; A.store.set('htab', k); drawFrame(); paint(true); }; tabs.appendChild(b); });
+    app.appendChild(tabs); BODY = el('div'); app.appendChild(BODY);
+  }
+  let lastKey = '';
+  function paint(force) {
+    if (!BODY || !SNAP) return; const act = document.activeElement;
+    const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify(SNAP.host.x && SNAP.host.x.bar) : EVD && JSON.stringify([SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
+    if (!force && key === lastKey) return;
+    if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
+    lastKey = key; BODY.textContent = '';
+    window._V[TAB](BODY);
+  }
+  const ro = () => ME.role !== 'host';
+  window._H = { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
+  window._V = {};
+  boot();
+})();

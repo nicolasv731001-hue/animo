@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — animation de soirée</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"></head>
+<body><div class="deco"></div>
+<div class="wrap" style="max-width:26em;margin:0 auto;padding:1.4em;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:1em">
+  <div class="center"><div style="font-size:4.5em">🎉</div><h1 style="font-size:2.4em;margin:0">Animo</h1><div class="muted">La plateforme d'animation de soirée</div></div>
+  <div class="card"><h3>Je participe</h3><label class="f">Code de la soirée</label>
+    <form id="f" class="inp"><input id="c" maxlength="8" placeholder="EX : AB12" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase"><button class="btn" type="submit">Go</button></form>
+    <div class="note" style="margin-top:.5em">Ou scanne le QR code affiché sur l'écran.</div></div>
+  <a class="btn ghost block center" href="/host.html" style="text-decoration:none">🎤 Espace animateur</a>
+</div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>A.theme('disco');A.$('#f').onsubmit=e=>{e.preventDefault();const c=A.$('#c').value.trim().toUpperCase();if(c)location.href='/play.html?e='+encodeURIComponent(c)}</script>
+</body></html>

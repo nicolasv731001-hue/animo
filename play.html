@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Animo</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b1035"></head>
+<body class="phone-body">
+<div class="deco"></div>
+<div class="joinp wrap hidden" id="join">
+  <h1 class="center" id="jt">🎉</h1>
+  <div class="center muted" id="jsub"></div>
+  <div><label class="f">Ton pseudo</label><input id="jn" maxlength="20" autocomplete="off" placeholder="Ex : Léa"></div>
+  <div><label class="f">Ton avatar</label><div class="avgrid" id="jav"></div></div>
+  <div class="fb ko hidden" id="jerr"></div>
+  <button class="btn block" id="jgo">Rejoindre la soirée</button>
+</div>
+<div class="phone wrap hidden" id="app">
+  <div class="top"><span id="av" style="font-size:1.6em"></span><span class="me" id="me"></span><span class="tm2 hidden" id="tm"></span><span class="sc" id="sc"></span></div>
+  <div id="pollbox" style="padding:.6em .9em 0"></div>
+  <main>
+    <section id="t-game"><div class="blocks" id="b-game"></div></section>
+    <section id="t-sport" class="hidden"><div class="blocks" id="b-sport"></div></section>
+    <section id="t-duel" class="hidden"><div class="blocks" id="b-duel"></div></section>
+    <section id="t-pred" class="hidden"><div class="blocks" id="b-pred"></div></section>
+    <section id="t-rank" class="hidden"><div class="blocks" id="b-rank"></div></section>
+    <section id="t-me" class="hidden"></section>
+  </main>
+  <div class="ticker-wrap" id="tick"></div>
+  <div class="reactbar" id="reactbar"></div>
+  <nav class="tabs" id="tabs"></nav>
+</div>
+<div class="bye hidden" id="bye"></div>
+<div class="reacts" id="reacts"></div>
+<div class="toast hidden" id="offline">Reconnexion…</div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const code=(A.q('e')||'').toUpperCase(), K='p.'+code, $=A.$, el=A.el;
+  if(!code){document.body.innerHTML='<p style="padding:2em">Scanne le QR code de la soirée.</p>';return}
+  /* ---- langue & accessibilité (préférences stockées sur le téléphone) ---- */
+  const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem('animo.'+k);v===null?localStorage.removeItem('animo.'+k):localStorage.setItem('animo.'+k,v)}catch(e){return null}};
+  const DICT={en:{'Ton pseudo':'Your nickname','Ton avatar':'Your avatar','Rejoindre la soirée':'Join the party','Choisis ton pseudo et ton avatar':'Pick a nickname and an avatar','Jeu':'Game','Sport':'Sport','Duels':'Duels','Pronos':'Bets','Classement':'Ranking','Moi':'Me','Mon avatar':'My avatar','Équipe':'Team','Mes photos (pour les jeux)':'My photos (for the games)','Ajouter':'Add','Changer':'Change','Réglages':'Settings','Taille du texte':'Text size','Contraste élevé':'High contrast','Couper les sons':'Mute sounds','Réduire les animations':'Reduce motion','Langue des menus':'Menu language','Notifications':'Notifications','Activer les notifications (même téléphone fermé)':'Turn on notifications (even when the phone is closed)','Notifications activées ✔ — désactiver':'Notifications on ✔ — turn off','Merci d\'être venu !':'Thanks for coming!','La soirée est terminée':'The party is over','Ton rang':'Your rank','Tes points':'Your points','Tes badges':'Your badges','Les photos de la soirée':'Photos from the night','Quitter':'Leave','Pseudo ou soirée introuvable':'Not found','Les inscriptions sont closes.':'Registration is closed.','Choisis un pseudo (2 lettres minimum)':'Pick a nickname (2 letters min.)'},
+    es:{'Ton pseudo':'Tu apodo','Ton avatar':'Tu avatar','Rejoindre la soirée':'Unirme a la fiesta','Choisis ton pseudo et ton avatar':'Elige apodo y avatar','Jeu':'Juego','Sport':'Deporte','Duels':'Duelos','Pronos':'Apuestas','Classement':'Clasificación','Moi':'Yo','Mon avatar':'Mi avatar','Équipe':'Equipo','Mes photos (pour les jeux)':'Mis fotos (para los juegos)','Ajouter':'Añadir','Changer':'Cambiar','Réglages':'Ajustes','Taille du texte':'Tamaño del texto','Contraste élevé':'Alto contraste','Couper les sons':'Silenciar sonidos','Réduire les animations':'Reducir animaciones','Langue des menus':'Idioma de los menús','Notifications':'Notificaciones','Activer les notifications (même téléphone fermé)':'Activar notificaciones (incluso con el móvil cerrado)','Notifications activées ✔ — désactiver':'Notificaciones activadas ✔ — desactivar','Merci d\'être venu !':'¡Gracias por venir!','La soirée est terminée':'La fiesta ha terminado','Ton rang':'Tu puesto','Tes points':'Tus puntos','Tes badges':'Tus insignias','Les photos de la soirée':'Fotos de la noche','Quitter':'Salir','Les inscriptions sont closes.':'Las inscripciones están cerradas.','Choisis un pseudo (2 lettres minimum)':'Elige un apodo (mín. 2 letras)'}};
+  let LANG=LS('lang')||'fr'; if(!DICT[LANG]&&LANG!=='fr')LANG='fr';
+  const tr=s=>(DICT[LANG]&&DICT[LANG][s])||s;
+  function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
+    const m=[['#jt+div+div label.f','Ton pseudo'],['#jav',null]]; const ls=document.querySelectorAll('#join label.f'); if(ls[0])ls[0].textContent=tr('Ton pseudo'); if(ls[1])ls[1].textContent=tr('Ton avatar'); $('#jgo').textContent=tr('Rejoindre la soirée'); }
+  let sess=null; try{sess=JSON.parse(A.store.get(K)||'null')}catch(e){}
+  let av=window.CATALOG.AVATARS[Math.floor(Math.random()*window.CATALOG.AVATARS.length)], tab='game', snap=null, EMO=['👏','❤️','😂','🔥','🎉','😮','👍','🥳'];
+  const ctx={role:'player',send:(a,d)=>act(a,d),upload:(kind,blob)=>A.upload(blob,{kind,e:code,pid:sess.pid,t:sess.token})};
+  function act(a,d){ return fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,d:d||{}})}).catch(()=>{}) }
+  /* ---- inscription ---- */
+  let JINFO=null;
+  function showJoin(info){
+    JINFO=info||JINFO; info=JINFO; if(!$('#jl')){ const lb=el('div','center'); lb.id='jl'; lb.style.cssText='display:flex;gap:.5em;justify-content:center'; [['fr','🇫🇷'],['en','🇬🇧'],['es','🇪🇸']].forEach(([c,f])=>{const b=el('button','btn ghost sm',f);b.type='button';b.onclick=()=>{LANG=c;LS('lang',c);applyPrefs();showJoin()};lb.appendChild(b)}); $('#join').insertBefore(lb,$('#join').firstChild) }
+    applyPrefs();
+    $('#app').classList.add('hidden'); $('#join').classList.remove('hidden');
+    if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Choisis ton pseudo et ton avatar'):tr('Les inscriptions sont closes.')}
+    const g=$('#jav'); g.textContent=''; window.CATALOG.AVATARS.forEach(a=>{const b=el('button',a===av?'on':'',a);b.type='button';b.onclick=()=>{av=a;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};g.appendChild(b)});
+  }
+  async function join(){
+    const err=$('#jerr'); err.classList.add('hidden'); const name=$('#jn').value.trim();
+    if(name.length<2){err.textContent='Choisis un pseudo (2 lettres minimum)';err.classList.remove('hidden');return}
+    $('#jgo').disabled=true;
+    try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av})}); const j=await r.json();
+      if(!r.ok){err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}
+      sess={pid:j.pid,token:j.token,name:j.name}; A.store.set(K,JSON.stringify(sess)); start();
+    }catch(e){err.textContent='Connexion impossible, réessaie.';err.classList.remove('hidden')} finally{$('#jgo').disabled=false}
+  }
+  $('#jgo').onclick=join; $('#jn').onkeydown=e=>{if(e.key==='Enter')join()};
+  /* ---- onglets ---- */
+  const TABS=[['game','🎮','Jeu'],['sport','🏅','Sport'],['rank','🏆','Classement'],['duel','⚔️','Duels'],['pred','🔮','Pronos'],['me','👤','Moi']];
+  function drawTabs(s){
+    const have={game:1,me:1,rank:1,sport:!!(s.extra&&(s.extra.tour||s.extra.boards||(s.extra.ranks&&s.extra.ranks.length))),duel:s.ev.duels&&!!s.duelBlocks,pred:!!s.predBlocks};
+    if(!have[tab])tab='game'; const nav=$('#tabs'); nav.textContent='';
+    TABS.filter(t=>have[t[0]]).forEach(t=>{const b=el('button',t[0]===tab?'on':'',[el('b',null,t[1]),tr(t[2])]); if(t[0]==='duel'&&s.duelBadge)b.appendChild(el('span','bd2',s.duelBadge)); b.onclick=()=>{tab=t[0];drawTabs(snap);showTab()}; nav.appendChild(b)});
+    showTab();
+  }
+  function showTab(){ TABS.forEach(t=>$('#t-'+t[0]).classList.toggle('hidden',t[0]!==tab)) }
+  /* ---- moi ---- */
+  function drawMe(s){
+    const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo]); if(box._s===sig)return; box._s=sig; box.textContent='';
+    const c=el('div','card mine'); c.appendChild(el('h3',null,'Mon avatar')); const g=el('div','avgrid'); window.CATALOG.AVATARS.forEach(a=>{const b=el('button',s.me&&s.me.av===a?'on':'',a);b.onclick=()=>act('profile',{av:a});g.appendChild(b)}); c.appendChild(g);
+    if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
+    box.appendChild(c); drawMe2(s,box);
+    if(s.ev.photos){ const pc=el('div','card mine');pc.style.marginTop='.8em';pc.appendChild(el('h3',null,'Mes photos (pour les jeux)'));
+      [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}
+        const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn sm ghost',have?'Changer':'Ajouter');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],900);await ctx.upload(k,bl);A.toast('Photo enregistrée ✔')}catch(e){A.toast(e.message)}b.textContent='Changer'};r.append(b,f);row.appendChild(r);pc.appendChild(row)});box.appendChild(pc)}
+    if(s.ev.messages){const mc=el('div','card');mc.style.marginTop='.8em';mc.appendChild(el('h3',null,'💬 Message sur l\'écran'));const f=el('form','inp');const i=el('input');i.maxLength=100;i.placeholder='Un petit mot pour tout le monde…';const b=el('button','btn','Envoyer');b.type='submit';f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('say',{text:i.value});i.value='';A.toast('Envoyé !')}};f.append(i,b);mc.appendChild(f);box.appendChild(mc)}
+  }
+  function drawMe2(s,box){
+    if(s.recap&&s.recap.badges&&s.recap.badges.length){const bc=el('div','card');bc.style.marginTop='.8em';bc.appendChild(el('h3',null,'🏅 '+tr('Tes badges')));const bd=el('div','badges');bd.style.cssText='display:flex;flex-wrap:wrap;gap:.4em';s.recap.badges.forEach(b=>bd.appendChild(el('span','pill',b)));bc.appendChild(bd);box.appendChild(bc)}
+    const nc=el('div','card');nc.style.marginTop='.8em';nc.appendChild(el('h3',null,'🔔 '+tr('Notifications')));
+    const supported=('serviceWorker' in navigator)&&('PushManager' in window)&&s.ev.vapid;
+    if(!supported)nc.appendChild(el('div','small muted',/iPhone|iPad/.test(navigator.userAgent)?'Sur iPhone : ajoute d\'abord cette page à l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil), puis rouvre-la depuis l\'icône.':'Notifications non disponibles sur ce navigateur.'));
+    else{const b=el('button','btn block'+(pushState==='on'?' ghost':''),pushState==='on'?tr('Notifications activées ✔ — désactiver'):tr('Activer les notifications (même téléphone fermé)'));b.onclick=()=>togglePush(s);nc.appendChild(b);if(pushState==='denied')nc.appendChild(el('div','small muted','Notifications bloquées dans les réglages du navigateur.'))}
+    box.appendChild(nc);
+    const ac=el('div','card a11y');ac.style.marginTop='.8em';ac.appendChild(el('h3',null,'⚙️ '+tr('Réglages')));
+    const sz=el('select');[['1','A'],['2','A+'],['3','A++']].forEach(([v,l])=>{const o=el('option',null,tr('Taille du texte')+' : '+l);o.value=v;if((LS('size')||'1')===v)o.selected=true;sz.appendChild(o)});sz.onchange=()=>{LS('size',sz.value);applyPrefs()};ac.appendChild(sz);
+    [['hc','Contraste élevé'],['mute','Couper les sons'],['nomo','Réduire les animations']].forEach(([k,l])=>{const lb=el('label','chk');const cb=el('input');cb.type='checkbox';cb.checked=LS(k)==='1';cb.onchange=()=>{LS(k,cb.checked?'1':null);applyPrefs()};lb.append(cb,el('span',null,tr(l)));ac.appendChild(lb)});
+    const lg=el('select');[['fr','Français'],['en','English'],['es','Español']].forEach(([v,l])=>{const o=el('option',null,l);o.value=v;if(LANG===v)o.selected=true;lg.appendChild(o)});lg.onchange=()=>{LANG=lg.value;LS('lang',LANG);applyPrefs();drawTabs._s='';if(snap)onSnap(snap)};const ll=el('div','small muted',tr('Langue des menus'));ll.style.marginTop='.5em';ac.append(ll,lg);
+    box.appendChild(ac);
+  }
+  /* ---- notifications push ---- */
+  let pushState='off';
+  async function refreshPush(){ try{ if(!('serviceWorker' in navigator))return; const reg=await navigator.serviceWorker.getRegistration(); const sub=reg&&await reg.pushManager.getSubscription(); pushState=Notification.permission==='denied'?'denied':(sub?'on':'off') }catch(e){} }
+  async function togglePush(s){
+    try{ const reg=await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+      const cur=await reg.pushManager.getSubscription();
+      if(cur){ await cur.unsubscribe(); await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,off:true}); pushState='off'; A.toast('Notifications désactivées') }
+      else{ const perm=await Notification.requestPermission(); if(perm!=='granted'){pushState='denied';A.toast('Notifications refusées');return}
+        const key=Uint8Array.from(atob(s.ev.vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+        const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+        await A.api('/api/push',{e:code,pid:sess.pid,token:sess.token,sub:sub.toJSON()}); pushState='on'; A.toast('Notifications activées ✔') }
+    }catch(e){ A.toast('Impossible : '+(e.message||e)) }
+    $('#t-me')._s=''; if(snap)drawMe(snap);
+  }
+  /* ---- fin de soirée : tout le monde est déconnecté ---- */
+  async function bye(){
+    const b=$('#bye'); $('#app').classList.add('hidden'); $('#join').classList.add('hidden'); b.classList.remove('hidden'); b.textContent='';
+    b.append(el('div','big','🎉'),el('h1',null,tr('Merci d\'être venu !')),el('div','muted',tr('La soirée est terminée')));
+    try{ if(sess){ const r=await A.api('/api/recap?e='+code+'&pid='+sess.pid+'&t='+sess.token); const rc=r.recap; if(rc){
+      b.append(el('div','card',[el('div','tbig','🏆 '+rc.rank+' / '+rc.of),el('div',null,tr('Tes points')+' : '+rc.score)]));
+      if(rc.badges.length){const bd=el('div','badges');rc.badges.forEach(x=>bd.appendChild(el('span',null,x)));b.append(el('h3',null,tr('Tes badges')),bd)}
+      if(rc.album&&rc.album.length){const al=el('div','album');rc.album.forEach(id=>{const im=el('img');im.src='/m/'+id;im.loading='lazy';al.appendChild(im)});b.append(el('h3',null,tr('Les photos de la soirée')),al)} } } }catch(e){}
+    const q=el('button','btn ghost',tr('Quitter')); q.onclick=()=>{A.store.set(K,null);location.reload()}; b.appendChild(q);
+  }
+  /* ---- instantané ---- */
+  function onSnap(s){
+    snap=s; A.theme(s.ev.theme); document.title=s.ev.name;
+    if(s.me){$('#av').textContent=s.me.av;$('#me').textContent=s.me.name;$('#sc').textContent=s.me.score+' pts · '+s.me.rank+'/'+s.me.of; const t=$('#tm'); if(s.teamInfo){t.classList.remove('hidden');t.style.setProperty('--c',s.teamInfo.c);t.textContent=s.teamInfo.e+' '+s.teamInfo.n}else t.classList.add('hidden')}
+    A.render($('#b-game'),(s.goals||[]).slice(0,2).map(g=>({t:'goal',g})).concat(s.view||[]),ctx);
+    const ex=s.extra||{}, pb=$('#pollbox');
+    if(ex.poll){ if(!pb.firstChild){const c=el('div','pollcard');c.id='pc';pb.appendChild(c)} A.render($('#pc'),ex.poll,ctx) } else pb.textContent='';
+    A.render($('#b-sport'),[].concat(ex.boards||[],ex.tour||[],...(ex.ranks||[])),ctx);
+    A.render($('#b-duel'),s.duelBlocks||[],ctx); A.render($('#b-pred'),s.predBlocks||[],ctx);
+    drawMe(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
+    const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
+    const rb=$('#reactbar'); if(s.ev.reactions&&!rb.firstChild)EMO.forEach(e=>{const b=el('button',null,e);b.onclick=()=>act('react',{e});rb.appendChild(b)}); if(!s.ev.reactions)rb.textContent='';
+    const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize});n.className='ticker';t.appendChild(n)}}
+    A.overlays(s,{reacts:$('#reacts'),sound:false}); if(s.fx&&s.fx.name&&snap._fxv!==s.fx.seq){snap._fxv=s.fx.seq}
+  }
+  function start(){ ctx.pid=sess.pid; $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');
+    A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){$('#offline').classList.toggle('hidden',ok)},onBye:bye,onFatal(){A.store.set(K,null);location.reload()}}); }
+  applyPrefs(); refreshPush(); if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  document.addEventListener('pointerdown',()=>A.unlock(),{once:true});
+  (async function(){
+    let info=null; try{info=await A.api('/api/state?e='+code)}catch(e){document.body.innerHTML='<p style="padding:2em;text-align:center">Soirée introuvable. Vérifie le QR code.</p>';return}
+    A.theme(info.theme);
+    if(sess){ try{ await A.api('/api/rejoin',{e:code,pid:sess.pid,token:sess.token}); start(); return }catch(e){ A.store.set(K,null); sess=null } }
+    showJoin(info);
+  })();
+})();
+</script></body></html>

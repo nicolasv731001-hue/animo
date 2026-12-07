@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>Animo — Arbitre</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"></head>
+<body class="phone-body"><div class="deco"></div><div class="wrap" style="max-width:40em;margin:0 auto;padding:.8em" id="app"><p class="muted">Chargement…</p></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const e=(A.q('e')||'').toUpperCase(), k=A.q('k')||'', $=A.$, el=A.el; let S=null, who={};
+  const act=async(a,d)=>{ try{ const r=await A.api('/api/acc/act',{e,k,a,d:d||{}}); await load(); return r }catch(x){ A.toast(x.message); throw x } };
+  async function load(){ try{ S=await A.api('/api/acc/snap?e='+e+'&k='+encodeURIComponent(k)); draw() }catch(x){ $('#app').innerHTML='<div class="card">Accès invalide ou expiré. Redemande ton QR code à l\'organisateur.</div>' } }
+  const big=(t,f,c)=>{ const b=el('button','btn '+(c||''),t); b.style.cssText='padding:.9em .4em;font-size:1.05em'; b.onclick=f; return b };
+  function draw(){
+    A.theme(S.ev.theme); const box=$('#app'); if(box.contains(document.activeElement)&&/INPUT/.test(document.activeElement.tagName)){ const bs=box.querySelector('.sbw'); if(bs){bs.textContent='';A.render(bs,(S.boards||[]).slice(0,1),{role:'screen',send(){}})} return }
+    box.textContent=''; box.appendChild(el('div','card',[el('h2',null,'🧑‍⚖️ Arbitre — '+(S.refName||'')),el('div','muted small',S.ev.name+(S.tour?' · '+S.tour.name:''))]));
+    const bs=S.boards||[], b=bs.find(x=>x.mine)||null;
+    if(!b&&bs.length){ box.appendChild(el('div','card','Charge ton match sur le tableau de ton terrain pour le piloter (bouton « Charger » ci-dessous).')) }
+    if(b){ const sbw=el('div','sbw'); box.appendChild(sbw); A.render(sbw,[b],{role:'screen',send(){}});
+      const sp=b.sport||{}, bid=b.id, p=(a,d)=>act(a,Object.assign({bid},d)), who=el('input'); who.placeholder='Joueur / n° (facultatif)'; who.style.marginTop='.5em'; box.appendChild(who);
+      ['h','a'].forEach(s=>{ const T=s==='h'?b.home:b.away, c=el('div','card'); c.style.marginTop='.6em'; c.appendChild(el('h3',null,T.name+' — '+T.score));
+        const g=el('div'); g.style.cssText='display:grid;grid-template-columns:2fr 1fr;gap:.5em'; g.append(big('+1',()=>p('board.score',{side:s,d:1,who:who.value}),'ok'),big('−1',()=>p('board.score',{side:s,d:-1}),'ghost')); c.appendChild(g);
+        if(sp.mode==='race'||sp.mode==='sets'){ const g2=el('div'); g2.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:.4em;margin-top:.4em'; [2,3,5,10].forEach(n=>g2.appendChild(big('+'+n,()=>p('board.score',{side:s,d:n,who:who.value}),'ghost sm'))); c.appendChild(g2) }
+        const g3=el('div','row'); g3.style.marginTop='.4em'; if(sp.foul||sp.mode!=='sets')g3.appendChild(big('Faute ('+T.fouls+')',()=>p('board.foul',{side:s,d:1,who:who.value}),'ghost sm')); g3.append(big('🟨',()=>p('board.card',{side:s,kind:'yellow',who:who.value}),'ghost sm'),big('🟥',()=>p('board.card',{side:s,kind:'red',who:who.value}),'ghost sm')); if(sp.mode==='time')g3.appendChild(big('⛔ Excl.',()=>p('board.excl',{side:s,name:who.value}),'ghost sm')); c.appendChild(g3); box.appendChild(c) });
+      if(sp.mode==='time'){ const c=el('div','card'); c.style.marginTop='.6em'; const g=el('div'); g.style.cssText='display:grid;grid-template-columns:2fr 1fr 1fr;gap:.5em'; g.append(big(b.clock.run?'⏸ Pause':'▶ Chrono',()=>p('board.clock',{op:b.clock.run?'stop':'start'}),b.clock.run?'bad':'ok'),big('Période '+b.period+'/'+b.periods+' ▶',()=>p('board.clock',{op:'next'}),'ghost sm'),big('↺',()=>{if(confirm('Remettre le chrono à zéro ?'))p('board.clock',{op:'reset'})},'ghost sm')); c.appendChild(g); box.appendChild(c) }
+      const c2=el('div','card'); c2.style.marginTop='.6em'; c2.append(big('✔ Terminer & envoyer le score',async()=>{ try{ await p('board.finish',{}) }catch(x){ if(/Égalité/.test(x.message)){ const v=prompt('Égalité : tirs au but (ex : 4-3)','4-3'),m=/^(\d+)\D+(\d+)$/.exec(v||''); if(m&&m[1]!==m[2])await p('board.finish',{tab:[+m[1],+m[2]]}) } } },'ok')); box.appendChild(c2);
+    }
+    const mc=el('div','card'); mc.style.marginTop='.6em'; mc.appendChild(el('h3',null,'📅 Mes matchs (attribués par l\'organisateur)'));
+    ((S.tour&&S.tour.matches)||[]).forEach(m=>{ const r=el('div'); r.style.cssText='padding:.5em 0;border-top:1px solid var(--line)'; r.append(el('div',null,[el('b',null,m.h+' – '+m.a),' ',el('span','muted',(m.time||'')+(m.name?' · '+m.name:''))]));
+      const row=el('div','row'); row.style.flexWrap='wrap'; { const bb=bs.find(x=>x.fi===(m.field==null?0:m.field)); if(bb&&!(b&&b.id===bb.id&&b.matchId===m.id)){ const lb=big('→ Charger sur le tableau',()=>act('board.load',{bid:bb.id,id:m.id}),'ghost sm'); lb.style.width='100%'; row.appendChild(lb) } }
+      if(m.prop){ row.appendChild(el('span','small','Capitaine : '+m.prop.sh+'–'+m.prop.sa)); row.appendChild(big('✔ Valider',()=>act('tour.score',{id:m.id,sh:m.prop.sh,sa:m.prop.sa}),'ok sm')); row.appendChild(big('✖',()=>act('prop.reject',{id:m.id}),'ghost sm')) }
+      else { const a=el('input'),c=el('input'); [a,c].forEach(x=>{x.type='number';x.min=0;x.value=0;x.style.width='4em'}); row.append(a,el('span',null,'–'),c,big('Valider le score',async()=>{ try{ await act('tour.score',{id:m.id,sh:+a.value,sa:+c.value}) }catch(x){ if(/Égalité|tirs/i.test(x.message)){ const v=prompt('Égalité : tirs au but (ex : 4-3)','4-3'),mm=/^(\d+)\D+(\d+)$/.exec(v||''); if(mm&&mm[1]!==mm[2])await act('tour.score',{id:m.id,sh:+a.value,sa:+c.value,tab:[+mm[1],+mm[2]]}) } } },'ghost sm')) }
+      r.appendChild(row); mc.appendChild(r) }); if(!((S.tour&&S.tour.matches)||[]).length)mc.appendChild(el('div','muted','Aucun match ne t\'est attribué pour le moment.')); box.appendChild(mc);
+  }
+  load(); setInterval(load,1500);
+})();
+</script></body></html>

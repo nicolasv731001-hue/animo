@@ -1,0 +1,206 @@
+/* Animo — extras : répétition (bots), sauvegarde des médias, stockage, planning, modèles, buvette, morceaux, badges, stats. */
+const fs = require('fs');
+const path = require('path');
+const L = require('./lib');
+const C = require('./catalog');
+const { now, rnd, pick, shuffle, allPlayers, ranking } = L;
+let X = {}; // contexte injecté par server.js : { DB, ENG, GH, MEDIA_DIR, DATA_DIR, rid, smallestTeam, playerAction, mkItem, newEvent }
+const init = (c) => { X = c; };
+
+/* ---------- Répétition : faux joueurs ---------- */
+const NAMES = ['Léa', 'Hugo', 'Emma', 'Louis', 'Chloé', 'Jules', 'Manon', 'Lucas', 'Inès', 'Nathan', 'Camille', 'Théo', 'Sarah', 'Noah', 'Lola', 'Tom', 'Zoé', 'Arthur', 'Jade', 'Paul', 'Alice', 'Enzo', 'Clara', 'Max', 'Lina', 'Léo', 'Rose', 'Adam', 'Eva', 'Sam', 'Mia', 'Eliott', 'Anna', 'Gabin', 'Nina', 'Axel', 'Maya', 'Ryan', 'Lou', 'Tim'];
+const WORDS = ['chat', 'pizza', 'rouge', 'soleil', 'tour', 'roi', 'eau', 'nuit', 'trois', 'oiseau', 'musique', 'plage'];
+function addBots(ev, n) {
+  n = Math.max(1, Math.min(200, +n || 10)); let made = 0;
+  for (let i = 0; i < n && allPlayers(ev).length < 400; i++) {
+    let name = pick(NAMES); const used = new Set(allPlayers(ev).map((p) => p.name.toLowerCase())); let k = 1, base = name;
+    while (used.has(name.toLowerCase())) name = base + ' ' + (++k);
+    const p = { id: X.rid(3), token: X.rid(10), name, av: pick(C.AVATARS), team: X.smallestTeam(ev), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, bot: true };
+    ev.players[p.id] = p; made++;
+  }
+  return made;
+}
+function botActs(blocks) {
+  const out = [], r = rnd;
+  blocks.forEach((b) => {
+    const ctx = b.ctx || {};
+    if (b.t === 'options' && b.pick && b.sel == null && b.items.length) out.push({ a: b.send, d: Object.assign({}, ctx, { i: r(b.items.length) }) });
+    else if (b.t === 'input' && !b.sent) out.push({ a: b.send, d: Object.assign({}, ctx, { text: pick(WORDS), n: r(100) }) });
+    else if (b.t === 'order' && !b.sent) out.push({ a: b.send, d: { order: shuffle(b.items.map((_, i) => i)) } });
+    else if (b.t === 'btns' && b.items.length) { const it = pick(b.items); out.push({ a: it.send || b.send, d: Object.assign({}, ctx, it.ctx || {}, it.d || { id: it.id }) }); }
+    else if (b.t === 'pick' && b.players.length) out.push({ a: b.send, d: { id: pick(b.players).id } });
+    else if (b.t === 'grid' && b.act) { const c = b.cells.filter((x) => x.st === 'down'); if (c.length) out.push({ a: b.send, d: Object.assign({}, ctx, { i: pick(c).k }) }); }
+    else if (b.t === 'keys' && b.act) out.push({ a: b.send, d: { l: 'AEIRSTNOLUCDMP'[r(14)] } });
+    else if (b.t === 'tap' && !b.done) out.push({ a: b.send, d: { n: 20 + r(30), ms: 10000 + r(500) } });
+    else if (b.t === 'form' && !b.sent) out.push({ a: b.send, d: Object.assign({}, ctx, { a: b.fields.map(() => pick(WORDS)) }) });
+    else if (b.t === 'gallery' && b.pick) { const it = b.items.filter((x) => !x.own); if (it.length) out.push({ a: b.send, d: { k: pick(it).k } }); }
+    else if (b.t === 'survey' && !b.sent) out.push({ a: 'survey', d: { a: b.qs.map(() => String(3 + r(3))) } });
+  });
+  return out;
+}
+function botTick(ev, t) {
+  const bots = allPlayers(ev).filter((p) => p.bot); if (!bots.length) return false;
+  bots.forEach((p) => { p.seen = t; });
+  const cur = ev.live.cur; if (!cur || t - (ev._botT || 0) < 1400) return false; ev._botT = t;
+  let any = false;
+  bots.forEach((p) => {
+    if (rnd(100) > 38) return;
+    if (ev.settings.invite && cur.optin[p.id] == null) cur.optin[p.id] = true;
+    try {
+      const v = X.ENG[cur.mode].view(ev, cur.st, 'player', p.id);
+      botActs(v).slice(0, 2).forEach((x) => { X.playerAction(ev, p, x.a, x.d); any = true; });
+    } catch (e) { /* un jeu peut refuser */ }
+  });
+  return any;
+}
+function endRehearsal(ev) {
+  Object.keys(ev.players).forEach((id) => { if (ev.players[id].bot) delete ev.players[id]; });
+  allPlayers(ev).forEach((p) => { p.score = 0; }); ev.teamPts = {}; ev.log = []; ev.hist = []; ev.program.forEach((x) => { x.done = false; });
+  if (ev.status === 'live') ev.status = 'prep'; ev.live.lobby = 'join';
+}
+
+/* ---------- Sauvegarde des médias sur GitHub (facultatif, mêmes variables GH_*) ---------- */
+let q = Promise.resolve();
+const ghOn = () => !!(X.GH && X.GH.tok && X.GH.repo);
+const mediaPath = (id) => (path.posix.dirname(X.GH.file || 'backup/x.json') + '/media/' + id);
+function ghApi(p, method, body) {
+  return fetch('https://api.github.com/repos/' + X.GH.repo + '/contents/' + p + (method === 'GET' ? '?ref=' + X.GH.branch : ''), { method, headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' }, body: body ? JSON.stringify(body) : undefined });
+}
+function mediaPush(id) {
+  if (!ghOn() || !X.DB.media[id]) return;
+  q = q.then(async () => {
+    try {
+      const m = X.DB.media[id], f = path.join(X.MEDIA_DIR, id); if (m.bk || !fs.existsSync(f) || m.size > 4e6) return;
+      const g = await ghApi(mediaPath(id), 'GET'); const sha = g.ok ? (await g.json()).sha : undefined;
+      const r = await ghApi(mediaPath(id), 'PUT', { message: 'media ' + id, content: fs.readFileSync(f).toString('base64'), branch: X.GH.branch, sha });
+      if (r.ok) { m.bk = 1; X.save(); }
+    } catch (e) { /* réessayé au prochain démarrage */ }
+  });
+}
+async function mediaRestore() {
+  if (!ghOn()) return;
+  for (const [id, m] of Object.entries(X.DB.media)) {
+    const f = path.join(X.MEDIA_DIR, id);
+    if (fs.existsSync(f)) { if (!m.bk) mediaPush(id); continue; }
+    try { const r = await fetch('https://api.github.com/repos/' + X.GH.repo + '/contents/' + mediaPath(id) + '?ref=' + X.GH.branch, { headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github.raw' } }); if (r.ok) { fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); m.bk = 1; } } catch (e) { /* */ }
+  }
+}
+function storage() {
+  let mounted = false; try { mounted = fs.statSync(X.DATA_DIR).dev !== fs.statSync('/').dev; } catch (e) { /* */ }
+  const ms = Object.values(X.DB.media), bytes = ms.reduce((a, m) => a + (m.size || 0), 0), saved = ms.filter((m) => m.bk).length;
+  const gh = ghOn(); let warn = null;
+  if (!mounted && !gh) warn = 'Le stockage ne semble pas permanent : à chaque redémarrage de Render, les photos, sons et logos seront perdus. Ajoute un disque Render (DATA_DIR=/data) ou configure GH_TOKEN et GH_REPO pour la sauvegarde GitHub.';
+  else if (!mounted && gh) warn = 'Pas de disque permanent : tes médias sont restaurés depuis GitHub au redémarrage (' + saved + '/' + ms.length + ' sauvegardés, 4 Mo max chacun).';
+  return { dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn };
+}
+
+/* ---------- Planning de soirée ---------- */
+const defMins = (it) => { if (it.mins > 0) return +it.mins; if (it.kind === 'anim') return it.key === 'break' ? (+(it.cfg && it.cfg.minutes) || 15) : it.key === 'finale' ? 5 : 4; const g = C.GAMES.find((x) => x.key === it.key); return g ? 6 + (g.lvl || 1) * 2 : 8; };
+function planHost(ev, a, d) {
+  if (a === 'plan.set') { if (/^\d{1,2}:\d{2}$/.test(String(d.startAt || ''))) ev.settings.startAt = d.startAt; else if (d.startAt === '') ev.settings.startAt = ''; return { ok: true }; }
+  if (a === 'plan.mins') { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Introuvable' }; it.mins = Math.max(1, Math.min(180, +d.mins || 8)); return { ok: true }; }
+  if (a === 'plan.rebase') { // le prochain jeu non joué (ou en cours) démarre maintenant : startAt est recalculé
+    const nm = Math.round(+d.nowMin); if (!(nm >= 0 && nm < 1440)) return { err: 'Heure invalide' };
+    let acc = 0; const first = ev.program.findIndex((x) => x.on && !x.done || (ev.live.cur && ev.live.cur.itemId === x.id));
+    ev.program.forEach((x, i) => { if (i < first && x.on) acc += defMins(x); });
+    const t = nm - acc; ev.settings.startAt = String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((t % 60) + 60) % 60).padStart(2, '0'); return { ok: true };
+  }
+  return { err: 'Action inconnue' };
+}
+
+/* ---------- Modèles de soirées ---------- */
+const TPL = [
+  { id: 'mariage', name: 'Mariage', emoji: '💍', theme: 'mariage', teams: 2, desc: 'Quiz sur les mariés, photos bébé, qui est-ce, prono, finale.', items: [['anim', 'predictions', 4], ['game', 'maries', 8], ['game', 'photobebe', 8], ['game', 'quidenous', 8], ['game', 'quiestce', 8], ['anim', 'break', 20], ['game', 'karaokebattle', 10], ['game', 'memereponse', 8], ['anim', 'raffle', 5], ['anim', 'finale', 5]] },
+  { id: 'anniversaire', name: 'Anniversaire', emoji: '🎂', theme: 'anniv', teams: 0, desc: 'Ambiance fête : quiz, blind test, défis, tombola.', items: [['game', 'quiz', 10], ['game', 'blindtest', 10], ['game', 'tapotage', 5], ['game', 'chaises', 6], ['game', 'actionverite', 8], ['anim', 'break', 15], ['game', 'karaoke', 10], ['anim', 'raffle', 5], ['anim', 'finale', 5]] },
+  { id: 'entreprise', name: 'Soirée d\'entreprise', emoji: '🏢', theme: 'elegant', teams: 4, desc: 'Esprit d\'équipe : quiz, duels, enchères, enquête de satisfaction.', items: [['game', 'quiz', 12], ['game', 'tupreferes', 6], ['game', 'majorite', 6], ['game', 'timesup', 12], ['game', 'encheres', 8], ['anim', 'break', 20], ['game', 'petitbac', 8], ['anim', 'survey', 4], ['anim', 'sponsors', 3], ['anim', 'finale', 5]] },
+  { id: 'famille', name: 'Famille & enfants', emoji: '👨‍👩‍👧‍👦', theme: 'kids', teams: 2, desc: 'Jeux simples et rigolos pour tous les âges.', items: [['game', 'vraifaux', 6], ['game', 'dessine', 10], ['game', 'mime', 8], ['game', 'memorysoiree', 8], ['game', 'chaises', 6], ['anim', 'break', 15], ['game', 'devinequi', 8], ['anim', 'wheel', 5], ['anim', 'finale', 5]] },
+  { id: 'sport', name: 'Tournoi sportif', emoji: '🏆', theme: 'foot', teams: 0, desc: 'Tournoi + tableaux de marque + pronostics, avec jeux entre les matchs.', items: [['anim', 'predictions', 4], ['anim', 'tournament', 30], ['anim', 'scoreboard', 30], ['game', 'quiz', 8], ['anim', 'break', 15], ['anim', 'finale', 5]] },
+  { id: 'soiree-jeux', name: 'Grande soirée jeux', emoji: '🎲', theme: 'neon', teams: 3, desc: 'Un mélange de tout : votes, musique, défis et duels.', items: [['game', 'quiz', 10], ['game', 'bluff', 8], ['game', 'blindtest', 10], ['game', 'imposteur', 8], ['game', 'dessine', 10], ['anim', 'break', 15], ['game', 'loup', 15], ['game', 'bombe', 6], ['anim', 'daily', 2], ['anim', 'finale', 5]] }
+];
+function templates() { return TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) })); }
+function fromTemplate(id, name) {
+  const t = TPL.find((x) => x.id === id); if (!t) return null;
+  const ev = X.newEvent(name || t.name, t.theme);
+  ev.program = t.items.map(([kind, key, mins]) => { const it = X.mkItem(kind, key); if (it) it.mins = mins; return it; }).filter(Boolean);
+  ev.settings.teams = t.teams; return ev;
+}
+
+/* ---------- Buvette : ventes et bons ---------- */
+function barHost(ev, a, d) {
+  const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] });
+  if (a === 'bar.item') { const name = String(d.name || '').trim().slice(0, 30), price = Math.max(0, +d.price || 0); if (!name) return { err: 'Nom requis' }; if (d.id) { const it = b.items.find((x) => x.id === d.id); if (it) { it.name = name; it.price = price; } } else b.items.push({ id: X.rid(3), name, price, emoji: String(d.emoji || '').slice(0, 4) }); return { ok: true }; }
+  if (a === 'bar.itemDel') { b.items = b.items.filter((x) => x.id !== d.id); return { ok: true }; }
+  if (a === 'bar.sell') { const it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' }; b.sales.push({ id: X.rid(3), t: now(), item: it.id, name: it.name, price: it.price, qty: Math.max(1, Math.min(50, +d.qty || 1)), pay: d.pay === 'bon' ? 'bon' : 'cash' }); if (b.sales.length > 5000) b.sales.shift(); return { ok: true }; }
+  if (a === 'bar.undo') { b.sales.pop(); return { ok: true }; }
+  if (a === 'bar.vouchers') { const n = Math.max(1, Math.min(200, +d.n || 1)), label = String(d.label || 'Consommation offerte').slice(0, 40); const made = []; for (let i = 0; i < n; i++) { let code; do { code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rnd(32)]).join(''); } while (b.vouchers.some((v) => v.code === code)); b.vouchers.push({ code, label, used: 0 }); made.push(code); } return { ok: true, made }; }
+  if (a === 'bar.redeem') { const v = b.vouchers.find((x) => x.code === String(d.code || '').trim().toUpperCase()); if (!v) return { err: 'Bon inconnu' }; if (v.used) return { err: 'Bon déjà utilisé (' + new Date(v.used).toLocaleTimeString('fr-FR') + ')' }; v.used = now(); return { ok: true, label: v.label }; }
+  if (a === 'bar.voucherDel') { b.vouchers = b.vouchers.filter((x) => x.code !== d.code); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+
+/* ---------- Bibliothèque de morceaux ---------- */
+function trkHost(ev, a, d) {
+  ev.tracks = ev.tracks || [];
+  if (a === 'trk.add') { const src = String(d.src || ''); if (!/^\/m\/[a-z0-9]+$/i.test(src)) return { err: 'Fichier invalide' }; ev.tracks.push({ id: X.rid(3), name: String(d.name || 'Morceau').replace(/\.[a-z0-9]+$/i, '').slice(0, 60), src }); if (ev.tracks.length > 300) ev.tracks.shift(); return { ok: true }; }
+  if (a === 'trk.del') { ev.tracks = ev.tracks.filter((x) => x.id !== d.id); return { ok: true }; }
+  if (a === 'trk.rename') { const t = ev.tracks.find((x) => x.id === d.id); if (t) t.name = String(d.name || '').slice(0, 60); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+
+/* ---------- Badges, récap, stats de soirée ---------- */
+function stats(ev) {
+  const by = {}; (ev.log || []).forEach((l) => { if (!l.pid) return; const s = by[l.pid] || (by[l.pid] = { n: 0, pts: 0, max: 0, games: new Set(), duel: 0, prono: 0 }); if (l.pts > 0) { s.n++; s.max = Math.max(s.max, l.pts); } s.pts += l.pts; if (l.g) s.games.add(l.g); if (/duel/i.test(l.why)) s.duel += l.pts > 0 ? 1 : 0; if (/pronostic/i.test(l.why)) s.prono++; });
+  return by;
+}
+function badges(ev) {
+  const st = stats(ev), rk = ranking(ev), out = {}, add = (pid, b) => { (out[pid] = out[pid] || []).push(b); };
+  const top = (fn, min) => { let best = null, bv = min - 1; Object.entries(st).forEach(([pid, s]) => { if (!ev.players[pid] || ev.players[pid].kicked) return; const v = fn(s, pid); if (v > bv) { bv = v; best = pid; } }); return best; };
+  rk.slice(0, 3).forEach((p, i) => { if (p.score > 0) add(p.id, ['🥇 Champion', '🥈 Vice-champion', '🥉 Sur le podium'][i]); });
+  const m = top((s) => s.max, 2); if (m) add(m, '💥 Plus gros coup');
+  const n = top((s) => s.n, 3); if (n) add(n, '🎯 Le plus précis');
+  const g = top((s) => s.games.size, 3); if (g) add(g, '🦋 Touche-à-tout');
+  const d = top((s) => s.duel, 1); if (d) add(d, '🥊 Roi des duels');
+  const pr = top((s) => s.prono, 1); if (pr) add(pr, '🔮 Voyant');
+  const ph = {}; (ev.photos || []).forEach((x) => { ph[x.pid] = (ph[x.pid] || 0) + 1; }); const pp = Object.entries(ph).sort((a, b) => b[1] - a[1])[0]; if (pp && pp[1] >= 2) add(pp[0], '📸 Photographe');
+  const rc = {}; Object.values(ev.players).forEach((p) => { if (p.nReact > 4) rc[p.id] = p.nReact; }); const rr = Object.entries(rc).sort((a, b) => b[1] - a[1])[0]; if (rr) add(rr[0], '🎉 Ambianceur');
+  return out;
+}
+function recap(ev, pid) {
+  const p = ev.players[pid]; if (!p) return null; const rk = ranking(ev), i = rk.findIndex((x) => x.id === pid), st = stats(ev)[pid] || { n: 0, games: new Set(), max: 0 };
+  return { rank: i + 1, of: rk.length, score: p.score || 0, badges: (badges(ev)[pid] || []), games: st.games.size, wins: st.n, best: st.max, album: ev.status === 'ended' ? (ev.photos || []).slice(-60).map((x) => x.id) : [] };
+}
+function onEnd(ev, cur) {
+  const ps = allPlayers(ev).filter((p) => !p.bot || true), on = ps.filter(L.isOnline).length, act = Object.keys(cur.actors || {}).length;
+  (ev.hist = ev.hist || []).push({ title: cur.title, emoji: cur.emoji, kind: cur.kind, t: cur.startedAt, secs: Math.round((now() - cur.startedAt) / 1000), actors: act, online: on });
+  if (ev.hist.length > 300) ev.hist.shift();
+}
+function partyStats(ev) {
+  const h = ev.hist || [], tot = allPlayers(ev).length;
+  const rows = h.map((x) => ({ title: x.title, emoji: x.emoji, secs: x.secs, actors: x.actors, online: x.online, part: x.online ? Math.min(100, Math.round(x.actors / x.online * 100)) : 0 }));
+  const gamesOnly = rows.filter((r) => r.actors > 0); const avgPart = gamesOnly.length ? Math.round(gamesOnly.reduce((a, r) => a + r.part, 0) / gamesOnly.length) : 0;
+  const best = gamesOnly.slice().sort((a, b) => b.part - a.part)[0], longest = rows.slice().sort((a, b) => b.secs - a.secs)[0];
+  const gains = {}; (ev.log || []).forEach((l) => { if (l.g) gains[l.g] = (gains[l.g] || 0) + Math.max(0, l.pts); });
+  return { players: tot, games: rows.length, avgPart, best: best && best.title, longest: longest && longest.title, rows, reacts: Object.values(ev.players).reduce((a, p) => a + (p.nReact || 0), 0), photos: (ev.photos || []).length, bar: ev.bar ? { sales: ev.bar.sales.reduce((a, s) => a + s.qty, 0), total: ev.bar.sales.filter((s) => s.pay === 'cash').reduce((a, s) => a + s.qty * s.price, 0) } : null };
+}
+
+/* ---------- Routage des actions animateur ---------- */
+function host(ev, a, d, sess) {
+  const isHost = sess.role === 'host';
+  if (/^bar\./.test(a)) return barHost(ev, a, d);
+  if (/^trk\./.test(a)) return trkHost(ev, a, d);
+  if (a === 'plan.rebase') return planHost(ev, a, d);
+  if (!isHost) return { err: 'Droit insuffisant (animateur uniquement)' };
+  if (/^plan\./.test(a)) return planHost(ev, a, d);
+  if (a === 'bots.add') return { ok: true, n: addBots(ev, d.n) };
+  if (a === 'bots.clear') { Object.keys(ev.players).forEach((id) => { if (ev.players[id].bot) delete ev.players[id]; }); return { ok: true }; }
+  if (a === 'rehearsal.end') { if (ev.live.cur) { ev.live.closeReq = true; } endRehearsal(ev); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
+function hostData(ev) {
+  return {
+    bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
+    mins: Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    stats: partyStats(ev), badges: badges(ev)
+  };
+}
+module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaRestore, recap, onEnd, defMins, badges, partyStats };

@@ -1,0 +1,130 @@
+/* Animo — régie : direct, programme, réglages, résultats */
+(function () {
+  'use strict';
+  const { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, modalOpen } = window._H;
+  const C = window.CATALOG, V = window._V, G = () => window._H;
+  const SNAP = () => window._H.SNAP, EVD = () => window._H.EVD, CODE = () => window._H.CODE, ro = () => window._H.ro();
+  const lvlTxt = (n) => '●'.repeat(n || 1) + '○'.repeat(4 - (n || 1));
+  const sect = (title, ...kids) => { const s = el('div', 'card sec'); s.appendChild(el('h3', null, title)); kids.forEach((k) => k && s.appendChild(k)); return s; };
+  const row = (...k) => { const r = el('div', 'row'); k.forEach((x) => x && r.appendChild(x)); return r; };
+  const defOf = (it) => (it.kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === it.key);
+
+  /* ---------- sélecteur du catalogue ---------- */
+  function pickGame(cb) {
+    modal('Choisir un jeu ou une animation', (box, close) => {
+      let cat = C.CATS[0].id; const q = el('input'); q.placeholder = '🔎 Rechercher…'; const tabs = el('div', 'tabbar'), grid = el('div'); grid.style.cssText = 'display:grid;gap:.5em;grid-template-columns:repeat(auto-fill,minmax(16em,1fr))';
+      const cats = C.CATS.concat([{ id: 'anim', name: 'Animations', emoji: '🎁' }]);
+      const draw = () => {
+        tabs.textContent = ''; cats.forEach((c) => { const b = el('button', c.id === cat && !q.value ? 'on' : '', c.emoji + ' ' + c.name); b.onclick = () => { cat = c.id; q.value = ''; draw(); }; tabs.appendChild(b); });
+        grid.textContent = ''; const s = q.value.trim().toLowerCase();
+        const items = s ? C.GAMES.map((g) => ({ g, kind: 'game' })).concat(C.ANIMS.map((g) => ({ g, kind: 'anim' }))).filter((x) => (x.g.name + ' ' + x.g.desc).toLowerCase().includes(s)) : cat === 'anim' ? C.ANIMS.map((g) => ({ g, kind: 'anim' })) : C.GAMES.filter((g) => g.cat === cat).map((g) => ({ g, kind: 'game' }));
+        items.forEach(({ g, kind }) => { const b = el('button', 'gcard'); b.type = 'button'; b.append(el('span', 'e', g.emoji), el('span', null, [el('b', null, g.name + ' '), kind === 'game' ? el('span', 'lvl', lvlTxt(g.lvl)) : '', el('small', null, g.desc || '')])); b.onclick = () => { close(); cb(kind, g.key); }; grid.appendChild(b); });
+      };
+      q.oninput = draw; box.append(q, tabs, grid); draw();
+    });
+  }
+
+  /* ---------- éditeur de champs (manches / réglages) ---------- */
+  function fieldNode(f, obj, redraw) {
+    const v = obj[f.k]; let n;
+    if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; n.oninput = () => { obj[f.k] = n.value; }; }
+    else if (f.t === 'area') { n = el('textarea'); n.rows = 6; n.value = v || ''; n.oninput = () => { obj[f.k] = n.value; }; }
+    else if (f.t === 'list') { n = el('textarea'); n.rows = Math.min(8, Math.max(3, (v || []).length + 1)); n.value = (v || []).join('\n'); n.oninput = () => { obj[f.k] = n.value.split('\n').map((x) => x.trim()).filter(Boolean); if (redraw && f.k === 'opts') redraw(); }; if (redraw && f.k === 'opts') n.onchange = redraw; }
+    else if (f.t === 'num') { n = el('input'); n.type = 'number'; n.step = 'any'; n.value = v == null ? (f.d != null ? f.d : '') : v; n.oninput = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
+    else if (f.t === 'bool') { n = el('input'); n.type = 'checkbox'; n.style.width = 'auto'; n.checked = v == null ? !!f.d : !!v; n.onchange = () => { obj[f.k] = n.checked; }; }
+    else if (f.t === 'sel') { n = el('select'); f.o.forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); const cur = f.v ? f.v.indexOf(v) : v; n.value = cur >= 0 && cur != null ? cur : 0; if (v == null) obj[f.k] = f.v ? f.v[0] : 0; n.onchange = () => { obj[f.k] = f.v ? f.v[+n.value] : +n.value; }; }
+    else if (f.t === 'pick') { n = el('select'); (obj[f.of] || []).forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); if (f.opt) { const o = el('option', null, '— au choix de l\'animateur —'); o.value = ''; n.insertBefore(o, n.firstChild); } n.value = v == null ? (f.opt ? '' : 0) : v; if (v == null && !f.opt) obj[f.k] = 0; n.onchange = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
+    else if (f.t === 'img' || f.t === 'audio') {
+      n = el('div', 'row'); const show = () => { n.textContent = ''; if (obj[f.k]) { if (f.t === 'img') { const i = el('img'); i.src = obj[f.k]; i.style.cssText = 'height:3.5em;border-radius:.5em'; n.appendChild(i); } else { const a = el('audio'); a.controls = true; a.src = obj[f.k]; a.style.height = '2.2em'; n.appendChild(a); } n.appendChild(btn('✕', () => { obj[f.k] = undefined; show(); }, 'ghost sm')); }
+        if (f.t === 'audio' && ((SNAP().host.x || {}).tracks || []).length) { const tl = el('select'); tl.appendChild(Object.assign(el('option', null, '📚 Ma bibliothèque…'), { value: '' })); SNAP().host.x.tracks.forEach((t) => tl.appendChild(Object.assign(el('option', null, t.name), { value: t.src }))); tl.onchange = () => { if (tl.value) { obj[f.k] = tl.value; show(); } }; n.appendChild(tl); }
+        n.appendChild(filePick(obj[f.k] ? 'Changer' : (f.t === 'img' ? '🖼 Choisir une image' : '🎵 Choisir un fichier audio'), f.t === 'img' ? 'image/*' : 'audio/*', async (file) => { const r = f.t === 'img' ? await uploadImg(file) : await A.upload(file, { kind: 'host', e: CODE() }); obj[f.k] = r.src; show(); })); };
+      show();
+    } else n = el('input');
+    return field(f.l + (f.opt ? ' (facultatif)' : ''), n);
+  }
+  /* ---------- import CSV (tableur) ---------- */
+  function parseCSV(txt) {
+    const sep = (txt.split('\n')[0].match(/;/g) || []).length >= (txt.split('\n')[0].match(/,/g) || []).length ? ';' : ',', rows = []; let r = [], c = '', q = false;
+    txt = txt.replace(/^\uFEFF/, '').replace(/\r/g, '');
+    for (let i = 0; i < txt.length; i++) { const ch = txt[i]; if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; } else if (ch === '"') q = true; else if (ch === sep) { r.push(c); c = ''; } else if (ch === '\n') { r.push(c); rows.push(r); r = []; c = ''; } else c += ch; }
+    if (c || r.length) { r.push(c); rows.push(r); } return rows.filter((x) => x.some((y) => y.trim()));
+  }
+  const nrm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  function csvModel(schema, def) {
+    const f = schema.filter((x) => x.t !== 'img' && x.t !== 'audio'), q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+    const ex = f.map((x) => x.t === 'list' ? 'Choix 1|Choix 2|Choix 3|Choix 4' : x.t === 'pick' ? '1' : x.t === 'num' ? '10' : x.t === 'bool' ? 'oui' : 'Exemple');
+    const b = new Blob(['\uFEFF' + f.map((x) => q(x.l)).join(';') + '\n' + ex.map(q).join(';') + '\n'], { type: 'text/csv' }), a = el('a'); a.href = URL.createObjectURL(b); a.download = 'modele-' + def.key + '.csv'; a.click();
+  }
+  function csvImport(schema, it, draw) {
+    const inp = el('input'); inp.type = 'file'; inp.accept = '.csv,.txt,text/csv'; inp.onchange = async () => {
+      if (!inp.files[0]) return; const rows = parseCSV(await inp.files[0].text()); if (!rows.length) { A.toast('Fichier vide'); return; }
+      const f = schema.filter((x) => x.t !== 'img' && x.t !== 'audio'), hd = rows[0].map(nrm), byHeader = f.map((x) => hd.findIndex((h) => h && (h === nrm(x.l) || h === nrm(x.k))));
+      const hasHeader = byHeader.some((i) => i >= 0), cols = hasHeader ? byHeader : f.map((_, i) => i), data = hasHeader ? rows.slice(1) : rows; let n = 0;
+      data.forEach((row) => {
+        const o = {}; f.forEach((x, k) => { const raw = cols[k] >= 0 && cols[k] != null ? (row[cols[k]] || '').trim() : ''; if (raw === '') return;
+          if (x.t === 'list') o[x.k] = raw.split(/\s*[|\n]\s*/).filter(Boolean); else if (x.t === 'num') { const v = parseFloat(raw.replace(',', '.')); if (!isNaN(v)) o[x.k] = v; } else if (x.t === 'bool') o[x.k] = /^(1|oui|vrai|true|x|yes)$/i.test(raw); else if (x.t === 'pick' || x.t === 'sel') o[x.k] = raw; else o[x.k] = raw; });
+        f.forEach((x) => { if (x.t === 'pick' && o[x.k] != null) { const opts = o[x.of] || []; let i = opts.findIndex((p) => nrm(p) === nrm(o[x.k])); if (i < 0) { const m = /^\d+$/.test(String(o[x.k])) ? +o[x.k] - 1 : 'abcdefgh'.indexOf(String(o[x.k]).toLowerCase()); i = m >= 0 && m < opts.length ? m : 0; } o[x.k] = i; } if (x.t === 'sel' && o[x.k] != null) { const i = x.o.findIndex((l) => nrm(l) === nrm(o[x.k])); o[x.k] = i >= 0 ? (x.v ? x.v[i] : i) : (x.v ? x.v[0] : 0); } });
+        if (Object.keys(o).length) { it.rounds.push(o); n++; } });
+      draw(); A.toast(n + ' ligne(s) importée(s)');
+    }; inp.click();
+  }
+  function itemEditor(it, save) {
+    const def = defOf(it); if (!def) return; const schema = C.SCHEMAS[def.schema] || [];
+    modal(def.emoji + ' ' + def.name, (box, close) => {
+      box.append(field('Titre affiché', Object.assign(input('t' + it.id, '', { v: it.title }), { oninput() { it.title = this.value; } })));
+      const cf = (def.cfgf || []); if (cf.length) { const c = el('div', 'edit'); c.append(el('h3', null, 'Réglages')); cf.forEach((f) => c.appendChild(fieldNode(f, it.cfg))); box.appendChild(c); }
+      if (schema.length) {
+        const rw = el('div'); const draw = () => {
+          rw.textContent = ''; rw.append(el('h3', null, 'Contenu (' + it.rounds.length + ')'));
+          it.rounds.forEach((r, i) => { const c = el('div', 'rcard'); const h = el('div', 'rh'); h.append(el('span', null, (def.schema === 'steps' ? 'Étape ' : '#') + (i + 1)), row(btn('↑', () => { if (i) { [it.rounds[i - 1], it.rounds[i]] = [it.rounds[i], it.rounds[i - 1]]; draw(); } }, 'ghost sm'), btn('⎘', () => { it.rounds.splice(i + 1, 0, JSON.parse(JSON.stringify(r))); draw(); }, 'ghost sm'), btn('🗑', () => { it.rounds.splice(i, 1); draw(); }, 'danger sm'))); c.appendChild(h);
+            const sub = el('div'); const redraw = () => { sub.textContent = ''; schema.forEach((f) => sub.appendChild(fieldNode(f, r, redraw))); }; redraw(); c.appendChild(sub); rw.appendChild(c); });
+          rw.appendChild(row(btn('➕ Ajouter', () => { it.rounds.push({}); draw(); }), btn('📥 Importer un tableur (CSV)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm')));
+        }; draw(); box.appendChild(rw);
+      }
+      box.appendChild(row(btn('✔ Enregistrer', async () => { await save(); close(); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.')));
+    });
+  }
+
+  /* ---------- Programme ---------- */
+  async function saveProg() { await A.api('/api/event', { e: CODE(), patch: { program: EVD().program } }); window._H.paint(true); }
+  async function saveSponsors() { await A.api('/api/event', { e: CODE(), patch: { sponsors: EVD().sponsors } }); A.toast('Sponsors enregistrés'); }
+  V.prog = (root) => {
+    if (ro()) { root.append(el('div', 'card', 'Seul l\'animateur peut modifier le programme.')); return; }
+    const E = EVD(), p = E.program, list = el('div');
+    const add = (kind, key) => { const mk = (window.CATALOG.GAMES.concat(window.CATALOG.ANIMS)).find((x) => x.key === key && (kind === 'anim' ? window.CATALOG.ANIMS.includes(x) : window.CATALOG.GAMES.includes(x))); const it = { id: Math.random().toString(36).slice(2, 6), kind, key, title: mk.name, cfg: JSON.parse(JSON.stringify(mk.cfg || {})), rounds: JSON.parse(JSON.stringify(mk.sample || [])), on: true, auto: true, done: false }; p.push(it); saveProg(); };
+    p.forEach((it, i) => { const def = defOf(it) || {}; const r = el('div', 'pi' + (it.done ? ' done' : '')); r.append(el('span', null, def.emoji || '❓'), el('span', 't', it.title + (def.lvl ? '  ' + lvlTxt(def.lvl) : '')), el('span', 'small muted', (it.rounds || []).length ? it.rounds.length + ' manche(s)' : ''),
+      btn(it.on ? '✔ actif' : '⏸ off', () => { it.on = !it.on; saveProg(); }, 'ghost sm'), btn('↑', () => { if (i) { [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveProg(); } }, 'ghost sm'), btn('↓', () => { if (i < p.length - 1) { [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveProg(); } }, 'ghost sm'), btn('✏️', () => itemEditor(it, saveProg), 'sm'), btn('🗑', () => { p.splice(i, 1); saveProg(); }, 'danger sm')); list.appendChild(r); });
+    if (!p.length) list.appendChild(el('div', 'muted', 'Programme vide : ajoute des jeux ci-dessous.'));
+    root.appendChild(sect('📋 Programme de la soirée (' + p.length + ')', list, row(btn('➕ Ajouter un jeu / une animation', () => pickGame(add)), btn('Tout remettre « à faire »', () => { p.forEach((x) => { x.done = false; }); saveProg(); }, 'ghost sm'))));
+    // sponsors
+    const sp = E.sponsors, sl = el('div');
+    sp.forEach((s, i) => { const r = el('div', 'edit'), nm = el('input'), tx = el('input'); nm.placeholder = 'Nom du sponsor'; nm.value = s.name || ''; nm.oninput = () => { s.name = nm.value; }; tx.placeholder = 'Texte défilant (ex : Merci à Pizza Luigi !)'; tx.value = s.text || ''; tx.oninput = () => { s.text = tx.value; };
+      const lg = el('span'); const shw = () => { lg.textContent = ''; if (s.img) { const im = el('img'); im.src = '/m/' + s.img; im.style.cssText = 'height:2.6em;background:#fff;border-radius:.4em;padding:.1em'; lg.appendChild(im); } }; shw();
+      r.append(row(nm, lg, filePick(s.img ? 'Changer le logo' : '🖼 Logo', 'image/*', async (f) => { const x = await uploadImg(f, 'sponsor'); s.img = x.id; shw(); }), btn('🗑', () => { sp.splice(i, 1); window._H.paint(true); }, 'danger sm')), tx); sl.appendChild(r); });
+    root.appendChild(sect('🤝 Sponsors (logos sur l\'écran + texte défilant)', sl, row(btn('➕ Ajouter un sponsor', () => { sp.push({ id: Math.random().toString(36).slice(2, 5), name: '', text: '', img: '' }); window._H.paint(true); }), btn('💾 Enregistrer les sponsors', saveSponsors, 'ok'))));
+  };
+
+  /* ---------- Réglages de la soirée ---------- */
+  V.setup = (root) => {
+    const E = EVD(), S = SNAP().host, st = S.settings;
+    const nm = input('evn', 'Nom', { v: E.name }); root.appendChild(sect('Nom', row(nm, btn('Renommer', async () => { await A.api('/api/event', { e: CODE(), patch: { name: nm.value } }); E.name = nm.value; A.toast('Nom modifié'); }))));
+    const g = el('div', 'themes'); C.THEMES.forEach((t) => { const x = el('div', 'th' + (t.id === SNAP().ev.theme ? ' on' : '')); x.style.cssText = '--b:' + (/#[0-9a-f]{6}/i.exec(t.v.bg) || ['#333'])[0] + ';--f:' + t.v.fg; x.textContent = t.emoji + ' ' + t.name; x.onclick = () => H('theme', { id: t.id }); g.appendChild(x); }); root.appendChild(sect('🎨 Thème', g));
+    const tg = (k, l) => { const w = el('label', 'row'), c = el('input'); c.type = 'checkbox'; c.style.width = 'auto'; c.checked = st[k] !== false && !!st[k] || (k !== 'invite' && st[k] === undefined); c.onchange = () => H('settings', { patch: { [k]: c.checked } }); w.append(c, el('span', null, l)); return w; };
+    const tm = select('teams', [0, 2, 3, 4, 5, 6].map((n) => [String(n), n ? n + ' équipes' : 'Pas d\'équipes']), { v: String(st.teams || 0), on: (v) => H('settings', { patch: { teams: +v } }) });
+    root.appendChild(sect('⚙️ Réglages', tg('joinOpen', 'Inscriptions ouvertes'), tg('ambient', '📺 Projection salle : classement, objectifs, prochain jeu et photos défilent seuls entre les jeux'), tg('reactions', 'Réactions des invités (👏❤️🔥…)'), tg('messages', 'Messages des invités sur l\'écran'), tg('photos', 'Photos des invités (bébé, enfance…)'), tg('duels', 'Coin des duels'), tg('invite', 'Invitation à chaque jeu (les invités choisissent de jouer)'), tg('fx', 'Sons de l\'écran'), field('Équipes', tm)));
+    const url = location.origin + '/play.html?e=' + CODE(), scr = location.origin + '/screen.html?e=' + CODE(), q = el('div', 'qr'); q.style.cssText = 'width:12em;background:#fff;padding:.4em;border-radius:.6em'; A.qr(q, url);
+    root.appendChild(sect('🔗 Liens & QR code', row(q, el('div', 'grow', [el('div', null, 'Code : '), el('b', null, CODE()), el('div', 'small muted', url), row(btn('Copier le lien invités', () => copy(url), 'sm'), btn('Copier le lien écran', () => copy(scr), 'ghost sm'), btn('📺 Ouvrir l\'écran', () => window.open(scr, '_blank'), 'ghost sm'))]))));
+    root.appendChild(sect('🚦 État de la soirée', row(...[['prep', '🛠 Préparation'], ['live', '🔴 En direct'], ['ended', '🏁 Terminée']].map(([s, l]) => btn(l, () => H('status', { s }), S.status === s ? '' : 'ghost')))));
+  };
+
+  /* ---------- Résultats ---------- */
+  async function download(path, name) { const r = await fetch(path, { headers: { Authorization: 'Bearer ' + A.tok() } }); if (!r.ok) { A.toast('Export impossible'); return; } const b = await r.blob(), a = el('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); }
+  V.res = (root) => {
+    const S = SNAP().host, t = el('div', 'rank');
+    S.players.forEach((p, i) => { const d = el('div', 'rr r' + (i + 1)); d.append(el('span', 'n', i + 1), el('span', 'av', p.av), el('span', 'nm', p.name), el('span', 'v', p.score)); t.appendChild(d); });
+    if (!S.players.length) t.appendChild(el('div', 'muted', 'Aucun joueur pour le moment.'));
+    root.appendChild(sect('🏆 Classement général (' + S.players.length + ' joueurs)', t, S.teamTotals.length ? (() => { const d = el('div', 'teams'); S.teamTotals.forEach((x) => { const c = el('div', 'tm'); c.style.setProperty('--c', x.color); c.append(el('div', null, x.emoji + ' ' + x.name), el('b', null, x.val)); d.appendChild(c); }); return d; })() : null));
+    root.appendChild(sect('📤 Exports & finale', row(btn('📥 Classement + enquête (CSV)', () => download('/api/export?e=' + CODE(), 'soiree-' + CODE() + '.csv'), ro() ? 'hidden' : ''), btn('📥 Tournoi (CSV)', () => download('/api/export?e=' + CODE() + '&kind=tour', 'tournoi-' + CODE() + '.csv'), 'ghost'), btn('🎬 Lancer la finale (diaporama)', () => H('launchAdhoc', { kind: 'anim', key: 'finale' })), btn('📝 Enquête de satisfaction', () => H('launchAdhoc', { kind: 'anim', key: 'survey' }), 'ghost'))));
+  };
+  window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
+})();

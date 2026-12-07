@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Inscription d'équipe</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"></head>
+<body class="phone-body"><div class="deco"></div><div class="wrap" style="max-width:34em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const e=(A.q('e')||'').toUpperCase(), $=A.$, el=A.el, K='reg.'+e; let info=null, logo='';
+  const f=(l,n)=>{const w=el('div');w.append(el('label','f',l),n);return w};
+  async function status(){ let st; try{ st=JSON.parse(localStorage.getItem(K)||'null') }catch(x){} if(!st)return false;
+    const box=$('#app'); box.textContent=''; try{ const r=await A.api('/api/reg/status?e='+e+'&id='+st.id+'&rk='+st.rk); const c=el('div','card'); c.append(el('h2',null,'🛡️ '+r.name));
+      if(r.status==='pending'){ c.append(el('div','big','⏳ Inscription reçue'),el('p','muted','L\'organisateur doit la valider. Cette page se met à jour toute seule.')); setTimeout(status,4000) }
+      else if(r.status==='no'){ c.append(el('div','big','❌ Inscription refusée'),el('p','muted','Contacte l\'organisateur.')) }
+      else { const u=location.origin+'/team.html?e='+e+'&k='+r.cap, cu=location.origin+'/team.html?e='+e+'&k='+r.coach; c.append(el('div','big','✅ Équipe acceptée !'),el('p',null,'Voici tes accès (garde cette page ou enregistre le lien) :'),el('h3',null,'🎖 Capitaine (propose les scores)'));
+        const q=el('div'); q.style.cssText='width:11em;background:#fff;padding:.4em;border-radius:.6em;margin:auto'; A.qr(q,u); c.append(q,el('a',null,'Ouvrir l\'espace capitaine')); c.lastChild.href=u; c.append(el('h3',null,'📋 Coach (consulte)')); const q2=el('div'); q2.style.cssText=q.style.cssText; A.qr(q2,cu); c.append(q2,el('a',null,'Ouvrir l\'espace coach')); c.lastChild.href=cu }
+      box.appendChild(c) }catch(x){ localStorage.removeItem(K); return false } return true }
+  function form(){
+    A.theme(info.theme); const box=$('#app'); box.textContent=''; const c=el('div','card'); c.append(el('h2',null,'📝 Inscrire mon équipe'),el('div','muted',info.name));
+    if(!info.regOpen){ c.append(el('p',null,'Les inscriptions d\'équipes sont closes.')); box.appendChild(c); return }
+    const nm=el('input'),cp=el('input'),ph=el('input'),pl=el('textarea'),err=el('div','fb ko hidden'); nm.maxLength=30; nm.placeholder='Ex : Les Lions'; cp.placeholder='Prénom et nom'; ph.placeholder='Téléphone (facultatif)'; ph.type='tel'; pl.rows=6; pl.placeholder='Un joueur par ligne (facultatif)';
+    const lg=el('div','row'),fi=el('input'); fi.type='file'; fi.accept='image/*'; fi.hidden=true; const fb=el('button','btn ghost sm','🖼 Logo de l\'équipe'); fb.type='button'; fb.onclick=()=>fi.click(); const pv=el('span');
+    fi.onchange=async()=>{ if(!fi.files[0])return; try{ const bl=await A.resize(fi.files[0],400); const r=await fetch('/api/reg/logo?e='+e,{method:'POST',headers:{'Content-Type':bl.type||'image/jpeg'},body:bl}); const j=await r.json(); if(!r.ok)throw new Error(j.err); logo=j.id; pv.textContent=' ✔ logo ajouté' }catch(x){ A.toast(x.message) } }; lg.append(fb,fi,pv);
+    const go=el('button','btn block','Envoyer l\'inscription'); go.onclick=async()=>{ err.classList.add('hidden'); try{ const r=await A.api('/api/reg',{e,name:nm.value,cap:cp.value,phone:ph.value,players:pl.value,logo}); localStorage.setItem(K,JSON.stringify({id:r.id,rk:r.rk})); status() }catch(x){ err.textContent=x.message; err.classList.remove('hidden') } };
+    c.append(f('Nom de l\'équipe',nm),f('Capitaine',cp),f('Téléphone',ph),f('Joueurs',pl),lg,err,go); box.appendChild(c);
+  }
+  (async function(){ try{ info=await A.api('/api/state?e='+e) }catch(x){ $('#app').innerHTML='<div class="card">Soirée introuvable.</div>'; return } A.theme(info.theme); if(!(await status()))form() })();
+})();
+</script></body></html>

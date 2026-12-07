@@ -1,0 +1,209 @@
+/* Outils communs aux moteurs de jeu (serveur). */
+const C = require('./catalog');
+const now = () => Date.now();
+const rnd = (n) => Math.floor(Math.random() * n);
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = (a) => a[rnd(a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function norm(s) {
+  s = String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.replace(/^(le|la|les|l|un|une|des|du|de la|d|the|a) /, '').trim();
+}
+function lev(a, b) {
+  const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
+  let prev = Array.from({ length: n + 1 }, (_, i) => i);
+  for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return prev[n];
+}
+function same(a, b) {
+  const x = norm(a), y = norm(b); if (!x || !y) return false; if (x === y) return true;
+  const sx = x.replace(/ /g, ''), sy = y.replace(/ /g, ''); if (sx === sy) return true;
+  if (/^-?\d+([.,]\d+)?$/.test(sx) && /^-?\d+([.,]\d+)?$/.test(sy)) return parseFloat(sx.replace(',', '.')) === parseFloat(sy.replace(',', '.'));
+  if (sy.length >= 6 && lev(sx, sy) <= 1) return true;
+  return false;
+}
+
+const allPlayers = (ev) => Object.values(ev.players).filter((p) => !p.kicked);
+const isOnline = (p) => p.conn > 0 || now() - (p.seen || 0) < 25000;
+const online = (ev) => allPlayers(ev).filter(isOnline);
+const pname = (ev, id) => (ev.players[id] ? ev.players[id].name : '?');
+const pav = (ev, id) => (ev.players[id] ? ev.players[id].av : '');
+const teamCount = (ev) => (ev.settings && ev.settings.teams) || 0;
+
+function fx(ev, name) { ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name }; }
+function setPhase(st, p) { st.phase = p; st.phaseAt = now(); }
+
+function award(ev, st, pid, pts, why) {
+  const p = ev.players[pid]; if (!p || !pts) return;
+  p.score = (p.score || 0) + pts;
+  if (st) { st.gain = st.gain || {}; st.gain[pid] = (st.gain[pid] || 0) + pts; if (st.rg) st.rg[pid] = (st.rg[pid] || 0) + pts; }
+  ev.log.push({ t: now(), pid, name: p.name, pts, why: why || '', g: ev.live && ev.live.cur ? ev.live.cur.title : '' }); if (ev.log.length > 3000) ev.log.shift();
+}
+function awardTeam(ev, st, team, pts, why) {
+  if (team == null || !pts) return;
+  ev.teamPts[team] = (ev.teamPts[team] || 0) + pts;
+  if (st) { st.tgain = st.tgain || {}; st.tgain[team] = (st.tgain[team] || 0) + pts; }
+  ev.log.push({ t: now(), pid: null, name: 'Équipe ' + (C.TEAMS[team] ? C.TEAMS[team].n : team), pts, why: why || '' });
+}
+// Attribue à l'équipe quand le jeu est « par équipes », sinon à l'individu.
+function awardAuto(ev, st, pid, pts, why) {
+  const p = ev.players[pid]; if (!p) return;
+  if (st && st.cfg && st.cfg.teams && teamCount(ev) > 0 && p.team != null) awardTeam(ev, st, p.team, pts, why); else award(ev, st, pid, pts, why);
+}
+function teamTotals(ev) {
+  const n = teamCount(ev), out = [];
+  for (let i = 0; i < n; i++) {
+    const m = allPlayers(ev).filter((p) => p.team === i), avg = m.length ? m.reduce((s, p) => s + (p.score || 0), 0) / m.length : 0;
+    out.push({ team: i, name: C.TEAMS[i].n, emoji: C.TEAMS[i].e, color: C.TEAMS[i].c, size: m.length, val: Math.round(avg + (ev.teamPts[i] || 0)) });
+  }
+  return out.sort((a, b) => b.val - a.val);
+}
+function ranking(ev) {
+  return allPlayers(ev).sort((a, b) => (b.score || 0) - (a.score || 0) || a.name.localeCompare(b.name));
+}
+function lbBlocks(ev, st, title, pid, limit) {
+  const all = ranking(ev), lim = limit || 10, rows = all.slice(0, lim).map((p, i) => ({ id: p.id, rank: i + 1, name: p.name, av: p.av, val: p.score || 0, gain: (st && st.gain && st.gain[p.id]) || 0 }));
+  if (pid && !rows.find((r) => r.id === pid)) { const i = all.findIndex((p) => p.id === pid); if (i >= 0) rows.push({ id: pid, rank: i + 1, name: all[i].name, av: all[i].av, val: all[i].score || 0, gain: (st && st.gain && st.gain[pid]) || 0 }); }
+  const bl = [{ t: 'rank', title: title || 'Classement', rows }];
+  if (teamCount(ev) > 0) bl.push({ t: 'teams', rows: teamTotals(ev).map((r) => Object.assign({ gain: (st && st.tgain && st.tgain[r.team]) || 0 }, r)) });
+  return bl;
+}
+
+const LET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function optionItems(opts, extra) { return opts.map((label, i) => Object.assign({ k: i, label: String(label), letter: LET[i] }, extra && extra(i))); }
+
+// ------------------------------------------------------------------
+// Moteur « manches » : intro → (manche: jeu → révélation) × N → fin
+// ------------------------------------------------------------------
+function makeRounds(h) {
+  function startRound(ev, st) {
+    st.r++;
+    if (st.r >= st.rs.length) { return finish(ev, st); }
+    st.rd = st.rs[st.r]; st.ans = {}; st.fb = {}; st.res = null; st.sub = null; st.rg = {};
+    const t = st.rd.time != null ? +st.rd.time : (st.cfg.time != null ? +st.cfg.time : 20);
+    st.startedAt = now(); st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0;
+    setPhase(st, 'play');
+    if (h.start) h.start(ev, st, st.rd);
+  }
+  function reveal(ev, st) {
+    if (st.phase !== 'play') return;
+    st.res = (h.reveal ? h.reveal(ev, st, st.rd) : {}) || {};
+    st.endsAt = 0; setPhase(st, 'reveal'); fx(ev, 'ding');
+  }
+  function finish(ev, st) { setPhase(st, 'end'); st.endsAt = 0; fx(ev, 'tada'); if (h.finish) h.finish(ev, st); }
+
+  return {
+    init(ev, item) {
+      const game = item.game || {};
+      const cfg = Object.assign({ time: 20 }, game.cfg || {}, item.cfg || {});
+      const fixed = game.fixed || {};
+      const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null };
+      if (h.init) h.init(ev, st, item);
+      if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r));
+      return st;
+    },
+    view(ev, st, role, pid) {
+      const hd = { t: 'head', name: st.name, emoji: st.emoji, sub: st.phase === 'play' || st.phase === 'reveal' ? (st.r + 1) + ' / ' + st.rs.length : '' };
+      if (!st.rs.length) return [hd, { t: 'wait', text: h.empty || 'Rien à jouer : ajoute des manches dans la préparation.' }];
+      if (st.phase === 'intro') return [hd, { t: 'big', text: st.emoji }, { t: 'title', text: st.name }, { t: 'text', text: st.desc || '' }, { t: 'note', text: st.rs.length + ' manche' + (st.rs.length > 1 ? 's' : '') }].concat(h.intro ? h.intro(ev, st, role, pid) : []);
+      if (st.phase === 'end') return [hd].concat(lbBlocks(ev, st, 'Résultats', pid));
+      const bl = st.phase === 'play' ? h.play(ev, st, st.rd, role, pid) : (h.show || h.play)(ev, st, st.rd, role, pid);
+      return [hd].concat(st.phase === 'play' && st.endsAt && !(h.noTimer && h.noTimer(st)) ? [{ t: 'timer', endsAt: st.endsAt, total: st.total }] : [], bl);
+    },
+    controls(ev, st) {
+      const last = st.r + 1 >= st.rs.length, c = [];
+      if (!st.rs.length) return [{ a: 'close', l: 'Quitter ce jeu' }];
+      if (st.phase === 'intro') c.push({ a: 'start', l: '▶ Lancer la manche 1', primary: 1 });
+      else if (st.phase === 'play') { (h.controls ? h.controls(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'reveal', l: '✅ Révéler maintenant', primary: !h.controls }); if (st.endsAt) c.push({ a: 'time', d: 10, l: '+10 s' }); }
+      else if (st.phase === 'reveal') { (h.rcontrols ? h.rcontrols(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'next', l: last ? '🏁 Voir le classement' : 'Manche suivante ▶', primary: 1 }); }
+      else c.push({ a: 'close', l: '⏹ Terminer le jeu', primary: 1 });
+      return c;
+    },
+    host(ev, st, a, d) {
+      if (a === 'start' && st.phase === 'intro') startRound(ev, st);
+      else if (a === 'reveal') reveal(ev, st);
+      else if (a === 'next') { if (st.phase === 'reveal') startRound(ev, st); else if (st.phase === 'play') reveal(ev, st); }
+      else if (a === 'time' && st.phase === 'play' && st.endsAt) { st.endsAt += 1000 * (+d || 10); st.total += +d || 10; }
+      else if (a === 'skip' && st.phase !== 'end') { setPhase(st, 'reveal'); startRound(ev, st); }
+      else if (h.host) h.host(ev, st, a, d);
+    },
+    act(ev, st, pid, a, d) {
+      if (st.phase !== 'play') return;
+      if (h.act) h.act(ev, st, pid, a, d || {});
+    },
+    tick(ev, st, t) {
+      let ch = false;
+      if (st.phase === 'play') {
+        if (h.tick && h.tick(ev, st, t)) ch = true;
+        if (st.phase === 'play' && st.endsAt && t >= st.endsAt && !(h.hold && h.hold(ev, st))) { reveal(ev, st); ch = true; }
+        else if (st.phase === 'play' && h.early && t - st.startedAt > 1500) { const n = online(ev).length; if (n > 0 && Object.keys(st.ans).length >= n) { reveal(ev, st); ch = true; } }
+      }
+      if (ev.live.auto) {
+        const age = t - (st.phaseAt || t);
+        if (st.phase === 'intro' && age > 3500) { startRound(ev, st); ch = true; }
+        else if (st.phase === 'reveal' && age > ((st.cfg.pause || 6) * 1000)) { startRound(ev, st); ch = true; }
+        else if (st.phase === 'end' && age > 12000) { ev.live.closeReq = true; ch = true; }
+      }
+      return ch;
+    },
+    info(ev, st) { return { n: Object.keys(st.ans || {}).length, who: Object.keys(st.ans || {}).map((id) => pname(ev, id)) }; },
+    _startRound: startRound, _reveal: reveal, _finish: finish
+  };
+}
+
+// ------------------------------------------------------------------
+// Moteur « libre » : intro → jeu → fin (pas de manches)
+// ------------------------------------------------------------------
+function makeFree(h) {
+  function begin(ev, st) {
+    st.startedAt = now(); const t = h.duration ? h.duration(st) : +st.cfg.time || 0;
+    st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0; setPhase(st, 'play');
+    if (h.start) h.start(ev, st);
+  }
+  function finish(ev, st) { if (st.phase === 'end') return; if (h.finish) h.finish(ev, st); st.endsAt = 0; setPhase(st, 'end'); fx(ev, 'tada'); }
+  return {
+    init(ev, item) {
+      const game = item.game || {};
+      const cfg = Object.assign({}, game.cfg || {}, item.cfg || {});
+      const st = { phase: 'intro', phaseAt: now(), cfg, rs: (item.rounds || []).map((r) => Object.assign({}, game.fixed || {}, r)), gain: {}, tgain: {}, fb: {}, name: item.title || game.name, emoji: game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0 };
+      if (h.init) h.init(ev, st, item);
+      return st;
+    },
+    view(ev, st, role, pid) {
+      const hd = { t: 'head', name: st.name, emoji: st.emoji, sub: h.sub ? h.sub(ev, st) : '' };
+      if (st.phase === 'intro') return [hd, { t: 'big', text: st.emoji }, { t: 'title', text: st.name }, { t: 'text', text: st.desc || '' }].concat(h.intro ? h.intro(ev, st, role, pid) : []);
+      if (st.phase === 'end') return [hd].concat(h.end ? h.end(ev, st, role, pid) : []).concat(lbBlocks(ev, st, 'Résultats', pid));
+      return [hd].concat(st.endsAt ? [{ t: 'timer', endsAt: st.endsAt, total: st.total, big: !!h.bigTimer }] : [], h.play(ev, st, role, pid));
+    },
+    controls(ev, st) {
+      if (st.phase === 'intro') return (h.introControls ? h.introControls(ev, st) : []).concat([{ a: 'start', l: '▶ Lancer', primary: 1 }]);
+      if (st.phase === 'play') return (h.controls ? h.controls(ev, st) : []).concat([{ a: 'finish', l: '🏁 Terminer' }]);
+      return [{ a: 'close', l: '⏹ Terminer le jeu', primary: 1 }];
+    },
+    host(ev, st, a, d) {
+      if (a === 'start' && st.phase === 'intro') begin(ev, st);
+      else if (a === 'finish') finish(ev, st);
+      else if (a === 'time' && st.phase === 'play' && st.endsAt) { st.endsAt += 1000 * (+d || 10); st.total += +d || 10; }
+      else if (h.host) h.host(ev, st, a, d || {});
+    },
+    act(ev, st, pid, a, d) { if (st.phase === 'play' && h.act) h.act(ev, st, pid, a, d || {}); else if (st.phase === 'intro' && h.actIntro) h.actIntro(ev, st, pid, a, d || {}); },
+    tick(ev, st, t) {
+      let ch = false;
+      if (st.phase === 'play') {
+        if (h.tick && h.tick(ev, st, t)) ch = true;
+        if (st.phase === 'play' && st.endsAt && t >= st.endsAt) { finish(ev, st); ch = true; }
+      }
+      if (ev.live.auto) {
+        const age = t - st.phaseAt;
+        if (st.phase === 'intro' && age > 3500) { begin(ev, st); ch = true; }
+        else if (st.phase === 'end' && age > 12000) { ev.live.closeReq = true; ch = true; }
+      }
+      return ch;
+    },
+    info(ev, st) { return h.info ? h.info(ev, st) : { n: 0, who: [] }; },
+    _finish: finish, _begin: begin
+  };
+}
+
+module.exports = { C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };

@@ -1,0 +1,459 @@
+/* Catalogue : thèmes, sons, jeux (60), animations annexes, schémas d'édition. Partagé serveur + navigateur. */
+(function () {
+  function emojiImg(e) {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fff4d6"/><text x="100" y="140" font-size="130" text-anchor="middle">' + e + '</text></svg>');
+  }
+
+  const TEAMS = [
+    { n: 'Rouges', e: '🔴', c: '#ef4444' }, { n: 'Bleus', e: '🔵', c: '#3b82f6' }, { n: 'Verts', e: '🟢', c: '#22c55e' },
+    { n: 'Jaunes', e: '🟡', c: '#eab308' }, { n: 'Violets', e: '🟣', c: '#a855f7' }, { n: 'Oranges', e: '🟠', c: '#f97316' }
+  ];
+  const AVATARS = ['😀', '😎', '🥳', '🤩', '😜', '🤠', '👻', '🦄', '🐯', '🦊', '🐼', '🐸', '🐙', '🦁', '🐵', '🐧', '🍕', '🚀', '⚡', '🔥', '🎸', '👑', '🌈', '🍀'];
+
+  const THEMES = [
+    { id: 'disco', name: 'Disco', emoji: '🪩', dark: 1, deco: ['🪩', '✨', '🎶', '💃', '🕺'], v: { bg: 'radial-gradient(circle at 20% 10%,#7b2ff7 0,#2a0b57 45%,#12002e 100%)', ac: '#ff3cac', ac2: '#ffd23f', fg: '#ffffff', card: 'rgba(255,255,255,.10)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
+    { id: 'neon', name: 'Néon', emoji: '💜', dark: 1, deco: ['⚡', '🔷', '💠', '✨'], v: { bg: 'linear-gradient(160deg,#050514,#12123a 60%,#1b0a3a)', ac: '#00f5d4', ac2: '#f15bb5', fg: '#eafffb', card: 'rgba(0,245,212,.08)', font: "'Segoe UI',system-ui,sans-serif" } },
+    { id: 'mariage', name: 'Mariage', emoji: '💍', dark: 0, deco: ['💐', '🕊️', '🤍', '💍', '🥂'], v: { bg: 'linear-gradient(160deg,#fff7f2,#f7e1dc 55%,#efd3c4)', ac: '#b8895a', ac2: '#d98c8c', fg: '#4a2c2a', card: 'rgba(255,255,255,.7)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'anniv', name: 'Anniversaire', emoji: '🎂', dark: 0, deco: ['🎈', '🎉', '🎂', '🎁', '🥳'], v: { bg: 'linear-gradient(160deg,#ffe259,#ffa751 50%,#ff6f91)', ac: '#e11d74', ac2: '#2563eb', fg: '#2b1240', card: 'rgba(255,255,255,.75)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } },
+    { id: 'noel', name: 'Noël', emoji: '🎄', dark: 1, deco: ['❄️', '🎄', '🎁', '⭐', '🔔'], v: { bg: 'linear-gradient(170deg,#0b3d2e,#14532d 45%,#7f1d1d)', ac: '#fbbf24', ac2: '#ef4444', fg: '#fff9ee', card: 'rgba(255,255,255,.12)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'halloween', name: 'Halloween', emoji: '🎃', dark: 1, deco: ['🎃', '👻', '🦇', '🕸️', '💀'], v: { bg: 'radial-gradient(circle at 50% 0,#3b1a05,#14081f 60%,#050208)', ac: '#ff7a00', ac2: '#9b5de5', fg: '#fff1e0', card: 'rgba(255,122,0,.10)', font: "Impact,'Arial Black',sans-serif" } },
+    { id: 'casino', name: 'Casino', emoji: '🎰', dark: 1, deco: ['♠️', '♥️', '♦️', '♣️', '🎲', '🪙'], v: { bg: 'radial-gradient(circle at 50% 30%,#0f6b3f,#073b24 70%,#031a10)', ac: '#facc15', ac2: '#ef4444', fg: '#fffbe6', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'annees80', name: 'Années 80', emoji: '📼', dark: 1, deco: ['🕹️', '🌴', '📼', '🕶️', '💾'], v: { bg: 'linear-gradient(180deg,#1a0536,#6a0f6e 55%,#ff5e78)', ac: '#22d3ee', ac2: '#fde047', fg: '#fff0ff', card: 'rgba(255,255,255,.12)', font: "'Courier New',monospace" } },
+    { id: 'plage', name: 'Plage & été', emoji: '🏖️', dark: 0, deco: ['🌴', '🌊', '🍹', '☀️', '🐚'], v: { bg: 'linear-gradient(170deg,#7be0ff,#3bb8e8 50%,#ffe9a8)', ac: '#ff6b35', ac2: '#0ea5a4', fg: '#06324a', card: 'rgba(255,255,255,.65)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
+    { id: 'elegant', name: 'Noir & or', emoji: '🥂', dark: 1, deco: ['✨', '🥂', '⭐', '🖤'], v: { bg: 'linear-gradient(160deg,#0b0b0b,#1c1a14 60%,#2a2414)', ac: '#d4af37', ac2: '#f5e6a8', fg: '#f6efd8', card: 'rgba(212,175,55,.09)', font: "Georgia,'Times New Roman',serif" } },
+    { id: 'foot', name: 'Foot', emoji: '⚽', dark: 1, deco: ['⚽', '🏆', '🥅', '📣'], v: { bg: 'repeating-linear-gradient(90deg,#15803d 0 80px,#166534 80px 160px)', ac: '#fde047', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.30)', font: "Impact,'Arial Black',sans-serif" } },
+    { id: 'kids', name: 'Enfants', emoji: '🦄', dark: 0, deco: ['🦄', '🌈', '⭐', '🎈', '🍭'], v: { bg: 'linear-gradient(160deg,#c9f0ff,#ffd6f2 55%,#fff3b0)', ac: '#8b5cf6', ac2: '#f472b6', fg: '#2d1b4e', card: 'rgba(255,255,255,.78)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
+  ];
+
+  const SOUNDS = [
+    { id: 'applause', name: 'Applaudissements', emoji: '👏' }, { id: 'fanfare', name: 'Fanfare', emoji: '🎺' },
+    { id: 'tada', name: 'Ta-da !', emoji: '🎉' }, { id: 'drum', name: 'Roulement de tambour', emoji: '🥁' },
+    { id: 'buzzer', name: 'Buzzer', emoji: '🚫' }, { id: 'ding', name: 'Ding', emoji: '🔔' },
+    { id: 'airhorn', name: 'Corne de brume', emoji: '📯' }, { id: 'sad', name: 'Trombone triste', emoji: '😢' },
+    { id: 'whoosh', name: 'Whoosh', emoji: '💨' }, { id: 'countdown', name: 'Décompte', emoji: '⏱️' },
+    { id: 'cash', name: 'Tiroir-caisse', emoji: '💰' }, { id: 'laser', name: 'Laser', emoji: '🔫' }
+  ];
+
+  const CATS = [
+    { id: 'votes', name: 'Votes et questions', emoji: '🗳️' },
+    { id: 'music', name: 'Musique', emoji: '🎵' },
+    { id: 'fun', name: 'Défis et ambiance', emoji: '🎭' },
+    { id: 'duels', name: 'Duels et équipes', emoji: '⚔️' }
+  ];
+
+  // ---------- Schémas d'édition d'une manche ----------
+  const T = (k, l, extra) => Object.assign({ k, l, t: 'text' }, extra || {});
+  const S = {
+    choice: [T('q', 'Question'), { k: 'opts', l: 'Réponses (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }],
+    tf: [T('q', 'Affirmation'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Vrai', 'Faux'] }],
+    ab: [T('q', 'Événement à situer'), { k: 'correct', l: 'Réponse', t: 'sel', o: ['Avant', 'Après'] }],
+    clue: [{ k: 'clues', l: 'Indices (un par ligne, du plus difficile au plus facile)', t: 'list' }, { k: 'opts', l: 'Propositions (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }],
+    flash: [T('q', 'Question'), { k: 'img', l: 'Image qui s\'affiche brièvement', t: 'img' }, { k: 'opts', l: 'Réponses (une par ligne)', t: 'list' }, { k: 'correct', l: 'Bonne réponse', t: 'pick', of: 'opts' }],
+    text: [T('q', 'Question'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }, { k: 'img', l: 'Image (facultatif)', t: 'img' }, { k: 'pts', l: 'Points', t: 'num' }],
+    emoji: [T('q', 'Émojis'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }, T('hint', 'Indice (facultatif)')],
+    gap: [T('q', 'Phrase avec ___ à la place du trou'), { k: 'answers', l: 'Mots acceptés (un par ligne)', t: 'list' }],
+    photo: [{ k: 'img', l: 'Photo mystère', t: 'img' }, T('q', 'Question (facultatif)'), { k: 'answers', l: 'Réponses acceptées (une par ligne)', t: 'list' }],
+    number: [T('q', 'Question'), { k: 'answer', l: 'Bonne valeur', t: 'num' }, T('unit', 'Unité (facultatif)')],
+    vote: [T('q', 'Question'), { k: 'opts', l: 'Choix (un par ligne)', t: 'list' }],
+    voteP: [T('q', 'Question (les invités votent pour un invité)')],
+    truth: [T('q', 'Question'), { k: 'opts', l: 'Choix (un par ligne — vide = noms des mariés)', t: 'list' }, { k: 'correct', l: 'Bonne réponse (vide = tu la donnes en direct)', t: 'pick', of: 'opts', opt: 1 }],
+    who: [T('q', 'Phrase / citation'), { k: 'who', l: 'Qui l\'a dite ? (nom, facultatif — sinon tu choisis en direct)', t: 'text', opt: 1 }],
+    ord: [T('q', 'Consigne'), { k: 'items', l: 'Éléments dans le BON ordre (un par ligne)', t: 'list' }],
+    bluff: [T('q', 'Question / mot étrange'), T('truth', 'Vraie réponse')],
+    prompt: [T('q', 'Consigne ou thème')],
+    top5: [T('q', 'Question de sondage'), { k: 'items', l: 'Réponses « texte = points » (une par ligne)', t: 'list' }],
+    song: [T('q', 'Indice (ex. Années 90)'), { k: 'answers', l: 'Titre / artiste acceptés (un par ligne)', t: 'list' }, { k: 'audio', l: 'Extrait audio (facultatif)', t: 'audio' }],
+    songs: [T('t', 'Titre – artiste')],
+    lyrics: [T('title', 'Titre'), { k: 'lyrics', l: 'Paroles (fournies par toi)', t: 'area' }, { k: 'audio', l: 'Musique (facultatif)', t: 'audio' }, { k: 'secs', l: 'Secondes par ligne', t: 'num' }],
+    words: [{ k: 'words', l: 'Mots à trouver (un par ligne)', t: 'list' }],
+    hang: [T('word', 'Mot à deviner'), T('hint', 'Indice (facultatif)')],
+    aov: [{ k: 'type', l: 'Type', t: 'sel', o: ['Action', 'Vérité'] }, T('q', 'Texte')],
+    card: [T('word', 'Mot ou expression'), { k: 'forbid', l: 'Mots interdits (un par ligne, facultatif)', t: 'list' }],
+    pb: [{ k: 'cats', l: 'Catégories (une par ligne)', t: 'list' }, T('letter', 'Lettre (vide = au hasard)')],
+    pair: [T('a', 'Mot des civils'), T('b', 'Mot de l\'imposteur (facultatif)')],
+    bid: [T('title', 'Défi à relever'), T('desc', 'Détail (facultatif)')],
+    step: [T('q', 'Énigme'), T('a', 'Réponse'), T('hint', 'Indice (facultatif)')],
+    draw: [T('word', 'Mot à dessiner')],
+    race: [T('q', 'Épreuve')],
+    kb: [T('song', 'Chanson imposée (ou « libre »)')],
+    sub: [T('q', 'Consigne'), { k: 'truth', l: 'Vraie réponse (bluff, facultatif)', t: 'text', opt: 1 }],
+    duel: [{ k: 'kind', l: 'Jeu du duel', t: 'sel', o: ['Pierre-feuille-ciseaux', 'Morpion', 'Bataille'], v: ['pfc', 'morpion', 'bataille'] }],
+    survey: [T('q', 'Question'), { k: 'kind', l: 'Type de réponse', t: 'sel', o: ['Étoiles (1 à 5)', 'Texte libre', 'Oui / Non'], v: ['stars', 'text', 'yesno'] }],
+    none: []
+  };
+
+  const TIME = (d) => ({ k: 'time', l: 'Temps par manche (s)', t: 'num', d: d || 20 });
+  const PTS = (d) => ({ k: 'pts', l: 'Points par manche', t: 'num', d: d || 10 });
+  const TEAMSW = { k: 'teams', l: 'Jouer par équipes', t: 'bool', d: true };
+
+  function Q(q, opts, correct, extra) { return Object.assign({ q, opts, correct }, extra || {}); }
+  const lines = (s) => s.split('|');
+
+  const G = [];
+  function g(key, name, emoji, cat, lvl, mode, desc, o) { G.push(Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o)); }
+
+  // ===== 🗳️ Votes et questions (24)
+  g('quiz', 'Quiz', '🧠', 'votes', 1, 'choice', 'Question à choix multiples, plus on répond vite, plus on gagne de points.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Quelle est la capitale de l\'Australie ?', lines('Sydney|Canberra|Melbourne|Perth'), 1), Q('Combien de joueurs sur le terrain dans une équipe de football ?', lines('9|10|11|12'), 2),
+      Q('Qui a peint La Joconde ?', lines('Michel-Ange|Léonard de Vinci|Raphaël|Botticelli'), 1), Q('Quel est le plus grand océan du monde ?', lines('Atlantique|Indien|Arctique|Pacifique'), 3), Q('Combien de cœurs possède une pieuvre ?', lines('1|2|3|4'), 2)]
+  });
+  g('quizcine', 'Quiz cinéma', '🎬', 'votes', 1, 'choice', 'Questions sur le cinéma, du grand classique au dernier blockbuster.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Quel film a remporté l\'Oscar du meilleur film en 1998 avec 11 statuettes ?', lines('Titanic|Gladiator|Forrest Gump|Braveheart'), 0),
+      Q('Qui réalise Pulp Fiction ?', lines('Martin Scorsese|Quentin Tarantino|Steven Spielberg|David Fincher'), 1),
+      Q('Dans quel film entend-on « Je suis ton père » ?', lines('Star Wars : L\'Empire contre-attaque|Matrix|Retour vers le futur|Alien'), 0),
+      Q('Quel acteur joue Jack dans Titanic ?', lines('Brad Pitt|Tom Cruise|Leonardo DiCaprio|Johnny Depp'), 2),
+      Q('Quel studio a créé Toy Story ?', lines('DreamWorks|Pixar|Illumination|Blue Sky'), 1),
+      Q('Dans quelle ville se déroule le film Amélie Poulain ?', lines('Lyon|Marseille|Paris|Bordeaux'), 2)]
+  });
+  g('quizgeo', 'Quiz géographie', '🌍', 'votes', 1, 'choice', 'Capitales, fleuves, montagnes : fais le tour du monde.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Quel est le plus long fleuve de France ?', lines('La Seine|La Loire|Le Rhône|La Garonne'), 1),
+      Q('Quelle est la capitale du Canada ?', lines('Toronto|Montréal|Ottawa|Vancouver'), 2),
+      Q('Quel est le plus haut sommet d\'Europe occidentale ?', lines('Le Mont Blanc|Le Cervin|L\'Etna|Le Mont Rose'), 0),
+      Q('Dans quel pays se trouve la ville de Marrakech ?', lines('Tunisie|Égypte|Maroc|Algérie'), 2),
+      Q('Quel est le plus grand pays du monde par la superficie ?', lines('Canada|Chine|États-Unis|Russie'), 3),
+      Q('Quelle mer sépare l\'Europe de l\'Afrique ?', lines('Mer Noire|Mer Méditerranée|Mer Rouge|Mer Baltique'), 1)]
+  });
+  g('quizsport', 'Quiz sport', '🏅', 'votes', 1, 'choice', 'Foot, tennis, rugby, Jeux olympiques… les questions des sportifs.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Tous les combien d\'années ont lieu les Jeux olympiques d\'été ?', lines('2 ans|3 ans|4 ans|5 ans'), 2),
+      Q('Combien de joueurs composent une équipe de rugby à XV sur le terrain ?', lines('13|15|11|17'), 1),
+      Q('Quel pays a gagné la Coupe du monde de football en 1998 ?', lines('Brésil|Italie|France|Allemagne'), 2),
+      Q('Dans quel sport utilise-t-on un volant ?', lines('Squash|Tennis|Badminton|Ping-pong'), 2),
+      Q('Quelle est la distance d\'un marathon ?', lines('32,195 km|42,195 km|45 km|40 km'), 1),
+      Q('Combien de sets faut-il gagner pour remporter un match de tennis masculin en Grand Chelem ?', lines('2|3|4|5'), 1)]
+  });
+  g('quizanimaux', 'Quiz animaux', '🦁', 'votes', 1, 'choice', 'Des questions sur la faune, des plus mignonnes aux plus étonnantes.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Quel est le plus grand animal terrestre ?', lines('La girafe|L\'éléphant d\'Afrique|Le rhinocéros|L\'hippopotame'), 1),
+      Q('Combien de pattes a une araignée ?', lines('6|8|10|12'), 1),
+      Q('Quel animal est le plus rapide sur terre ?', lines('Le lion|Le guépard|L\'antilope|Le cheval'), 1),
+      Q('Comment s\'appelle le petit du kangourou ?', lines('Le poulain|Le joey|Le faon|Le lionceau'), 1),
+      Q('Quel mammifère est capable de voler ?', lines('L\'écureuil volant|La chauve-souris|Le colibri|Le pangolin'), 1),
+      Q('Quel animal produit le miel ?', lines('La guêpe|Le frelon|L\'abeille|Le bourdon'), 2)]
+  });
+  g('quizhistoire', 'Quiz histoire', '🏰', 'votes', 1, 'choice', 'De l\'Antiquité à nos jours : testez vos souvenirs d\'école.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('En quelle année a eu lieu la prise de la Bastille ?', lines('1689|1789|1799|1815'), 1),
+      Q('Qui était le premier président de la Ve République ?', lines('Georges Pompidou|Charles de Gaulle|François Mitterrand|Valéry Giscard d\'Estaing'), 1),
+      Q('Quelle civilisation a construit les pyramides de Gizeh ?', lines('Les Romains|Les Grecs|Les Égyptiens|Les Mayas'), 2),
+      Q('En quelle année l\'homme a-t-il marché sur la Lune pour la première fois ?', lines('1959|1969|1979|1989'), 1),
+      Q('Quel roi de France était surnommé le Roi-Soleil ?', lines('Louis XIV|Louis XVI|François Ier|Henri IV'), 0),
+      Q('Quelle guerre a eu lieu de 1914 à 1918 ?', lines('La Guerre de Cent Ans|La Première Guerre mondiale|La Seconde Guerre mondiale|La guerre de Crimée'), 1)]
+  });
+  g('quizgourmand', 'Quiz gastronomie', '🍷', 'votes', 1, 'choice', 'Fromages, vins, spécialités : le quiz des gourmands.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('De quel pays vient la pizza ?', lines('Espagne|Grèce|Italie|France'), 2),
+      Q('Quel ingrédient principal compose le guacamole ?', lines('Le concombre|L\'avocat|Le poivron|La courgette'), 1),
+      Q('Dans quelle ville est née la bouillabaisse ?', lines('Nice|Marseille|Toulouse|Lyon'), 1),
+      Q('Avec quel fruit fait-on le cidre ?', lines('La poire|La pomme|Le raisin|La cerise'), 1),
+      Q('Quel fromage est utilisé traditionnellement sur une pizza margherita ?', lines('Le cheddar|La mozzarella|Le comté|Le roquefort'), 1),
+      Q('Que fabrique-t-on avec des fèves de cacao ?', lines('Le café|Le chocolat|Le thé|Le sucre'), 1)]
+  });
+  g('quizscience', 'Quiz sciences', '🔬', 'votes', 1, 'choice', 'Physique, chimie, corps humain et espace.', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [Q('Quelle est la planète la plus proche du Soleil ?', lines('Vénus|Mercure|Mars|Terre'), 1),
+      Q('Combien d\'os possède un adulte ?', lines('106|206|306|406'), 1),
+      Q('Quel gaz respirent principalement les êtres humains pour vivre ?', lines('L\'azote|Le dioxyde de carbone|L\'oxygène|L\'hélium'), 2),
+      Q('À quelle température l\'eau bout-elle au niveau de la mer ?', lines('90 °C|100 °C|110 °C|120 °C'), 1),
+      Q('Quel est le symbole chimique de l\'or ?', lines('Or|Ag|Au|Fe'), 2),
+      Q('Quelle planète est surnommée la planète rouge ?', lines('Jupiter|Saturne|Mars|Mercure'), 2)]
+  });
+  g('ordrechrono', 'Ordre chronologique', '⏳', 'votes', 2, 'order', 'Remets les événements dans l\'ordre chronologique, le plus vite possible.', {
+    schema: 'ord', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10 },
+    sample: [{ q: 'Du plus ancien au plus récent', items: lines('La Révolution française|La Première Guerre mondiale|La chute du mur de Berlin|L\'arrivée de l\'euro') }, { q: 'Dans l\'ordre d\'apparition', items: lines('Le téléphone fixe|La télévision|Internet|Le smartphone') }, { q: 'Du plus petit au plus grand nombre d\'habitants', items: lines('Monaco|Luxembourg|Belgique|France|Allemagne') }]
+  });
+  g('quidenous', 'Qui de nous… ?', '👉', 'votes', 2, 'vote', 'Tout le monde vote pour l\'invité qui correspond le mieux. L\'élu gagne des points (et la gloire).', {
+    schema: 'voteP', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, fixed: { optsFrom: 'players', scoring: 'elected' },
+    sample: [{ q: 'Qui de nous est le plus susceptible d\'arriver en retard à son propre mariage ?' }, { q: 'Qui de nous gagnerait au loto et disparaîtrait sans prévenir ?' }, { q: 'Qui de nous s\'endormirait en premier ce soir ?' }, { q: 'Qui de nous chante faux avec le plus de conviction ?' }]
+  });
+  g('majorite', 'Majorité', '📊', 'votes', 3, 'vote', 'Gagne des points si tu votes comme la majorité du groupe. Lis la salle !', {
+    schema: 'vote', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 }, fixed: { scoring: 'majority' },
+    sample: [{ q: 'Le meilleur plat de fête ?', opts: lines('Raclette|Barbecue|Fruits de mer|Pizza') }, { q: 'La meilleure décennie pour la musique ?', opts: lines('Années 70|Années 80|Années 90|Années 2000') }, { q: 'Le meilleur moment d\'une soirée ?', opts: lines('L\'apéro|Le repas|La danse|La fin de nuit') }]
+  });
+  g('tupreferes', 'Tu préfères… ?', '🤔', 'votes', 1, 'vote', 'Un dilemme, deux choix, et on découvre comment la salle se répartit. Pas de points.', {
+    schema: 'vote', cfgf: [TIME(20)], cfg: { time: 20, pts: 0 }, fixed: { scoring: 'none' },
+    sample: [{ q: 'Tu préfères…', opts: lines('Ne plus jamais manger de fromage|Ne plus jamais manger de chocolat') }, { q: 'Tu préfères…', opts: lines('Voyager dans le passé|Voyager dans le futur') }, { q: 'Tu préfères…', opts: lines('Savoir parler toutes les langues|Savoir jouer de tous les instruments') }]
+  });
+  g('leplusproche', 'Le plus proche', '🎯', 'votes', 2, 'number', 'Chacun propose un nombre : le plus proche de la bonne valeur gagne.', {
+    schema: 'number', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10, scoring: 'closest' },
+    sample: [{ q: 'En quelle année a été achevée la tour Eiffel ?', answer: 1889 }, { q: 'Combien d\'os compte le corps d\'un adulte ?', answer: 206 }, { q: 'Hauteur de l\'Everest en mètres ?', answer: 8849 }]
+  });
+  g('ordre', 'Remettre dans l\'ordre', '🔢', 'votes', 1, 'order', 'Remets les éléments dans le bon ordre, le plus vite possible.', {
+    schema: 'ord', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10 },
+    sample: [{ q: 'Du plus proche au plus lointain du Soleil', items: lines('Mercure|Vénus|Terre|Mars|Jupiter') }, { q: 'Du plus petit au plus grand', items: lines('Fourmi|Souris|Chat|Cheval|Éléphant') }]
+  });
+  g('bluff', 'Bluff', '🃏', 'votes', 2, 'submitvote', 'Invente une fausse réponse crédible, puis tout le monde vote pour la vraie. Les bluffeurs marquent !', {
+    schema: 'bluff', cfgf: [TIME(40), { k: 'votetime', l: 'Temps de vote (s)', t: 'num', d: 20 }, PTS(10)], cfg: { time: 40, votetime: 20, pts: 10 }, fixed: { kind: 'text', vote: true },
+    sample: [{ q: 'Que signifie le mot « pétrichor » ?', truth: 'L\'odeur de la terre après la pluie' }, { q: 'Qu\'est-ce que la « sérendipité » ?', truth: 'Une découverte faite par hasard' }, { q: 'Un « gastrolâtre » est quelqu\'un qui…', truth: 'Fait de la bonne chère son idole' }]
+  });
+  g('avantapres', 'Avant ou après', '⏳', 'votes', 1, 'choice', 'Cet événement a-t-il eu lieu avant ou après l\'autre ?', {
+    schema: 'ab', cfgf: [TIME(12), PTS(10)], cfg: { time: 12, pts: 10 }, fixed: { opts: ['Avant', 'Après'] },
+    sample: [{ q: 'Le premier iPhone (2007) est sorti… YouTube (2005)', correct: 1 }, { q: 'La Seconde Guerre mondiale a commencé… les Jeux de Paris de 1924', correct: 1 }, { q: 'L\'euro en pièces et billets (2002) est apparu… la Coupe du monde 1998', correct: 1 }]
+  });
+  g('emojis', 'Devine en émojis', '😜', 'votes', 1, 'text', 'Trouve le film, la chanson ou l\'expression cachés derrière les émojis.', {
+    schema: 'emoji', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10, big: true },
+    sample: [{ q: '🦁👑', answers: ['Le Roi Lion', 'Roi Lion'] }, { q: '🧊❄️👸', answers: ['La Reine des neiges', 'Reine des neiges'] }, { q: '🚢💔🌊', answers: ['Titanic'] }, { q: '🕷️🧑', answers: ['Spider-Man', 'Spiderman'] }]
+  });
+  g('quiestce', 'Qui est-ce ?', '🕵️', 'votes', 1, 'choice', 'Des indices tombent un à un : moins il y en a, plus on gagne de points.', {
+    schema: 'clue', cfgf: [TIME(40), PTS(20), { k: 'clueEvery', l: 'Un indice toutes les (s)', t: 'num', d: 8 }], cfg: { time: 40, pts: 20, clueEvery: 8 }, fixed: { q: 'Qui est-ce ?' },
+    sample: [{ clues: lines('Je suis né en 1879|J\'ai reçu un prix Nobel de physique|Ma théorie est celle de la relativité|On me voit tirer la langue sur une célèbre photo'), opts: lines('Newton|Einstein|Galilée|Curie'), correct: 1 },
+      { clues: lines('Je suis un mammifère|Je vis dans l\'océan|Je saute hors de l\'eau|On me dit très intelligent'), opts: lines('Requin|Dauphin|Thon|Pieuvre'), correct: 1 }]
+  });
+  g('intrus', 'L\'intrus', '🧩', 'votes', 1, 'choice', 'Quel élément n\'a rien à faire dans la liste ?', {
+    schema: 'choice', cfgf: [TIME(15), PTS(10)], cfg: { time: 15, pts: 10 }, fixed: { q: 'Quel est l\'intrus ?' },
+    sample: [{ q: 'Quel est l\'intrus ?', opts: lines('Pomme|Poire|Carotte|Banane'), correct: 2 }, { q: 'Quel est l\'intrus ?', opts: lines('Paris|Rome|Madrid|Sydney'), correct: 3 }, { q: 'Quel est l\'intrus ?', opts: lines('Guitare|Violon|Harpe|Tambour'), correct: 3 }]
+  });
+  g('photomystere', 'Photo mystère, zoom', '🔍', 'votes', 1, 'text', 'Une photo qui se dévoile peu à peu : le plus rapide à la reconnaître gagne le plus.', {
+    schema: 'photo', cfgf: [TIME(30), PTS(15)], cfg: { time: 30, pts: 15, zoom: true },
+    sample: [{ img: emojiImg('🐘'), q: 'Quel animal ?', answers: ['Éléphant', 'Elephant'] }, { img: emojiImg('🚲'), q: 'Quel objet ?', answers: ['Vélo', 'Velo', 'Bicyclette'] }]
+  });
+  g('motmele', 'Mot mêlé', '🔤', 'votes', 1, 'wordsearch', 'Une grille de lettres, des mots cachés : tape-les dès que tu les repères.', {
+    schema: 'words', cfgf: [{ k: 'time', l: 'Durée (s)', t: 'num', d: 180 }, PTS(10)], cfg: { time: 180, pts: 10 },
+    sample: [{ words: lines('FETE|MUSIQUE|DANSE|GATEAU|CHAMPAGNE|COCKTAIL') }]
+  });
+  g('pendu', 'Pendu collectif', '🪢', 'votes', 1, 'hangman', 'Tout le monde propose des lettres pour sauver le bonhomme. Les bonnes lettres rapportent des points.', {
+    schema: 'hang', cfgf: [{ k: 'lives', l: 'Erreurs autorisées', t: 'num', d: 7 }, { k: 'pts', l: 'Points par lettre trouvée', t: 'num', d: 2 }], cfg: { lives: 7, pts: 2 },
+    sample: [{ word: 'ANNIVERSAIRE', hint: 'On le fête une fois par an' }, { word: 'CONFETTI', hint: 'Ça se lance' }, { word: 'GUIRLANDE', hint: 'Décoration' }]
+  });
+  g('memereponse', 'Même réponse', '👯', 'votes', 2, 'match', 'Réponds comme les autres ! Tu marques si quelqu\'un d\'autre a écrit la même chose.', {
+    schema: 'prompt', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [{ q: 'Citez un fruit rouge' }, { q: 'Un animal de la ferme' }, { q: 'Une couleur' }, { q: 'Un métier qui commence par P' }]
+  });
+  g('photobebe', 'Photo bébé', '👶', 'votes', 2, 'vote', 'Qui est ce bébé ? Les invités ajoutent leur photo depuis leur téléphone, on devine.', {
+    schema: 'none', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, auto: 'photos', fixed: { optsFrom: 'players', scoring: 'truth', photoKind: 'bebe' }
+  });
+  g('maries', 'Les mariés', '💍', 'votes', 3, 'vote', 'Qui a dit ça ? Les invités devinent la réponse du couple, tu la donnes en direct.', {
+    schema: 'truth', cfgf: [{ k: 'a', l: 'Prénom du premier', t: 'text', d: 'Marie' }, { k: 'b', l: 'Prénom du second', t: 'text', d: 'Paul' }, TIME(20), PTS(10)], cfg: { a: 'Marie', b: 'Paul', time: 20, pts: 10 }, fixed: { scoring: 'truth' },
+    sample: [{ q: 'Qui a fait le premier pas ?' }, { q: 'Qui est le plus bordélique ?' }, { q: 'Qui s\'endort le premier devant un film ?' }, { q: 'Qui cuisine le mieux ?' }]
+  });
+  g('vraifaux', 'Vrai ou faux express', '✅', 'votes', 1, 'choice', 'Des affirmations en rafale : vrai ou faux ? Vite !', {
+    schema: 'tf', cfgf: [TIME(8), PTS(5)], cfg: { time: 8, pts: 5 }, fixed: { opts: ['Vrai', 'Faux'] },
+    sample: [{ q: 'Les poissons rouges ont une mémoire de 3 secondes.', correct: 1 }, { q: 'Le miel ne se périme jamais.', correct: 0 }, { q: 'La Grande Muraille est visible à l\'œil nu depuis la Lune.', correct: 1 }, { q: 'Un jour sur Vénus dure plus longtemps qu\'une année vénusienne.', correct: 0 }, { q: 'Les chauves-souris sont aveugles.', correct: 1 }]
+  });
+  g('justenombre', 'Le juste nombre', '🎲', 'votes', 2, 'number', 'Seul le nombre exact rapporte gros. Sinon, le plus proche touche un lot de consolation.', {
+    schema: 'number', cfgf: [TIME(25), PTS(20)], cfg: { time: 25, pts: 20, scoring: 'exact' },
+    sample: [{ q: 'Combien de touches sur un piano standard ?', answer: 88 }, { q: 'Combien de cases sur un échiquier ?', answer: 64 }, { q: 'Combien de jours compte une année bissextile ?', answer: 366 }]
+  });
+  g('top5', 'Top 5 sondage', '📋', 'votes', 3, 'top5', 'Retrouve les réponses les plus citées du sondage. Chaque réponse du top rapporte ses points.', {
+    schema: 'top5', cfgf: [TIME(30)], cfg: { time: 30 },
+    sample: [{ q: 'Citez un plat que l\'on mange à Noël', items: lines('Dinde = 40|Foie gras = 30|Bûche = 20|Huîtres = 10|Saumon = 5') }, { q: 'Citez un sport d\'équipe', items: lines('Football = 40|Rugby = 25|Basket = 15|Handball = 10|Volley = 10') }]
+  });
+  g('imageeclair', 'Image éclair', '⚡', 'votes', 2, 'choice', 'L\'image s\'affiche une fraction de seconde. Qu\'as-tu vu ?', {
+    schema: 'flash', cfgf: [TIME(15), PTS(10), { k: 'flash', l: 'Image visible (s)', t: 'num', d: 2 }], cfg: { time: 15, pts: 10, flash: 2 },
+    sample: [{ q: 'Quel animal ?', img: emojiImg('🦒'), opts: lines('Girafe|Zèbre|Chameau|Cerf'), correct: 0 }, { q: 'Quel fruit ?', img: emojiImg('🍍'), opts: lines('Mangue|Ananas|Papaye|Melon'), correct: 1 }, { q: 'Quel véhicule ?', img: emojiImg('🚁'), opts: lines('Avion|Hélicoptère|Ballon|Fusée'), correct: 1 }]
+  });
+  g('calcul', 'Calcul mental express', '➗', 'votes', 1, 'text', 'Des calculs en rafale : le plus rapide à donner le bon résultat gagne le plus.', {
+    schema: 'none', cfgf: [{ k: 'count', l: 'Nombre de calculs', t: 'num', d: 6 }, { k: 'level', l: 'Difficulté (1 à 3)', t: 'num', d: 2 }, TIME(15), PTS(10)], cfg: { count: 6, level: 2, time: 15, pts: 10, big: true }, auto: 'calc'
+  });
+  g('textetrous', 'Texte à trous', '📝', 'votes', 2, 'text', 'Complète la phrase ou le proverbe avec le mot manquant.', {
+    schema: 'gap', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10 },
+    sample: [{ q: 'Qui ne risque rien n\'a ___', answers: ['rien'] }, { q: 'Petit à petit, l\'oiseau fait son ___', answers: ['nid'] }, { q: 'L\'habit ne fait pas le ___', answers: ['moine'] }]
+  });
+  g('memorysoiree', 'Memory de la soirée', '🖼️', 'votes', 2, 'memory', 'Un memory avec les photos des invités ! Retrouve les paires chacun votre tour.', {
+    schema: 'none', cfgf: [{ k: 'pairs', l: 'Nombre de paires', t: 'num', d: 8 }, PTS(10)], cfg: { pairs: 8, pts: 10, photos: true }
+  });
+
+  // ===== 🎵 Musique (4)
+  g('blindtest', 'Blind test DJ', '🎧', 'music', 1, 'text', 'Le DJ lance le morceau, les invités tapent le titre ou l\'artiste sur leur téléphone.', {
+    schema: 'song', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10, early: true },
+    sample: [{ q: 'Le roi de la pop', answers: ['Billie Jean', 'Michael Jackson'] }, { q: 'Groupe suédois des années 70', answers: ['Dancing Queen', 'ABBA'] }, { q: 'Hymne disco de 1978', answers: ['Stayin\' Alive', 'Bee Gees'] }]
+  });
+  g('bingomusical', 'Bingo musical', '🎶', 'music', 1, 'bingo', 'Chaque invité a une grille de titres. Le DJ joue, tu coches, et tu cries BINGO !', {
+    schema: 'songs', cfgf: [PTS(30)], cfg: { pts: 30 },
+    sample: ['Billie Jean – Michael Jackson', 'Dancing Queen – ABBA', 'Stayin\' Alive – Bee Gees', 'Wonderwall – Oasis', 'Mr. Brightside – The Killers', 'September – Earth, Wind & Fire', 'I Will Survive – Gloria Gaynor', 'Sweet Dreams – Eurythmics', 'Don\'t Stop Me Now – Queen', 'Africa – Toto', 'Single Ladies – Beyoncé', 'Uptown Funk – Bruno Mars'].map(t => ({ t }))
+  });
+  g('karaokebattle', 'Karaoké battle', '🎤', 'music', 3, 'perform', 'Deux chanteurs s\'affrontent, le public vote sur son téléphone pour désigner le gagnant.', {
+    schema: 'kb', cfgf: [{ k: 'time', l: 'Durée de passage (s)', t: 'num', d: 60 }, PTS(30)], cfg: { kind: 'kbattle', time: 60, pts: 30 },
+    sample: [{ song: 'Chanson libre' }, { song: 'Chanson libre' }]
+  });
+  g('karaoke', 'Karaoké avec paroles', '🎙️', 'music', 1, 'karaoke', 'Les paroles défilent sur l\'écran géant. Applaudimètre à la fin !', {
+    schema: 'lyrics', cfgf: [{ k: 'secs', l: 'Secondes par ligne', t: 'num', d: 3 }], cfg: { secs: 3 },
+    sample: [{ title: 'Au clair de la lune', lyrics: 'Au clair de la lune,\nMon ami Pierrot,\nPrête-moi ta plume\nPour écrire un mot.\nMa chandelle est morte,\nJe n\'ai plus de feu.\nOuvre-moi ta porte,\nPour l\'amour de Dieu.', secs: 3 }]
+  });
+
+  // ===== 🎭 Défis et ambiance (20)
+  g('actionverite', 'Action ou vérité', '😈', 'fun', 1, 'perform', 'Un invité tiré au sort choisit : action ou vérité ?', {
+    schema: 'aov', cfgf: [PTS(10), { k: 'time', l: 'Temps du défi (s)', t: 'num', d: 45 }], cfg: { kind: 'aov', pts: 10, time: 45 },
+    sample: [{ type: 0, q: 'Fais ton meilleur pas de danse pendant 20 secondes' }, { type: 0, q: 'Imite un animal choisi par le public' }, { type: 0, q: 'Chante le refrain de ta chanson préférée' }, { type: 1, q: 'Quelle est ta plus grande honte en soirée ?' }, { type: 1, q: 'Quelle chanson écoutes-tu en cachette ?' }, { type: 1, q: 'Quel est ton plus vieux mensonge ?' }]
+  });
+  g('dessine', 'Dessine et devine', '✏️', 'fun', 2, 'draw', 'Un invité dessine sur son téléphone, l\'écran géant montre tout en direct, les autres devinent.', {
+    schema: 'draw', cfgf: [TIME(75), PTS(15)], cfg: { time: 75, pts: 15 },
+    sample: ['Guitare', 'Pizza', 'Éléphant', 'Tour Eiffel', 'Vélo', 'Fantôme'].map(word => ({ word }))
+  });
+  g('mime', 'Défi mime', '🤫', 'fun', 2, 'perform', 'Un invité mime le mot reçu sur son téléphone, interdiction de parler.', {
+    schema: 'card', cfgf: [TIME(60), PTS(10)], cfg: { kind: 'mime', time: 60, pts: 10 },
+    sample: ['Faire du vélo', 'Cuisiner une omelette', 'Chanter sous la douche', 'Un robot', 'Pêcher un poisson'].map(word => ({ word }))
+  });
+  g('motinterdit', 'Mot interdit', '🚷', 'fun', 2, 'perform', 'Fais deviner un mot sans prononcer les mots interdits. Le public surveille !', {
+    schema: 'card', cfgf: [TIME(60), PTS(10)], cfg: { kind: 'taboo', time: 60, pts: 10 },
+    sample: [{ word: 'Pizza', forbid: lines('fromage|Italie|pâte') }, { word: 'Plage', forbid: lines('sable|mer|soleil') }, { word: 'Anniversaire', forbid: lines('gâteau|bougie|cadeau') }]
+  });
+  g('imposteur', 'L\'imposteur', '🥸', 'fun', 3, 'imposter', 'Tout le monde reçoit un mot… sauf l\'imposteur qui a un mot proche. Donne un indice, débusque-le !', {
+    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 },
+    sample: [{ a: 'Chat', b: 'Chien' }, { a: 'Café', b: 'Thé' }, { a: 'Plage', b: 'Piscine' }]
+  });
+  g('tapotage', 'Course de tapotage', '👆', 'fun', 2, 'reflex', 'Tape sur ton écran le plus vite possible pendant le temps imparti !', {
+    schema: 'none', cfgf: [{ k: 'tapTime', l: 'Durée (s)', t: 'num', d: 10 }, { k: 'rounds', l: 'Nombre de manches', t: 'num', d: 2 }, PTS(15)], cfg: { pts: 15, tapTime: 10, rounds: 2 }, fixed: { kind: 'tap' }, auto: 'reflex'
+  });
+  g('reflexe', 'Réflexe', '⚡', 'fun', 1, 'reflex', 'Attends le signal vert… et tape le plus vite ! Si tu tapes trop tôt, tu es éliminé.', {
+    schema: 'none', cfgf: [{ k: 'rounds', l: 'Nombre de manches', t: 'num', d: 3 }, PTS(10)], cfg: { pts: 10, rounds: 3 }, fixed: { kind: 'react' }, auto: 'reflex'
+  });
+  g('chrono', 'Chrono mental', '⏱️', 'fun', 1, 'reflex', 'Arrête le chrono pile sur le temps demandé, sans le voir !', {
+    schema: 'none', cfgf: [{ k: 'target', l: 'Temps à viser (s)', t: 'num', d: 10 }, { k: 'rounds', l: 'Nombre de manches', t: 'num', d: 3 }, PTS(10)], cfg: { pts: 10, target: 10, rounds: 3 }, fixed: { kind: 'stop' }, auto: 'reflex'
+  });
+  g('memorygeant', 'Memory géant', '🃏', 'fun', 1, 'memory', 'Un grand memory sur l\'écran géant, joué à tour de rôle depuis les téléphones.', {
+    schema: 'none', cfgf: [{ k: 'pairs', l: 'Nombre de paires', t: 'num', d: 12 }, PTS(10)], cfg: { pairs: 12, pts: 10, photos: false }
+  });
+  g('plusoumoins', 'Plus ou moins', '↕️', 'fun', 1, 'number', 'Trouve le nombre mystère : l\'appli te dit si c\'est plus grand ou plus petit. Le premier gagne !', {
+    schema: 'number', cfgf: [TIME(45), PTS(20)], cfg: { time: 45, pts: 20, hint: true },
+    sample: [{ q: 'Trouve le nombre entre 1 et 100', answer: 42 }, { q: 'Trouve le nombre entre 1 et 1000', answer: 777 }]
+  });
+  g('loup', 'Loup-garou express', '🐺', 'fun', 4, 'werewolf', 'Version express : les loups dévorent la nuit, le village débat et vote le jour. Rôles secrets sur téléphone.', {
+    schema: 'none', cfgf: [{ k: 'night', l: 'Durée de la nuit (s)', t: 'num', d: 25 }, { k: 'day', l: 'Durée du débat (s)', t: 'num', d: 90 }, PTS(20)], cfg: { night: 25, day: 90, vote: 30, pts: 20 }
+  });
+  g('mensonge', 'Mensonge ou vérité', '🤥', 'fun', 3, 'vote', 'Un invité raconte une histoire. Vraie ou inventée ? Le public vote, l\'invité dévoile la vérité.', {
+    schema: 'prompt', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10 }, fixed: { scoring: 'truth', opts: ['Vérité', 'Mensonge'] },
+    sample: [{ q: 'Histoire n°1 : un invité raconte son souvenir le plus fou' }, { q: 'Histoire n°2 : une anecdote de voyage' }]
+  });
+  g('chainemots', 'Chaîne de mots', '🔗', 'fun', 2, 'chain', 'Chaque mot doit commencer par la dernière lettre du précédent. Plus le mot est long, plus il rapporte.', {
+    schema: 'prompt', cfgf: [{ k: 'time', l: 'Durée (s)', t: 'num', d: 120 }, { k: 'start', l: 'Mot de départ', t: 'text', d: 'soirée' }], cfg: { time: 120, start: 'soirée', pts: 1 },
+    sample: []
+  });
+  g('quiadit', 'Qui a dit ça ?', '💬', 'fun', 3, 'vote', 'Une phrase, un auteur parmi les invités : devine qui l\'a dite.', {
+    schema: 'who', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, fixed: { optsFrom: 'players', scoring: 'truth' },
+    sample: [{ q: '« Je ne danse jamais… sauf quand personne ne regarde. »' }, { q: '« Je vais juste rester cinq minutes. » (3h plus tard)' }]
+  });
+  g('defiphoto', 'Défi photo', '📸', 'fun', 3, 'submitvote', 'Prends la photo qui correspond au défi. Tout le monde vote pour la meilleure !', {
+    schema: 'sub', cfgf: [TIME(90), { k: 'votetime', l: 'Temps de vote (s)', t: 'num', d: 25 }, PTS(5)], cfg: { time: 90, votetime: 25, pts: 5 }, fixed: { kind: 'photo', vote: true },
+    sample: [{ q: 'Une photo de groupe où tout le monde fait la même grimace' }, { q: 'L\'objet le plus bizarre que tu trouves autour de toi' }]
+  });
+  g('devinequi', 'Devine qui c\'est', '🧒', 'fun', 3, 'vote', 'Photos d\'enfance des invités : à toi de retrouver qui se cache derrière.', {
+    schema: 'none', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, auto: 'photos', fixed: { optsFrom: 'players', scoring: 'truth', photoKind: 'enfance' }
+  });
+  g('menteur', 'Le menteur du groupe', '🎭', 'fun', 4, 'imposter', 'Un menteur ne connaît pas le thème et doit bluffer. Le groupe doit le démasquer.', {
+    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 }, fixed: { liar: true },
+    sample: [{ a: 'Plage' }, { a: 'Restaurant' }, { a: 'Cinéma' }]
+  });
+  g('encheres', 'Enchères amusantes', '🔨', 'fun', 2, 'bid', 'Mise des points sur un défi : le plus offrant doit le réaliser ! Réussi, il gagne la mise ; raté, il la perd.', {
+    schema: 'bid', cfgf: [TIME(30)], cfg: { time: 30 },
+    sample: [{ title: 'Chanter une chanson devant tout le monde' }, { title: 'Faire 10 pompes' }, { title: 'Parler avec l\'accent belge pendant une minute' }]
+  });
+  g('chaises', 'Chaises musicales', '🪑', 'fun', 3, 'chairs', 'La musique s\'arrête : assieds-toi vite ! Il y a toujours une chaise de moins.', {
+    schema: 'none', cfgf: [PTS(30)], cfg: { pts: 30 }
+  });
+  g('dessincollectif', 'Dessin collectif', '🎨', 'fun', 2, 'submitvote', 'Tout le monde dessine le même thème sur son téléphone, la fresque s\'affiche sur l\'écran géant.', {
+    schema: 'sub', cfgf: [TIME(90), { k: 'vote', l: 'Voter pour le meilleur dessin', t: 'bool', d: true }, { k: 'votetime', l: 'Temps de vote (s)', t: 'num', d: 25 }, PTS(10)], cfg: { time: 90, vote: true, votetime: 25, pts: 10 }, fixed: { kind: 'draw' },
+    sample: [{ q: 'Dessinez votre animal fétiche' }, { q: 'Dessinez la soirée de vos rêves' }]
+  });
+
+  // ===== ⚔️ Duels et équipes (12)
+  g('duel', 'Duel 1 contre 1', '🥊', 'duels', 2, 'duel', 'Deux invités tirés au sort s\'affrontent en direct sur l\'écran géant.', {
+    schema: 'duel', cfgf: [PTS(15)], cfg: { pts: 15 }, sample: [{ kind: 'pfc' }, { kind: 'bataille' }, { kind: 'morpion' }]
+  });
+  g('quitteoudouble', 'Quitte ou double', '🎰', 'duels', 1, 'choice', 'Avant chaque question, choisis : jouer prudent, ou tenter le quitte ou double !', {
+    schema: 'choice', cfgf: [TIME(20), PTS(10)], cfg: { time: 20, pts: 10, stake: true },
+    sample: [Q('Combien y a-t-il de continents (modèle courant) ?', lines('5|6|7|8'), 2), Q('Quel est le plus petit pays du monde ?', lines('Monaco|Vatican|Malte|Andorre'), 1), Q('Quelle planète est la plus proche du Soleil ?', lines('Vénus|Mercure|Mars|Terre'), 1)]
+  });
+  g('bombe', 'La bombe', '💣', 'duels', 2, 'bomb', 'Une bombe passe de téléphone en téléphone. Celui qui la tient quand elle explose est éliminé !', {
+    schema: 'none', cfgf: [{ k: 'fuseMin', l: 'Mèche min (s)', t: 'num', d: 15 }, { k: 'fuseMax', l: 'Mèche max (s)', t: 'num', d: 40 }, PTS(25)], cfg: { fuseMin: 15, fuseMax: 40, pts: 25 }
+  });
+  g('timesup', 'Time\'s up en équipes', '⏰', 'duels', 4, 'perform', 'Trois manches avec les mêmes cartes : décris, puis un seul mot, puis mime. À jouer par équipes !', {
+    schema: 'card', cfgf: [{ k: 'time', l: 'Durée d\'un tour (s)', t: 'num', d: 60 }, { k: 'manches', l: 'Nombre de manches', t: 'num', d: 3 }, PTS(5), { k: 'teams', l: 'Équipes (obligatoire)', t: 'bool', d: true }], cfg: { kind: 'timesup', time: 60, manches: 3, pts: 5, teams: true },
+    sample: ['Tour Eiffel', 'Père Noël', 'Harry Potter', 'Pizza', 'Football', 'Cléopâtre', 'Super-héros', 'Plage', 'Karaoké', 'Pâtisserie'].map(word => ({ word }))
+  });
+  g('petitbac', 'Petit bac', '📚', 'duels', 1, 'petitbac', 'Une lettre, des catégories : trouve un mot par catégorie. Une réponse unique vaut double !', {
+    schema: 'pb', cfgf: [TIME(60), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }], cfg: { time: 60, pts: 2 },
+    sample: [{ cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }, { cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }]
+  });
+  g('mimeequipes', 'Mimes en équipes', '🎬', 'duels', 4, 'perform', 'Chaque équipe envoie un mime, ses coéquipiers devinent. L\'écran compte les points d\'équipe.', {
+    schema: 'card', cfgf: [TIME(60), PTS(10)], cfg: { kind: 'mime', time: 60, pts: 10, teams: true },
+    sample: ['Un film d\'horreur', 'Faire ses courses', 'Un match de tennis', 'Sauter à la corde', 'Un bébé qui apprend à marcher', 'Tondre la pelouse'].map(word => ({ word }))
+  });
+  g('tabous', 'Tabous en équipes', '🙊', 'duels', 4, 'perform', 'Fais deviner le mot à ton équipe sans dire les mots tabous. L\'équipe adverse surveille.', {
+    schema: 'card', cfgf: [TIME(60), PTS(10)], cfg: { kind: 'taboo', time: 60, pts: 10, teams: true },
+    sample: [{ word: 'Vacances', forbid: lines('plage|été|voyage') }, { word: 'Cinéma', forbid: lines('film|popcorn|salle') }, { word: 'Football', forbid: lines('ballon|but|match') }, { word: 'Hiver', forbid: lines('neige|froid|Noël') }]
+  });
+  g('dessinequipes', 'Dessin en équipes', '🖍️', 'duels', 4, 'draw', 'Un dessinateur par équipe : son équipe devine, les autres regardent. Équipe la plus rapide gagne.', {
+    schema: 'draw', cfgf: [TIME(75), PTS(15)], cfg: { time: 75, pts: 15, teams: true },
+    sample: ['Parapluie', 'Dragon', 'Fusée', 'Piano', 'Château', 'Dinosaure'].map(word => ({ word }))
+  });
+  g('course', 'Course en équipes', '🏃', 'duels', 4, 'perform', 'Épreuves physiques ou rigolotes : la première équipe qui réussit marque. Tu désignes le gagnant.', {
+    schema: 'race', cfgf: [PTS(20)], cfg: { kind: 'race', pts: 20, teams: true, time: 0 },
+    sample: [{ q: 'Première équipe à former une chenille de 6 personnes' }, { q: 'Première équipe à rapporter 3 objets rouges' }, { q: 'Première équipe à chanter la même chanson en chœur' }, { q: 'Première équipe à faire une photo avec un inconnu' }]
+  });
+  g('morpion', 'Morpion', '❌', 'duels', 2, 'duel', 'Duel de morpion sur l\'écran géant entre deux invités tirés au sort.', {
+    schema: 'none', cfgf: [{ k: 'rounds', l: 'Nombre de duels', t: 'num', d: 3 }, PTS(15)], cfg: { pts: 15, rounds: 3 }, fixed: { kind: 'morpion' }, auto: 'duel'
+  });
+  g('escape', 'Escape game en équipes', '🗝️', 'duels', 4, 'escape', 'Chaque équipe résout une série d\'énigmes sur ses téléphones. La première sortie gagne !', {
+    schema: 'step', cfgf: [{ k: 'time', l: 'Durée max (s)', t: 'num', d: 600 }, PTS(40), { k: 'hintAfter', l: 'Indice après (s)', t: 'num', d: 90 }], cfg: { time: 600, pts: 40, hintAfter: 90, teams: true },
+    sample: [{ q: 'Je suis plein de trous mais je retiens l\'eau. Que suis-je ?', a: 'Une éponge', hint: 'On s\'en sert pour nettoyer' }, { q: 'Plus je sèche, plus je suis mouillée. Que suis-je ?', a: 'Une serviette', hint: 'Salle de bain' }, { q: 'Qu\'est-ce qui monte sans jamais redescendre ?', a: 'L\'âge', hint: 'Ça concerne tout le monde' }, { q: 'Quel mois de l\'année compte 28 jours ?', a: 'Tous', hint: 'Pas que février' }]
+  });
+  g('categories', 'Catégories en équipes', '🗂️', 'duels', 4, 'petitbac', 'Petit bac en équipes : les coéquipiers se partagent les catégories et mettent leurs réponses en commun.', {
+    schema: 'pb', cfgf: [TIME(75), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }, TEAMSW], cfg: { time: 75, pts: 2, teams: true },
+    sample: [{ cats: lines('Boisson|Chanteur ou groupe|Film|Ville|Objet de la maison'), letter: '' }, { cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }]
+  });
+
+  // ---------- Animations à côté ----------
+  const ANIMS = [
+    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: 'Cases « texte|points » (une par ligne)', t: 'list' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
+    { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: 'Lots (un par ligne, dans l\'ordre des tirages)', t: 'list' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
+    { key: 'tournament', name: 'Tournoi (écran)', emoji: '🏆', desc: 'Affiche le tournoi en direct : classements, tableau, matchs et résultats.', cfgf: [], cfg: {} },
+    { key: 'scoreboard', name: 'Tableau de marque', emoji: '📟', desc: 'Score, chrono, périodes et exclusions en grand sur l\'écran.', cfgf: [], cfg: {} },
+    { key: 'predictions', name: 'Pronostics', emoji: '🔮', desc: 'Les invités parient sur un résultat à venir (ex. qui gagnera le quiz ?). Tu valides plus tard.', cfgf: [], cfg: {} },
+    { key: 'finale', name: 'Finale & diaporama', emoji: '🏆', desc: 'Podium final puis diaporama des photos de la soirée.', cfgf: [{ k: 'secs', l: 'Secondes par photo', t: 'num', d: 6 }], cfg: { secs: 6 } },
+    { key: 'break', name: 'Pause buffet', emoji: '🍽️', desc: 'Décompte de pause affiché sur tous les écrans.', cfgf: [{ k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 15 }, { k: 'text', l: 'Message', t: 'text', d: 'Pause buffet — bon appétit !' }], cfg: { minutes: 15, text: 'Pause buffet — bon appétit !' } },
+    { key: 'daily', name: 'Défi du jour', emoji: '🌟', desc: 'Un défi pour toute la soirée, les invités déclarent l\'avoir relevé.', cfgf: [{ k: 'text', l: 'Le défi', t: 'text', d: 'Fais rire 3 personnes que tu ne connais pas encore' }, PTS(20)], cfg: { text: 'Fais rire 3 personnes que tu ne connais pas encore', pts: 20 } },
+    { key: 'survey', name: 'Enquête de satisfaction', emoji: '📝', desc: 'Les invités notent la soirée, tu récupères les résultats.', cfgf: [], cfg: {}, schema: 'survey', sample: [{ q: 'Que pensez-vous de la soirée ?', kind: 'stars' }, { q: 'Le jeu que vous avez préféré ?', kind: 'text' }, { q: 'Reviendriez-vous à une prochaine soirée ?', kind: 'yesno' }] },
+    { key: 'sponsors', name: 'Défilé de sponsors', emoji: '🤝', desc: 'Diaporama plein écran des sponsors (logo + message).', cfgf: [{ k: 'secs', l: 'Secondes par sponsor', t: 'num', d: 6 }], cfg: { secs: 6 } }
+  ];
+
+  const DUEL_KINDS = [{ id: 'morpion', name: 'Morpion', emoji: '❌' }, { id: 'pfc', name: 'Pierre-feuille-ciseaux', emoji: '✊' }, { id: 'bataille', name: 'Bataille', emoji: '🃏' }, { id: 'quiment', name: 'Qui ment ?', emoji: '🤥' }];
+
+
+  // ---- Sports : réglages par défaut + règles résumées (tableau de marque & tournois) ----
+  const SP = (id, name, emoji, mode, o, rules) => Object.assign({ id, name, emoji, mode, periods: 1, dur: 10, dir: 'down', steps: [1], pts: [3, 1, 0], draw: true, unit: 'Point', excl: null, foul: 0, rules }, o);
+  const CARDS = { label: 'Exclusion', secs: 120 };
+  const SPORTS = [
+    SP('foot', 'Football', '⚽', 'time', { periods: 2, dur: 45, dir: 'up', unit: 'But', foul: 0, excl: { label: 'Exclusion', secs: 600 }, cards: ['yellow', 'red'] }, ['11 contre 11 (gardien compris), 2 mi-temps de 45 min, 15 min de pause.', 'But valable quand le ballon a franchi entièrement la ligne.', 'Hors-jeu : position plus avancée que l\'avant-dernier adversaire au moment de la passe.', 'Carton jaune = avertissement (2 jaunes = rouge) ; carton rouge = exclusion définitive, sans remplacement.', 'En élimination : prolongation (2×15 min) puis tirs au but.']),
+    SP('foot7', 'Football à 7 / 8', '⚽', 'time', { periods: 2, dur: 20, dir: 'up', unit: 'But', excl: { label: 'Exclusion', secs: 300 }, cards: ['yellow', 'red'] }, ['7 ou 8 joueurs par équipe sur un demi-terrain, 2 mi-temps (durée à adapter).', 'Remplacements volants autorisés.', 'Pas de hors-jeu dans la plupart des formats loisirs.', 'Carton jaune = exclusion temporaire (5 min), rouge = définitive.']),
+    SP('futsal', 'Futsal', '🥅', 'time', { periods: 2, dur: 20, dir: 'down', unit: 'But', foul: 5, excl: { label: 'Exclusion 2 min', secs: 120 }, cards: ['yellow', 'red'] }, ['5 contre 5 en salle, 2 × 20 min (chrono arrêté à chaque arrêt de jeu).', 'Rentrée de touche au pied, gardien : 4 secondes pour relancer.', 'À la 6e faute cumulée d\'une équipe par mi-temps : coup franc direct sans mur.', 'Carton rouge : l\'équipe joue 2 min à 4 (ou jusqu\'au but encaissé).']),
+    SP('beachsoccer', 'Beach soccer', '🏖️', 'time', { periods: 3, dur: 12, dir: 'down', unit: 'But', excl: { label: 'Carton bleu', secs: 120 }, cards: ['yellow', 'red'] }, ['5 contre 5 sur sable, 3 périodes de 12 min.', 'Pas de hors-jeu, les remplacements sont illimités.', 'Carton bleu/jaune : 2 min d\'exclusion.', 'Égalité : prolongation 3 min puis tirs au but.']),
+    SP('basket', 'Basketball', '🏀', 'time', { periods: 4, dur: 10, dir: 'down', steps: [1, 2, 3], draw: false, foul: 5, unit: 'Point' }, ['5 contre 5, 4 quart-temps de 10 min (FIBA) ; 24 s pour tirer.', 'Panier : 1 pt (lancer franc), 2 pts, 3 pts (derrière la ligne).', 'Faute personnelle : exclu à la 5e ; faute d\'équipe : lancers francs dès la 5e par quart-temps.', 'Égalité : prolongation de 5 min autant que nécessaire.']),
+    SP('basket3x3', 'Basket 3x3', '🏀', 'time', { periods: 1, dur: 10, dir: 'down', steps: [1, 2], draw: false, foul: 6, unit: 'Point' }, ['3 contre 3 sur un demi-terrain, 10 min ou premier à 21 points.', 'Paniers à 1 pt (intérieur) et 2 pts (derrière l\'arc).', '12 s pour tirer ; après un panier, l\'adversaire reprend à l\'extérieur.', 'Égalité : prolongation, premier à 2 points.']),
+    SP('hand', 'Handball', '🤾', 'time', { periods: 2, dur: 30, dir: 'down', unit: 'But', excl: { label: 'Exclusion 2 min', secs: 120 }, cards: ['yellow', 'red'] }, ['7 contre 7 (gardien compris), 2 × 30 min.', 'Pas plus de 3 pas ni 3 secondes avec le ballon ; zone des 6 m interdite aux joueurs de champ.', 'Exclusion de 2 min ; la 3e exclusion d\'un joueur = disqualification.', 'Jet de 7 m en cas d\'occasion manifeste de but empêchée.']),
+    SP('beachhand', 'Handball de plage', '🏖️', 'time', { periods: 2, dur: 10, dir: 'down', steps: [1, 2], unit: 'Point' }, ['4 joueurs (dont gardien) sur sable, 2 manches de 10 min.', 'But normal = 1 pt ; pirouette ou but du gardien = 2 pts.', 'Si une manche est gagnée par chaque équipe : "shoot-out".']),
+    SP('volley', 'Volley-ball', '🏐', 'sets', { setTo: 25, finalTo: 15, bestOf: 5, win2: true, pts: [3, 1, 0], draw: false }, ['6 contre 6, 3 touches maximum par équipe avant de renvoyer.', 'Chaque échange rapporte 1 point (rally point).', 'Un set se gagne à 25 points avec 2 points d\'écart ; le 5e set se joue en 15.', 'Match en 3 sets gagnants (5 sets max) ; 2 temps morts par set.', 'Rotation d\'une place dans le sens horaire à chaque reprise du service.']),
+    SP('beachvolley', 'Beach-volley', '🏖️', 'sets', { setTo: 21, finalTo: 15, bestOf: 3, win2: true, draw: false }, ['2 contre 2 sur sable, 2 sets gagnants.', 'Sets à 21 points (écart de 2), 3e set à 15.', 'Changement de côté tous les 7 points (5 au 3e set).', 'Le contre compte comme une touche.']),
+    SP('tennis', 'Tennis', '🎾', 'sets', { unit: 'Jeu', setTo: 6, finalTo: 6, bestOf: 3, win2: true, draw: false }, ['Les jeux se comptent 15 / 30 / 40 / jeu (ici on compte directement les jeux).', 'Un set se gagne à 6 jeux avec 2 d\'écart (jeu décisif à 6-6).', 'Match en 2 sets gagnants (3 sets) ou 3 sets gagnants (5).', 'Service alterné à chaque jeu, changement de côté tous les jeux impairs.']),
+    SP('padel', 'Padel', '🎾', 'sets', { unit: 'Jeu', setTo: 6, finalTo: 6, bestOf: 3, win2: true, draw: false }, ['2 contre 2, balle jouable après rebond sur les murs.', 'Comptage comme au tennis : jeux, sets à 6 jeux.', 'Service en dessous de la ceinture, après un rebond.', 'Point en or possible à 40-40 selon le règlement.']),
+    SP('pingpong', 'Tennis de table', '🏓', 'sets', { setTo: 11, finalTo: 11, bestOf: 5, win2: true, draw: false }, ['Sets à 11 points avec 2 points d\'écart.', 'Service tous les 2 points (à chaque point à partir de 10-10).', 'Match au meilleur des 5 sets (3 gagnants), parfois 7.', 'La balle doit rebondir une fois de chaque côté au service.']),
+    SP('badminton', 'Badminton', '🏸', 'sets', { setTo: 21, finalTo: 21, bestOf: 3, win2: true, cap: 30, draw: false }, ['Sets à 21 points, écart de 2, plafond à 30 (le 30e point gagne).', 'Match en 2 sets gagnants.', 'Intervalle à 11 points ; chaque échange rapporte 1 point.', 'Le service est diagonal et se fait sous la taille.']),
+    SP('squash', 'Squash', '🟡', 'sets', { setTo: 11, finalTo: 11, bestOf: 5, win2: true, draw: false }, ['Sets à 11 points (écart de 2), au meilleur de 5.', 'Point marqué à chaque échange (PAR 11).', 'Les joueurs frappent la balle à tour de rôle contre le mur de face.', 'Let : l\'échange est rejoué en cas de gêne.']),
+    SP('pickleball', 'Pickleball', '🥒', 'sets', { setTo: 11, finalTo: 11, bestOf: 3, win2: true, draw: false }, ['Sets à 11 points, avec 2 points d\'écart.', 'Seule l\'équipe qui sert peut marquer.', 'Zone de non-volée ("cuisine") de 2,13 m devant le filet.', 'Le service est en diagonale, sous la taille.']),
+    SP('rugby', 'Rugby à XV', '🏉', 'time', { periods: 2, dur: 40, dir: 'up', steps: [2, 3, 5, 7], pts: [4, 2, 0], unit: 'Point', excl: { label: 'Carton jaune', secs: 600 }, cards: ['yellow', 'red'] }, ['15 contre 15, 2 × 40 min.', 'Essai = 5 pts, transformation = 2 pts, pénalité ou drop = 3 pts (essai transformé = 7).', 'Passes uniquement en arrière ou sur les côtés.', 'Carton jaune = 10 min d\'exclusion ; rouge = définitif.', 'Bonus : 4 essais marqués (+1) ou défaite de 7 pts ou moins (+1) selon le barème.']),
+    SP('rugby7', 'Rugby à 7', '🏉', 'time', { periods: 2, dur: 7, dir: 'down', steps: [2, 3, 5, 7], pts: [4, 2, 0], unit: 'Point', excl: { label: 'Carton jaune', secs: 120 }, cards: ['yellow', 'red'] }, ['7 contre 7, 2 mi-temps de 7 min.', 'Mêmes points qu\'à XV : essai 5, transformation 2, pénalité 3.', 'Carton jaune : 2 min d\'exclusion.', 'La transformation se tente en drop (3e main).']),
+    SP('hockeyglace', 'Hockey sur glace', '🏒', 'time', { periods: 3, dur: 20, dir: 'down', unit: 'But', excl: { label: 'Pénalité 2 min', secs: 120 } }, ['5 joueurs + gardien, 3 périodes de 20 min.', 'Pénalité mineure = 2 min (libérée si but encaissé), majeure = 5 min.', 'Égalité : prolongation 5 min à 3 contre 3 puis tirs au but.', 'Hors-jeu et dégagement interdit ("icing").']),
+    SP('hockeygazon', 'Hockey sur gazon / en salle', '🏑', 'time', { periods: 4, dur: 15, dir: 'down', unit: 'But', excl: { label: 'Carton vert 2 min', secs: 120 }, cards: ['green', 'yellow', 'red'] }, ['11 contre 11, 4 quart-temps de 15 min.', 'Seule la face plate de la crosse peut toucher la balle.', 'Carton vert : 2 min, jaune : 5 à 10 min, rouge : définitif.', 'Tir au but dans le cercle = but valable uniquement depuis le cercle.']),
+    SP('floorball', 'Floorball / unihockey', '🏑', 'time', { periods: 3, dur: 20, dir: 'down', unit: 'But', excl: { label: 'Pénalité 2 min', secs: 120 } }, ['5 joueurs + gardien, 3 × 20 min.', 'Crosse en plastique, balle trouée.', 'Pénalité de 2 min (ou 5 min) pour faute.', 'Interdit de jouer la balle au-dessus du genou avec la crosse.']),
+    SP('waterpolo', 'Water-polo', '🤽', 'time', { periods: 4, dur: 8, dir: 'down', unit: 'But', foul: 3, excl: { label: 'Exclusion 20 s', secs: 20 } }, ['7 contre 7, 4 périodes de 8 min (temps effectif).', '30 secondes de possession maximum pour tirer.', 'Exclusion de 20 s ; 3 fautes personnelles = définitif.', 'Une seule main pour toucher le ballon (hors gardien).']),
+    SP('korfball', 'Korfball', '🧺', 'time', { periods: 2, dur: 30, dir: 'down', unit: 'Panier' }, ['Mixte : 4 filles + 4 garçons, 2 × 30 min.', 'Tir dans un panier sans panneau à 3,5 m.', 'Après 2 paniers, l\'attaque et la défense échangent.', 'Pas de dribble, pas de contact.']),
+    SP('netball', 'Netball', '🥅', 'time', { periods: 4, dur: 15, dir: 'down', unit: 'Panier' }, ['7 contre 7, 4 × 15 min.', 'Les joueuses ne peuvent pas courir avec le ballon (3 secondes).', 'Chaque poste a une zone d\'action précise.', 'On ne tire que depuis le cercle d\'attaque.']),
+    SP('footus', 'Football américain', '🏈', 'time', { periods: 4, dur: 15, dir: 'down', steps: [1, 2, 3, 6], unit: 'Point' }, ['11 contre 11, 4 quart-temps de 15 min.', 'Touchdown 6 pts, transformation 1 (ou 2), field goal 3, safety 2.', '4 tentatives ("downs") pour avancer de 10 yards.', 'Le chrono s\'arrête sur passe incomplète ou sortie de terrain.']),
+    SP('ultimate', 'Ultimate frisbee', '🥏', 'race', { target: 15, unit: 'Point' }, ['7 contre 7, un point = réception du disque dans la zone d\'en-but.', 'Premier à 15 points ; mi-temps à 8.', 'On ne court pas avec le disque ; 10 s pour le lancer.', 'Auto-arbitrage ("esprit du jeu").']),
+    SP('petanque', 'Pétanque', '🔴', 'race', { target: 13, steps: [1, 2, 3, 4, 5, 6], unit: 'Point', draw: false }, ['Parties en 13 points (triplettes, doublettes ou tête-à-tête).', 'Chaque boule plus près du cochonnet que la meilleure boule adverse = 1 point.', 'L\'équipe qui n\'a pas le point rejoue jusqu\'à reprendre le point ou épuiser ses boules.', 'Cochonnet lancé entre 6 et 10 mètres.']),
+    SP('molkky', 'Mölkky', '🪵', 'race', { target: 50, steps: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], molkky: true, unit: 'Point', draw: false }, ['Premier à exactement 50 points.', 'Une quille tombée = son numéro ; plusieurs quilles = leur nombre.', 'Dépasser 50 : le score retombe à 25.', '3 lancers manqués consécutifs : éliminé.']),
+    SP('babyfoot', 'Baby-foot', '🕹️', 'race', { target: 10, unit: 'But', draw: false }, ['Première équipe à 10 buts.', 'Interdit de tourner les barres sur 360° (« rotation »).', 'Un but marqué sur remise en jeu depuis le milieu ne compte pas.', 'Balle bloquée : on remet en jeu depuis le milieu.']),
+    SP('fleches', 'Fléchettes (cible libre)', '🎯', 'race', { target: 301, steps: [1, 5, 10, 20, 25, 50], unit: 'Point', draw: false }, ['Premier à atteindre le score cible (301, 501…).', 'Triple = ×3, double = ×2, centre = 50.', '3 fléchettes par tour.', 'Réglage libre du score cible dans la console.']),
+    SP('cornhole', 'Cornhole / jeu d\'adresse', '🎯', 'race', { target: 21, steps: [1, 3], unit: 'Point', draw: false }, ['Sac dans le trou = 3 points, sac sur la planche = 1 point.', 'Premier à 21 points.', 'À chaque manche, les points des deux équipes s\'annulent : seule la différence compte.']),
+    SP('tirecorde', 'Tir à la corde', '🪢', 'sets', { setTo: 1, finalTo: 1, bestOf: 3, win2: false, unit: 'Manche', draw: false }, ['2 équipes de même nombre de participants.', 'Une manche = on tire l\'adversaire de l\'autre côté du repère.', 'Match au meilleur des 3 manches.']),
+    SP('dodgeball', 'Balle aux prisonniers', '🔴', 'time', { periods: 1, dur: 15, dir: 'down', unit: 'Point' }, ['Éliminer les adversaires en les touchant avec la balle.', 'Joueur touché → prisonnier (ou sorti).', 'Rattraper la balle en vol sauve le joueur et élimine le lanceur.']),
+    SP('quizsport', 'Jeu / concours (points libres)', '🎲', 'race', { target: 0, steps: [1, 2, 5, 10], unit: 'Point' }, ['Compte de points libre (quiz, concours, défi).', 'Pas de limite si la cible est à 0.']),
+    SP('libre', 'Sport libre (chrono + score)', '🏅', 'time', { periods: 2, dur: 10, dir: 'down', steps: [1, 2, 3], unit: 'Point' }, ['Réglages libres : durée, périodes, points par action.']),
+  ];
+
+  const C = { SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
+})();

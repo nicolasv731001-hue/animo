@@ -1,0 +1,365 @@
+/* Animo — code commun aux pages (écran, téléphone, régie). */
+(function () {
+  'use strict';
+  const C = window.CATALOG || {};
+  const A = (window.A = {});
+  A.off = 0; A.now = () => Date.now() + A.off;
+
+  /* ---------- petits outils ---------- */
+  const $ = (s, r) => (r || document).querySelector(s);
+  function el(tag, cls, content) {
+    const e = document.createElement(tag); if (cls) e.className = cls;
+    if (content != null) { if (Array.isArray(content)) content.forEach((c) => c && e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c)); else if (content instanceof Node) e.appendChild(content); else e.textContent = String(content); }
+    return e;
+  }
+  A.$ = $; A.el = el;
+  A.toast = (msg) => { const t = el('div', 'toast', msg); document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
+  A.fmt = (ms, tenth) => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0') + (tenth ? '.' + Math.floor((ms % 1000) / 100) : ''); };
+  A.q = (k) => new URLSearchParams(location.search).get(k);
+  A.store = { get: (k) => { try { return localStorage.getItem('animo.' + k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem('animo.' + k) : localStorage.setItem('animo.' + k, v); } catch (e) { /* */ } } };
+
+  /* ---------- API ---------- */
+  A.tok = () => A.store.get('tok');
+  A.api = async (path, body) => {
+    const o = { method: body !== undefined ? 'POST' : 'GET', headers: {} }, t = A.tok(); if (t) o.headers.Authorization = 'Bearer ' + t;
+    if (body !== undefined) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    const r = await fetch(path, o); let j = {}; try { j = await r.json(); } catch (e) { /* */ }
+    if (!r.ok) { const e = new Error(j.err || 'Erreur ' + r.status); e.status = r.status; throw e; }
+    return j;
+  };
+  A.upload = async (blob, qs) => {
+    const h = { 'Content-Type': blob.type || 'image/jpeg' }, t = A.tok(); if (t) h.Authorization = 'Bearer ' + t;
+    const r = await fetch('/api/media?' + new URLSearchParams(qs), { method: 'POST', headers: h, body: blob }); const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.err || 'Envoi impossible'); return j;
+  };
+  A.resize = (file, max, q) => new Promise((ok, ko) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((b) => (b ? ok(b) : ko(new Error('Image illisible'))), 'image/jpeg', q || 0.82); };
+    img.onerror = () => ko(new Error('Image illisible')); img.src = u;
+  });
+
+  /* ---------- flux temps réel ---------- */
+  A.connect = (o) => {
+    const qs = new URLSearchParams({ e: o.e, role: o.role }); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok());
+    let es, dead = 0, stopped = 0;
+    function open() {
+      es = new EventSource('/api/stream?' + qs);
+      es.onopen = () => { dead = 0; o.onStatus && o.onStatus(true); };
+      es.onmessage = (m) => { try { o.onSnap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+      es.addEventListener('bye', () => { stopped = 1; es.close(); o.onBye && o.onBye(); });
+      es.addEventListener('ping', (m) => { const s = +m.data; if (s) A.off = s - Date.now(); });
+      es.addEventListener('stroke', (m) => { const d = JSON.parse(m.data); cvEvent('stroke', d); });
+      es.addEventListener('clear', (m) => cvEvent('clear', JSON.parse(m.data)));
+      es.addEventListener('strokes', (m) => cvEvent('strokes', JSON.parse(m.data)));
+      es.onerror = () => { if (stopped) return; o.onStatus && o.onStatus(false); if (es.readyState === 2) { es.close(); dead++; if (dead > 4 && o.onFatal) o.onFatal(); setTimeout(open, Math.min(8000, 1500 * dead)); } };
+    }
+    open(); return () => es && es.close();
+  };
+
+  /* ---------- thèmes ---------- */
+  A.theme = (id) => {
+    const t = (C.THEMES || []).find((x) => x.id === id) || (C.THEMES || [])[0]; if (!t) return;
+    if (A._theme === t.id) return; A._theme = t.id;
+    const r = document.documentElement.style; Object.entries(t.v).forEach(([k, v]) => r.setProperty('--' + k, v));
+    const m = /#[0-9a-f]{6}/i.exec(t.v.bg); r.setProperty('--bgs', m ? m[0] : t.dark ? '#111' : '#eee'); r.colorScheme = t.dark ? 'dark' : 'light';
+    let d = $('.deco'); if (!d) { d = el('div', 'deco'); document.body.prepend(d); } d.textContent = '';
+    for (let i = 0; i < 14; i++) { const s = el('span', null, t.deco[i % t.deco.length]); s.style.left = (i * 7.3 + Math.random() * 5) % 100 + '%'; s.style.animationDuration = 18 + Math.random() * 22 + 's'; s.style.animationDelay = -Math.random() * 30 + 's'; s.style.fontSize = 1.8 + Math.random() * 2.4 + 'rem'; d.appendChild(s); }
+  };
+
+  /* ---------- sons ---------- */
+  let AC; A.unlock = () => { try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { /* */ } return AC && AC.state === 'running'; };
+  const tone = (f, t0, d, type, g, f2) => { const o = AC.createOscillator(), v = AC.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d); v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(g || 0.25, t0 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(v); v.connect(AC.destination); o.start(t0); o.stop(t0 + d + 0.05); };
+  const noise = (t0, d, g, hp) => { const n = Math.floor(AC.sampleRate * d), b = AC.createBuffer(1, n, AC.sampleRate), x = b.getChannelData(0); for (let i = 0; i < n; i++) x[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), v = AC.createGain(); s.buffer = b; f.type = 'highpass'; f.frequency.value = hp || 800; v.gain.setValueAtTime(g || 0.2, t0); v.gain.exponentialRampToValueAtTime(0.0001, t0 + d); s.connect(f); f.connect(v); v.connect(AC.destination); s.start(t0); };
+  const SYN = {
+    applause: (t) => { for (let i = 0; i < 70; i++) noise(t + Math.random() * 2.4, 0.07, 0.1, 1200 + Math.random() * 3000); },
+    fanfare: (t) => { [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.16, 0.3, 'sawtooth', 0.18)); tone(1047, t + 0.64, 0.6, 'sawtooth', 0.2); },
+    tada: (t) => { tone(523, t, 0.12, 'triangle', 0.25); tone(659, t + 0.1, 0.12, 'triangle', 0.25); tone(784, t + 0.2, 0.6, 'triangle', 0.3); tone(1047, t + 0.2, 0.6, 'sine', 0.15); },
+    drum: (t) => { for (let i = 0; i < 16; i++) { tone(150 - i * 2, t + i * 0.1, 0.09, 'triangle', 0.3); noise(t + i * 0.1, 0.05, 0.08, 400); } tone(90, t + 1.7, 0.4, 'triangle', 0.4); },
+    buzzer: (t) => { tone(110, t, 0.7, 'sawtooth', 0.3); tone(116, t, 0.7, 'square', 0.15); },
+    ding: (t) => { tone(1318, t, 0.7, 'sine', 0.3); tone(1976, t, 0.5, 'sine', 0.1); },
+    airhorn: (t) => { [0, 0.28].forEach((d) => { tone(466, t + d, 0.25, 'sawtooth', 0.25); tone(587, t + d, 0.25, 'sawtooth', 0.2); }); tone(466, t + 0.6, 0.6, 'sawtooth', 0.25); tone(587, t + 0.6, 0.6, 'sawtooth', 0.2); },
+    sad: (t) => { [392, 370, 349, 330].forEach((f, i) => tone(f, t + i * 0.3, 0.45, 'triangle', 0.25)); },
+    whoosh: (t) => { noise(t, 0.5, 0.25, 600); tone(300, t, 0.5, 'sine', 0.08, 1200); },
+    countdown: (t) => { [0, 1, 2].forEach((i) => tone(880, t + i, 0.15, 'square', 0.2)); tone(1320, t + 3, 0.6, 'square', 0.25); },
+    cash: (t) => { tone(1568, t, 0.1, 'square', 0.2); tone(2093, t + 0.08, 0.5, 'square', 0.2); noise(t + 0.1, 0.3, 0.08, 4000); },
+    laser: (t) => { tone(1800, t, 0.35, 'sawtooth', 0.2, 150); tone(1500, t + 0.4, 0.35, 'sawtooth', 0.2, 100); }
+  };
+  A.sound = (id) => { try { if (localStorage.getItem('animo.mute') === '1') return; A.unlock(); if (AC && SYN[id]) SYN[id](AC.currentTime + 0.02); } catch (e) { /* */ } };
+  A.playSrc = (src) => { try { const a = new Audio(src); a.play().catch(() => { /* */ }); return a; } catch (e) { return null; } };
+
+  /* ---------- QR ---------- */
+  A.qr = (node, text, fg) => { try { node.innerHTML = window.QR.svg(text, { fg: fg || '#000', bg: '#fff', margin: 1 }); } catch (e) { node.textContent = text; } };
+
+  /* ---------- canvas de dessin ---------- */
+  const CV = {};
+  function cvGet(id) {
+    if (!CV[id]) { const c = el('canvas', 'cv'); c.width = 1000; c.height = 750; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1000, 750); CV[id] = { el: c, g, strokes: [] }; }
+    return CV[id];
+  }
+  function cvStroke(o, s) {
+    const g = o.g, p = s.p; g.strokeStyle = g.fillStyle = s.c; g.lineWidth = s.w; g.lineCap = g.lineJoin = 'round';
+    if (p.length < 4) { g.beginPath(); g.arc(p[0], p[1], s.w / 2, 0, 7); g.fill(); return; }
+    g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke();
+  }
+  function cvRedraw(o) { o.g.fillStyle = '#fff'; o.g.fillRect(0, 0, 1000, 750); o.strokes.forEach((s) => cvStroke(o, s)); }
+  function cvEvent(type, d) {
+    if (!d || !d.id) return; const o = cvGet(d.id);
+    if (type === 'strokes') { Object.keys(CV).forEach((k) => { if (k !== d.id) delete CV[k]; }); o.strokes = d.strokes || []; cvRedraw(o); }
+    else if (type === 'clear') { o.strokes = []; cvRedraw(o); }
+    else if (type === 'stroke' && d.s) { o.strokes.push(d.s); cvStroke(o, d.s); }
+  }
+  const PAL = ['#111111', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ec4899', '#92400e', '#ffffff'];
+
+  /* ---------- tick global (chronos, animations) ---------- */
+  const ticks = new Set();
+  A.tick = (node, fn) => { const o = { node, fn }; ticks.add(o); fn(); return o; };
+  setInterval(() => { ticks.forEach((o) => { if (!o.node.isConnected) { ticks.delete(o); return; } try { o.fn(); } catch (e) { /* */ } }); }, 80);
+
+  /* ---------- rendu des blocs ---------- */
+  const keepVals = {}, localSt = {};
+  let ROOT, CTX;
+  const use = (key, make) => { ROOT._used.add(key); let n = ROOT._p[key]; if (!n) { n = ROOT._p[key] = make(); } return n; };
+  const send = (a, d) => CTX.send && CTX.send(a, d || {});
+
+  function img(src) { const i = el('img'); i.src = src; i.alt = ''; i.loading = 'lazy'; return i; }
+  function playerLine(r, you) { const d = el('div', 'rr r' + r.rank + (you ? ' you' : '')); d.append(el('span', 'n', r.rank), el('span', 'av', r.av || ''), el('span', 'nm', r.name)); const v = el('span', 'v', r.val); if (r.gain) v.appendChild(el('span', 'g', '+' + r.gain)); d.appendChild(v); return d; }
+  const sendBtn = (label, fn, cls) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = fn; return b; };
+
+  const B = {
+    head(b) { const d = el('div', 'head'); d.append(el('span', null, (b.emoji || '') + ' ' + (b.name || '')), el('span', null, b.sub || '')); return d; },
+    big(b) { return el('div', 'big', b.text); },
+    title(b) { const d = el('div'); d.append(el('h2', 'title', b.text)); if (b.sub) d.append(el('div', 'sub', b.sub)); return d; },
+    text(b) { return el('div', 'text', b.text); },
+    note(b) { return el('div', 'note', b.text); },
+    wait(b) { return el('div', 'wait', b.text); },
+    q(b) { return el('div', 'q' + (b.big ? ' big' : ''), b.text); },
+    pill(b) { return el('div', 'pill', b.text); },
+    fb(b) { return el('div', 'fb ' + (b.ok ? 'ok' : 'ko'), b.text); },
+    chips(b) { const d = el('div', 'chips'); (b.items || []).forEach((i) => d.appendChild(el('span', 'chip ' + (i.cls || ''), i.label))); return d; },
+    card(b) { return el('h3', 'title', b.title); },
+    clues(b) { const d = el('div', 'clues'); (b.items || []).forEach((c) => d.appendChild(el('div', 'clue', '💡 ' + c))); return d; },
+    list(b) { const d = el('div', 'list'); if (b.title) d.append(el('h3', null, b.title)); const l = el(b.num ? 'ol' : 'ul'); (b.items || []).forEach((i) => l.appendChild(el('li', null, i))); d.appendChild(l); return d; },
+    timer(b) {
+      const d = el('div', 'timer' + (b.big ? ' big' : '')), bar = el('i'), t = el('b'); d.append(bar, t);
+      A.tick(d, () => { const left = Math.max(0, b.endsAt - A.now()), tot = Math.max(1, (b.total || 1) * 1000); bar.style.width = Math.min(100, left / tot * 100) + '%'; t.textContent = b.big ? Math.ceil(left / 1000) : A.fmt(left); d.classList.toggle('low', left < 6000 && left > 0); });
+      return d;
+    },
+    img(b) {
+      const key = 'img' + (b.key || b.src), box = use(key, () => { const x = el('div', 'imgbox'); x.appendChild(img(b.src)); return x; });
+      const im = box.firstChild; if (b.zoom && im) { im.className = 'zoomin'; im.style.animationDuration = b.zoom.secs + 's'; im.style.animationDelay = -Math.max(0, (A.now() - (b.startedAt || A.now())) / 1000) + 's'; }
+      if (b.flash) A.tick(box, () => { const gone = A.now() - b.startedAt > b.flash * 1000; if (gone && !box._gone) { box._gone = 1; box.innerHTML = ''; box.appendChild(el('div', 'gone', '💨')); } });
+      return box;
+    },
+    audio(b) {
+      return use('aud' + b.key, () => {
+        const w = el('div', 'note', '🎵 Musique en cours…'), a = new Audio(b.src); a.autoplay = true; w._a = a; const go = () => a.play().catch(() => { /* */ }); go();
+        const iv = setInterval(() => { if (!w.isConnected) { a.pause(); clearInterval(iv); } else if (a.paused && !a.ended) go(); }, 1500); return w;
+      });
+    },
+    options(b, role) {
+      const d = el('div', 'opts'), local = b.key && localSt[b.key];
+      (b.items || []).forEach((it) => {
+        const o = el('div', 'opt' + (b.pick && b.sel == null ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.state ? ' ' + it.state : ''));
+        if (b.bars && it.pct != null) { const bar = el('div', 'bar'); bar.style.width = it.pct + '%'; o.appendChild(bar); }
+        o.append(el('span', 'l', it.letter || ''), it.av ? el('span', null, it.av) : '', el('span', null, it.label));
+        if (it.count != null) o.appendChild(el('span', 'cnt', it.count + (it.pct != null ? ' · ' + it.pct + '%' : '')));
+        if (b.pick && b.sel == null && !b.locked) o.onclick = () => { d.querySelectorAll('.opt').forEach((x) => { x.classList.remove('pick'); x.onclick = null; }); o.classList.add('sel'); send(b.send, Object.assign({ i: it.k }, b.ctx)); };
+        d.appendChild(o);
+      });
+      return d;
+    },
+    btns(b) {
+      const w = el('div', 'btngroup'); if (b.title) w.appendChild(el('div', 't', b.title));
+      const r = el('div', 'btnrow'); (b.items || []).forEach((it) => {
+        const x = sendBtn(it.label, () => { x.disabled = true; send(it.send || b.send, Object.assign({ id: it.id, pk: it.id }, it.d, b.ctx, it.ctx)); setTimeout(() => { x.disabled = false; }, 600); }, (it.cls || '') + (b.sel != null && String(b.sel) === String(it.id) ? ' sel' : ''));
+        r.appendChild(x);
+      }); w.appendChild(r); return w;
+    },
+    pick(b) {
+      const w = el('div', 'pickwrap'); if (b.title) { const t = el('div', 'q', b.title); t.style.width = '100%'; w.appendChild(t); }
+      (b.players || []).forEach((p) => { const x = el('button', 'pbtn' + (b.sel === p.id ? ' sel' : ''), (p.av || '') + ' ' + p.name); x.type = 'button'; x.onclick = () => { w.querySelectorAll('.pbtn').forEach((y) => y.classList.remove('sel')); x.classList.add('sel'); send(b.send, { id: p.id }); }; w.appendChild(x); }); return w;
+    },
+    input(b) {
+      const f = el('form', 'inp'), i = el('input'); i.type = b.kind === 'number' ? 'text' : 'text'; if (b.kind === 'number') i.inputMode = 'decimal'; i.placeholder = b.ph || ''; i.autocomplete = 'off'; i.maxLength = 80; i.dataset.keep = b.keep || b.send;
+      if (b.keep && keepVals[b.keep] != null) i.value = keepVals[b.keep]; i.oninput = () => { if (b.keep) keepVals[b.keep] = i.value; };
+      const btn = el('button', 'btn', b.btn || 'OK'); btn.type = 'submit'; if (b.sent) { i.disabled = btn.disabled = true; }
+      f.onsubmit = (e) => { e.preventDefault(); const v = i.value.trim(); if (!v) return; send(b.send, Object.assign({ text: v, n: v }, b.ctx)); if (b.multi) { i.value = ''; if (b.keep) keepVals[b.keep] = ''; } else { btn.textContent = '✔'; setTimeout(() => { btn.textContent = b.btn || 'OK'; }, 1400); } };
+      f.append(i, btn); return f;
+    },
+    form(b) {
+      const f = el('form', 'fld'), ins = [], key = b.keep || b.send;
+      const vals = () => ins.map((i) => i.value.trim());
+      (b.fields || []).forEach((fl, idx) => { const lab = el('label', null, fl.label), i = el('input'); i.dataset.keep = key; i.dataset.f = idx; i.autocomplete = 'off'; i.maxLength = 100; const kk = key + '|' + idx; if (keepVals[kk] != null) i.value = keepVals[kk]; if (b.sent) i.disabled = true; let tm; i.oninput = () => { keepVals[kk] = i.value; if (b.autoSend) { clearTimeout(tm); tm = setTimeout(() => send(b.send, Object.assign({ a: vals() }, b.ctx)), 700); } }; ins.push(i); f.append(lab, i); });
+      if (!b.autoSend && !b.sent) { const s = el('button', 'btn', 'Envoyer'); s.type = 'submit'; f.appendChild(s); }
+      f.onsubmit = (e) => { e.preventDefault(); send(b.send, Object.assign({ a: vals() }, b.ctx)); }; return f;
+    },
+    order(b) {
+      const key = 'ord' + (b.key || b.send), st = localSt[key] = localSt[key] || { ch: [] }, w = el('div', 'ordwrap');
+      const draw = () => {
+        w.textContent = ''; const done = b.sent || st.sent; const ch = el('div', 'chosen'); st.ch.forEach((k, n) => ch.appendChild(el('div', 'it ch', (n + 1) + '. ' + b.items[k]))); w.appendChild(ch);
+        if (!done) { b.items.forEach((t, k) => { if (st.ch.includes(k)) return; const x = el('div', 'it', t); x.onclick = () => { st.ch.push(k); draw(); }; w.appendChild(x); });
+          const r = el('div', 'btnrow'); r.append(sendBtn('↩ Recommencer', () => { st.ch = []; draw(); }, 'ghost sm'));
+          if (st.ch.length === b.items.length) r.append(sendBtn('✅ Valider', () => { st.sent = true; send(b.send, { order: st.ch.slice() }); draw(); }, 'ok')); w.appendChild(r); }
+        else w.appendChild(el('div', 'note', 'Réponse envoyée ✔'));
+      }; draw(); return w;
+    },
+    tap(b) {
+      const w = el('div'), btn = el('button', 'tapbtn'); btn.type = 'button'; btn.textContent = b.label || 'TAPE !'; w.appendChild(btn);
+      if (b.mode === 'count' || b.mode === 'clap') {
+        const key = 'tap' + (b.startedAt || b.send), st = localSt[key] = localSt[key] || { n: b.count || 0, sent: 0, tm: null }, cnt = el('div', 'tapcount', st.n); w.appendChild(cnt);
+        const flush = () => { if (b.mode === 'clap') { const n = st.n - st.sent; st.sent = st.n; if (n > 0) send(b.send, { n }); } else send(b.send, { n: st.n }); st.tm = null; };
+        btn.onpointerdown = (e) => { e.preventDefault(); st.n++; cnt.textContent = st.n; if (!st.tm) st.tm = setTimeout(flush, 250); };
+      } else if (b.mode === 'react') {
+        if (b.done) { btn.classList.add('off'); btn.textContent = b.early ? '🚫 Trop tôt !' : (b.ms != null ? b.ms + ' ms' : '✔'); } else { btn.classList.add(b.go ? 'go' : 'wait'); btn.onpointerdown = (e) => { e.preventDefault(); btn.classList.add('off'); send(b.send, {}); }; }
+      } else if (b.mode === 'stop') {
+        const c = el('div', 'clock'); w.prepend(c);
+        A.tick(c, () => { const e = A.now() - b.startedAt; c.textContent = b.done ? (b.ms / 1000).toFixed(2) + ' s' : (e / 1000 > b.hideAfter ? '⏱ ???' : (e / 1000).toFixed(2)); });
+        if (b.done) btn.classList.add('off'); else btn.onpointerdown = (e) => { e.preventDefault(); btn.classList.add('off'); send(b.send, { ms: A.now() - b.startedAt }); };
+      } else { if (b.done) { btn.classList.add('off'); btn.textContent = b.early ? '🚫 Trop tôt' : '🪑 Assis !'; } else btn.onpointerdown = (e) => { e.preventDefault(); btn.classList.add('off'); send(b.send, {}); }; }
+      return w;
+    },
+    clock(b) { const c = el('div', 'clock'); A.tick(c, () => { const e = (A.now() - b.startedAt) / 1000; c.textContent = e > b.hideAfter ? '⏱ ???' : e.toFixed(1); }); return c; },
+    grid(b) {
+      const g = el('div', 'grid' + (b.small ? ' small' : '')); g.style.gridTemplateColumns = 'repeat(' + (b.cols || 3) + ',1fr)';
+      (b.cells || []).forEach((c) => { const x = el('div', 'cell ' + (c.st || '') + (b.act && c.st !== 'done' && c.st !== 'hl' ? ' act' : '')); if (c.img) x.appendChild(img(c.img)); else x.textContent = c.txt == null ? '' : c.txt; if (b.act && c.st !== 'done' && c.st !== 'hl') x.onclick = () => send(b.send, Object.assign({ i: c.k, k: c.k }, b.ctx)); g.appendChild(x); }); return g;
+    },
+    keys(b) { const d = el('div', 'keys'); 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((l) => { const u = b.used && b.used[l], x = el('div', 'key' + (u === 'ok' ? ' ok' : u ? ' ko' : b.act ? ' act' : ''), l); if (b.act && !u) x.onclick = () => send(b.send, { l }); d.appendChild(x); }); return d; },
+    letters(b) { const d = el('div', 'letters'), n = (b.rows[0] || '').length; d.style.gridTemplateColumns = 'repeat(' + n + ',auto)'; const hl = new Set((b.hl || []).map(String)); b.rows.forEach((r, y) => r.split('').forEach((ch, x) => { const s = el('span', hl.has(String([y, x])) || (b.hl || []).some((c) => Array.isArray(c) ? c[0] === y && c[1] === x : c === y * n + x) ? 'h' : '', ch); d.appendChild(s); })); return d; },
+    word(b) { return el('div', 'word', b.text); },
+    goal(b) { const g = b.g, d = el('div', 'goal ' + g.state); const lab = g.state === 'won' ? '🎉 Objectif atteint !' : g.state === 'lost' ? '⌛ Objectif manqué' : '🎯 Objectif'; d.append(el('div', 'gl', lab + ' — ' + g.label + (g.reward && g.state !== 'lost' ? ' · ' + g.reward : ''))); (g.rows || []).forEach((r) => { const pct = Math.min(100, Math.round(r.val / g.target * 100)), row = el('div', 'gr'), bar = el('div', 'gbar'), fi = el('i'); fi.style.width = pct + '%'; if (r.color) fi.style.background = r.color; bar.appendChild(fi); row.append(el('span', null, (r.emoji || '') + ' ' + r.name), bar, el('b', null, r.val + ' / ' + g.target)); d.appendChild(row); }); if (g.until === 'time' && g.endsAt && g.state === 'open') { const m = Math.max(0, Math.ceil((g.endsAt - Date.now()) / 60000)); d.append(el('small', null, '⏱ encore ' + m + ' min')); } return d; },
+    secret(b) { const d = el('div', 'secret'); d.append(el('div', 't1', b.title), el('div', 't2', b.text)); if (b.sub) d.append(el('div', 't1', b.sub)); return d; },
+    versus(b) { const d = el('div', 'versus'), pl = (p) => { const x = el('div', 'pl'); if (p) x.append(el('div', 'av', p.av || ''), el('div', null, p.name)); return x; }; d.append(pl(b.a)); const m = el('div'); m.append(el('div', 'vs', 'VS')); if (b.score) m.append(el('div', 'sc', b.score[0] + ' – ' + b.score[1])); d.append(m, pl(b.b)); return d; },
+    rank(b, role) { const d = el('div', 'rank'); d.append(el('h3', null, b.title || 'Classement')); (b.rows || []).forEach((r) => d.appendChild(playerLine(r, CTX.pid && r.id === CTX.pid))); return d; },
+    teams(b) { const d = el('div', 'teams'); (b.rows || []).forEach((r) => { const x = el('div', 'tm'); x.style.setProperty('--c', r.color); x.append(el('div', null, (r.emoji || '') + ' ' + r.name), el('b', null, r.val + (r.gain ? ' (+' + r.gain + ')' : '')), el('small', null, r.size + ' joueurs')); d.appendChild(x); }); return d; },
+    podium(b) { const d = el('div', 'podium'), o = [1, 0, 2]; o.forEach((i) => { const r = b.rows[i]; if (!r) return; const x = el('div', 'pd p' + (i + 1)); x.append(el('div', null, ['🥇', '🥈', '🥉'][i]), el('div', 'av', r.av), el('div', null, r.name), el('b', null, r.val)); d.appendChild(x); }); return d; },
+    bars(b) { const d = el('div', 'bars'); if (b.title) d.append(el('h3', null, b.title)); const mx = Math.max(1, ...(b.rows || []).map((r) => r.max || r.val || 0)); (b.rows || []).forEach((r) => { const x = el('div', 'br' + (r.hot ? ' hot' : '')), i = el('i'); i.style.width = Math.round(100 * (r.val || 0) / (r.max || mx)) + '%'; x.append(i, el('span', null, r.label), el('span', null, [r.sub ? el('small', null, r.sub + ' ') : '', String(r.val)])); d.appendChild(x); }); return d; },
+    board(b) { const d = el('div', 'board'); (b.rows || []).forEach((r) => { const x = el('div', 'bd' + (r.pts == null ? ' hid' : '')); x.append(el('span', 'r', r.rank), el('span', 'lb', r.label), el('span', 'pt', r.pts == null ? '' : r.pts + (r.n ? ' · ' + r.n : ''))); d.appendChild(x); }); return d; },
+    gallery(b) {
+      const d = el('div', 'gal'); (b.items || []).forEach((it) => { const x = el('div', 'gi' + (b.pick && !it.own ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.own ? ' own' : '') + (it.truth ? ' truth' : '') + (it.win ? ' win' : '')); if (it.src) x.appendChild(img(it.src)); if (it.text) x.appendChild(el('div', null, it.text)); if (it.votes != null) x.appendChild(el('div', 'v', it.votes + ' 🗳')); if (it.by) x.appendChild(el('div', 'by', it.by)); if (b.pick && !it.own) x.onclick = () => { d.querySelectorAll('.gi').forEach((y) => y.classList.remove('sel')); x.classList.add('sel'); send(b.send, { k: it.k }); }; d.appendChild(x); }); return d;
+    },
+    cam(b) {
+      const w = el('div', 'camwrap'), key = 'cam' + b.send; if (b.sent) { w.appendChild(el('div', 'note', 'Photo envoyée ✔')); return w; }
+      const f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.capture = 'environment'; f.hidden = true; const btn = sendBtn('📷 Prendre / choisir une photo', () => f.click());
+      f.onchange = async () => { if (!f.files[0]) return; btn.disabled = true; btn.textContent = 'Envoi…'; try { const bl = await A.resize(f.files[0], 1000); const r = await CTX.upload(b.kind || 'defi', bl); send(b.send, { media: r.id }); btn.textContent = '✔ Envoyée'; } catch (e) { A.toast(e.message); btn.disabled = false; btn.textContent = '📷 Réessayer'; } };
+      w.append(btn, f); return w;
+    },
+    sketch(b) {
+      if (b.sent) return el('div', 'note', 'Dessin envoyé ✔');
+      return use('sketch' + b.send, () => {
+        const w = el('div', 'drawwrap'), c = el('canvas', 'cv'); c.width = 800; c.height = 600; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 600); let col = '#111', draw = false, lx, ly;
+        const pos = (e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 800, (e.clientY - r.top) / r.height * 600]; };
+        c.onpointerdown = (e) => { draw = true; [lx, ly] = pos(e); c.setPointerCapture(e.pointerId); g.fillStyle = col; g.beginPath(); g.arc(lx, ly, 4, 0, 7); g.fill(); };
+        c.onpointermove = (e) => { if (!draw) return; const [x, y] = pos(e); g.strokeStyle = col; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.moveTo(lx, ly); g.lineTo(x, y); g.stroke(); lx = x; ly = y; }; c.onpointerup = c.onpointercancel = () => { draw = false; };
+        const pal = el('div', 'pal'); PAL.forEach((p, i) => { const s = el('i'); s.style.background = p; if (!i) s.className = 'on'; s.onclick = () => { col = p; pal.querySelectorAll('i').forEach((x) => x.classList.remove('on')); s.classList.add('on'); }; pal.appendChild(s); });
+        const r = el('div', 'btnrow'); r.append(sendBtn('🗑 Effacer', () => { g.fillStyle = '#fff'; g.fillRect(0, 0, 800, 600); }, 'ghost sm'), sendBtn('📤 Envoyer', async () => { try { const bl = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.8)); const rr = await CTX.upload('defi', bl); send(b.send, { media: rr.id }); } catch (e) { A.toast(e.message); } }, 'ok'));
+        w.append(c, pal, r); return w;
+      });
+    },
+    canvas(b) {
+      return use('cv' + b.id + b.mode, () => {
+        const o = cvGet(b.id), w = el('div', 'drawwrap'); w.appendChild(o.el); if (b.mode !== 'draw') return w;
+        let col = '#111', wd = 8, pts = [], draw = false, tm = null;
+        const pos = (e) => { const r = o.el.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 1000), Math.round((e.clientY - r.top) / r.height * 750)]; };
+        const flush = () => { tm = null; if (pts.length >= 2) { send('stroke', { s: { c: col, w: wd, p: pts.slice(0, 600) } }); const l = pts.slice(-2); pts = draw ? l : []; } };
+        o.el.onpointerdown = (e) => { draw = true; o.el.setPointerCapture(e.pointerId); pts = pos(e); if (!tm) tm = setTimeout(flush, 100); };
+        o.el.onpointermove = (e) => { if (!draw) return; const p = pos(e), n = pts.length; if (Math.abs(p[0] - pts[n - 2]) + Math.abs(p[1] - pts[n - 1]) < 4) return; pts.push(p[0], p[1]); if (pts.length >= 40) flush(); else if (!tm) tm = setTimeout(flush, 120); };
+        o.el.onpointerup = o.el.onpointercancel = () => { draw = false; if (pts.length === 2) pts.push(pts[0], pts[1]); flush(); };
+        const pal = el('div', 'pal'); PAL.forEach((p, i) => { const s = el('i'); s.style.background = p; if (!i) s.className = 'on'; s.onclick = () => { col = p; wd = p === '#ffffff' ? 30 : 8; pal.querySelectorAll('i').forEach((x) => x.classList.remove('on')); s.classList.add('on'); }; pal.appendChild(s); });
+        const r = el('div', 'btnrow'); [['Fin', 4], ['Moyen', 8], ['Gros', 16]].forEach(([l, v]) => r.appendChild(sendBtn(l, () => { wd = v; if (col === '#ffffff') col = '#111'; }, 'ghost sm'))); r.appendChild(sendBtn('🗑 Tout effacer', () => send('clear', {}), 'ghost sm'));
+        w.append(pal, r); return w;
+      });
+    },
+    lyrics(b) {
+      const d = el('div', 'lyrics'), inn = el('div', 'in'), ps = (b.lines || []).map((l) => el('p', null, l)); ps.forEach((p) => inn.appendChild(p)); d.appendChild(inn);
+      A.tick(d, () => { const i = Math.max(-1, Math.floor((A.now() - b.startedAt) / 1000 / (b.secs || 3))); ps.forEach((p, k) => p.classList.toggle('cur', k === i)); const cur = ps[Math.max(0, Math.min(ps.length - 1, i))]; if (cur) inn.style.top = (d.clientHeight / 2 - cur.offsetTop - cur.offsetHeight / 2) + 'px'; }); return d;
+    },
+    slides(b) { const it = (b.items || [])[0]; if (!it) return null; const d = el('div', 'slides'); if (it.src) d.appendChild(img(it.src)); if (it.title) d.append(el('div', 't', it.title)); if (it.sub) d.append(el('div', 's', it.sub)); return d; },
+    slot(b) { return el('div', 'slot', b.text); },
+    wheel(b) {
+      return use('wheel', () => {
+        const segs = b.segs, n = segs.length, w = el('div', 'wheelbox'), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-105 -105 210 210'); const g = document.createElementNS(NS, 'g'); svg.appendChild(g);
+        segs.forEach((s, i) => { const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M0 0L' + 100 * Math.cos(a0) + ' ' + 100 * Math.sin(a0) + 'A100 100 0 ' + (n < 3 ? 1 : 0) + ' 1 ' + 100 * Math.cos(a1) + ' ' + 100 * Math.sin(a1) + 'Z'); p.setAttribute('fill', 'hsl(' + (i * 360 / n) + ',75%,52%)'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '1'); g.appendChild(p); const am = (a0 + a1) / 2, t = document.createElementNS(NS, 'text'); t.setAttribute('transform', 'rotate(' + am * 180 / Math.PI + ') translate(62 0)'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'middle'); t.setAttribute('fill', '#fff'); t.setAttribute('font-size', n > 12 ? 6 : 8); t.setAttribute('font-weight', '800'); t.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; g.appendChild(t); });
+        w.append(el('div', 'ptr', '▼'), svg); w._rot = 0; w._id = null;
+        A.tick(w, () => {
+          const sp = w._spin; if (!sp) return;
+          const center = (sp.idx + 0.5) * 360 / n, final = w._from + 360 * 6 + ((((-center - w._from) % 360) + 360) % 360), el_ = A.now() - sp.startedAt;
+          if (w._done || el_ >= sp.dur) { w._rot = ((-center % 360) + 360) % 360; w._done = 1; g.style.transform = 'rotate(' + w._rot + 'deg)'; return; }
+          const k = Math.max(0, el_ / sp.dur), e = 1 - Math.pow(1 - k, 3); g.style.transform = 'rotate(' + (w._from + (final - w._from) * e) + 'deg)';
+        }); return w;
+      });
+    },
+    survey(b) {
+      const w = el('div'); if (b.sent) { w.appendChild(el('div', 'fb ok', 'Merci pour ton avis ! 💛')); return w; }
+      const key = 'sv', st = localSt[key] = localSt[key] || { a: (b.qs || []).map(() => '') };
+      (b.qs || []).forEach((q, i) => { const c = el('div', 'sv'); c.appendChild(el('div', 'qq', q.q));
+        if (q.kind === 'stars') { const s = el('div', 'stars'); for (let k = 1; k <= 5; k++) { const x = el('span', +st.a[i] >= k ? 'on' : '', '★'); x.onclick = () => { st.a[i] = String(k); s.querySelectorAll('span').forEach((y, j) => y.classList.toggle('on', j < k)); }; s.appendChild(x); } c.appendChild(s); }
+        else if (q.kind === 'yesno') { const r = el('div', 'btnrow'); ['Oui', 'Non'].forEach((v) => { const x = sendBtn(v, () => { st.a[i] = v; r.querySelectorAll('.btn').forEach((y) => y.classList.remove('sel')); x.classList.add('sel'); }, 'ghost' + (st.a[i] === v ? ' sel' : '')); r.appendChild(x); }); c.appendChild(r); }
+        else { const t = el('textarea'); t.dataset.keep = 'sv' + i; t.value = st.a[i]; t.oninput = () => { st.a[i] = t.value; }; c.appendChild(t); } w.appendChild(c); });
+      w.appendChild(sendBtn('Envoyer mon avis', () => send('survey', { a: st.a }), 'ok block')); return w;
+    },
+    duelnew(b) {
+      const key = 'dn', st = localSt[key] = localSt[key] || { kind: b.kinds[0].id }, w = el('div', 'dnew card'); w.appendChild(el('h3', 'title', '➕ Défier quelqu\'un'));
+      const k = el('div', 'kinds'); b.kinds.forEach((x) => { const y = sendBtn(x.emoji + ' ' + x.name, () => { st.kind = x.id; k.querySelectorAll('.btn').forEach((z) => z.classList.remove('sel')); y.classList.add('sel'); }, 'ghost sm' + (st.kind === x.id ? ' sel' : '')); k.appendChild(y); }); w.appendChild(k);
+      const p = el('div', 'pl'); if (!b.players.length) p.appendChild(el('div', 'note', 'Personne d\'autre n\'est connecté…')); b.players.forEach((x) => { p.appendChild(sendBtn(x.av + ' ' + x.name, () => { send(b.send, { to: x.id, kind: st.kind }); A.toast('Défi envoyé à ' + x.name); }, 'ghost sm')); }); w.appendChild(p); return w;
+    },
+    table(b) {
+      const d = el('div', 'tbl'); if (b.title) d.append(el('h3', null, b.title)); const t = el('table'), h = el('tr'); b.cols.forEach((c) => h.appendChild(el('th', null, c))); t.appendChild(h);
+      b.rows.forEach((r, i) => { const x = el('tr', (b.hl || []).includes(i) ? 'hl' : ''); r.forEach((c, k) => { const td = el('td'); if (k === 1) { const w = el('span', 'tn'); if (b.logos && b.logos[i]) w.appendChild(img(b.logos[i])); w.appendChild(document.createTextNode(c)); td.appendChild(w); } else td.textContent = c; x.appendChild(td); }); t.appendChild(x); }); d.appendChild(t); return d;
+    },
+    matches(b) {
+      const d = el('div', 'mlist'); if (b.title) d.append(el('h3', null, b.title));
+      b.items.forEach((m) => { const x = el('div', 'mt' + (m.live ? ' live' : '')); const sc = m.done || m.live ? m.sh + ' – ' + m.sa + (m.tab ? ' (tab ' + m.tab[0] + '-' + m.tab[1] + ')' : '') : (m.time || 'vs');
+        const tm = (n, lg, c) => { const t = el('div', c); if (lg) t.appendChild(img(lg)); t.appendChild(el('span', null, n)); return t; };
+        x.append(tm(m.h, m.lh, 'h' + (m.w === 'h' ? ' w' : '')), el('div', 's', sc), tm(m.a, m.la, 'a' + (m.w === 'a' ? ' w' : '')));
+        const inf = [m.live ? '🔴 EN DIRECT' : '', m.name, m.field, !m.done && !m.live && m.time ? m.time : ''].filter(Boolean).join(' · '); if (inf) x.appendChild(el('div', m.live ? 'inf lv' : 'inf', inf)); d.appendChild(x); }); return d;
+    },
+    bracket(b) {
+      const d = el('div', 'brk'); if (b.title) d.append(el('h3', null, b.title)); const cs = el('div', 'cols');
+      b.cols.forEach((c) => { const col = el('div', 'col'); col.appendChild(el('h4', null, c.title)); c.matches.forEach((m) => { const x = el('div', 'bm' + (m.live ? ' live' : '')); [['h', m.sh, m.lh], ['a', m.sa, m.la]].forEach(([s, v, lg]) => { const nm = el('span', 'tn'); if (lg) nm.appendChild(img(lg)); nm.appendChild(document.createTextNode(m[s])); x.appendChild(el('div', m.w === s ? 'w' : '', [nm, el('span', null, m.done || m.live ? String(v) : '')])); }); col.appendChild(x); }); cs.appendChild(col); });
+      d.appendChild(cs); return d;
+    },
+    scoreboard(b) {
+      const d = el('div', 'sb'), sp = b.sport, sets = sp.mode === 'sets', race = sp.mode === 'race', time = sp.mode === 'time';
+      const top = el('div', 'ttl', [el('span', null, sp.emoji + ' ' + sp.name), b.field ? el('b', null, ' · ' + b.field) : '', b.title ? el('span', null, ' · ' + b.title) : '']); d.appendChild(top);
+      const main = el('div', 'main'), mid = el('div', 'mid'), clk = el('div', 'clk'), per = el('div', 'per');
+      const side = (s) => { const x = el('div', 'tm3'); x.style.setProperty('--c', s.color); if (s.logo) { const l = img(s.logo); l.className = 'lg'; x.appendChild(l); } x.append(el('div', 'n', s.name), el('div', 'sc', s.score)); if (sets) x.appendChild(el('div', 'wn', 'Sets : ' + s.sets));
+        const fl = sp.foul ? 'Fautes : ' + s.fouls : (s.fouls ? 'Fautes : ' + s.fouls : ''); const f = el('div', 'fl' + (sp.foul && s.fouls >= sp.foul ? ' hot' : ''), fl); x.appendChild(f); const ex = el('div', 'ex'); x.appendChild(ex); x._ex = ex; x._s = s; return x; };
+      const Lh = side(b.home), Rh = side(b.away); if (time) mid.appendChild(clk); else if (race && b.target) mid.appendChild(el('div', 'per', 'Objectif : ' + b.target)); else if (sets) mid.appendChild(el('div', 'per', 'Set ' + (b.setsHist.length + 1)));
+      if (time && b.periods > 1) per.textContent = 'Période ' + b.period + ' / ' + b.periods; mid.appendChild(per);
+      if (sets && b.setsHist.length) mid.appendChild(el('div', 'sh', b.setsHist.map((x) => x[0] + '-' + x[1]).join('  ')));
+      if (b.over) mid.appendChild(el('div', 'over', 'TERMINÉ')); main.append(Lh, mid, Rh); d.appendChild(main);
+      if (b.log && b.log.length) { const lg = el('div', 'lg2'); b.log.forEach((e) => lg.appendChild(el('div', null, (e.clk ? e.clk + ' · ' : '') + (e.side === 'h' ? b.home.name : b.away.name) + ' : ' + e.txt))); d.appendChild(lg); }
+      A.tick(d, () => { const c = b.clock, e = c.ms + (c.run ? A.now() - c.t0 : 0), v = c.dir === 'down' ? Math.max(0, c.dur - e) : e + c.off; clk.textContent = A.fmt(v, c.dir === 'down' && v < 60000); clk.classList.toggle('stopped', !c.run);
+        [Lh, Rh].forEach((x) => { x._ex.textContent = ''; x._s.excl.forEach((q) => { const left = q.until - e; if (left > 0) x._ex.appendChild(el('span', null, '⛔ ' + q.name + ' ' + A.fmt(left))); }); }); });
+      return d;
+    }
+  };
+
+  A.render = (root, blocks, ctx) => {
+    const sig = JSON.stringify(blocks) + ctx.role; if (root._sig === sig) return; root._sig = sig;
+    root._p = root._p || {}; root._used = new Set(); ROOT = root; CTX = ctx;
+    const ae = document.activeElement; let fk = null, fs = null; if (ae && root.contains(ae) && ae.dataset && ae.dataset.keep) { fk = ae.dataset.keep; fs = ae.dataset.f; }
+    const wl = B.wheel && (blocks.find((b) => b.t === 'wheel') || null);
+    const frag = document.createDocumentFragment();
+    blocks.forEach((b) => { try { const f = B[b.t]; const n = f && f(b, ctx.role); if (n) frag.appendChild(n); if (b.t === 'wheel' && n) { const sp = b.spin; if (sp && n._id !== sp.id) { n._id = sp.id; n._from = n._rot || 0; n._spin = sp; n._done = 0; } } } catch (e) { console.error('bloc', b.t, e); } });
+    Object.keys(root._p).forEach((k) => { if (!root._used.has(k)) delete root._p[k]; });
+    root.replaceChildren(frag);
+    if (fk != null) { const t = [...root.querySelectorAll('[data-keep]')].find((x) => x.dataset.keep === fk && (x.dataset.f || null) === (fs || null)); if (t) { t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) { /* */ } } }
+  };
+
+  /* ---------- surcouches : messages, images, sons, réactions ---------- */
+  const seen = {};
+  A.overlays = (s, o) => {
+    o = o || {}; const first = !seen.init; seen.init = 1;
+    if (s.fx && s.fx.seq !== seen.fx) { if (!first && o.sound !== false && s.ev.soundOn) A.sound(s.fx.name); seen.fx = s.fx.seq; }
+    if (s.snd && s.snd.id !== seen.snd) { if (!first && o.snd !== false) { if (s.snd.sound) A.sound(s.snd.sound); else if (s.snd.src) A.playSrc(s.snd.src); } seen.snd = s.snd.id; }
+    let m = $('#ov-msg'); const showM = s.msg && A.now() < s.msg.until && !s.msg.gone;
+    if (showM) { if (!m) { m = el('div', 'overlay'); m.id = 'ov-msg'; document.body.appendChild(m); } if (m._id !== s.msg.id) { m._id = s.msg.id; m.textContent = ''; m.appendChild(el('div', 'msgov ' + (s.msg.style || ''), s.msg.text)); } m._until = s.msg.until; } else if (m) m.remove();
+    let im = $('#ov-img'); const showI = s.img && A.now() < s.img.until && !s.img.gone;
+    if (showI) { if (!im) { im = el('div', 'imgov'); im.id = 'ov-img'; document.body.appendChild(im); } if (im._id !== s.img.id) { im._id = s.img.id; im.textContent = ''; im.appendChild(img(s.img.src)); if (s.img.caption) im.appendChild(el('p', null, s.img.caption)); } im._until = s.img.until; } else if (im) im.remove();
+    if (!A._ovTick) { A._ovTick = setInterval(() => { ['ov-msg', 'ov-img'].forEach((id) => { const n = document.getElementById(id); if (n && n._until && A.now() > n._until) n.remove(); }); }, 500); }
+    if (s.reacts && o.reacts) { s.reacts.forEach((r) => { if (seen['r' + r.id]) return; seen['r' + r.id] = 1; if (first) return; const f = el('span', null, r.e); f.style.left = 5 + Math.random() * 90 + '%'; o.reacts.appendChild(f); setTimeout(() => f.remove(), 5200); }); }
+  };
+  A.tickerNode = (text, speed, st) => { const t = el('div', 'ticker'); if (st) { if (st.bg) t.style.background = st.bg; if (st.color) t.style.color = st.color; if (st.size) t.style.fontSize = st.size + 'em'; }
+    const s = el('span', 'tk', text); s.style.animationDuration = Math.max(8, text.length * 160 / (speed || 60)) + 's'; t.appendChild(s); return t; };
+})();

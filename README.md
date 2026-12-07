@@ -1,0 +1,56 @@
+# Animo — plateforme d'animation de soirée
+
+Serveur Node ≥ 18 **sans aucune dépendance**. Un seul service Render. Tous les fichiers sont dans un dossier à plat (pas de sous-dossier).
+
+## Rôles
+- **Animateur** (`/host.html`) : tous les droits, prépare la soirée à l'avance.
+- **Co-animateur** : lance et fait avancer les jeux, points, messages/sons/images/emojis, bandeau, tournoi/tableaux/sondages/classements, buvette, validation des scores proposés. Ne modifie ni programme ni réglages, ne change pas les codes, n'exclut personne.
+- **Participants** (`/play.html`) : scannent le QR code de l'écran et jouent sur leur téléphone.
+- **Arbitres** (`/ref.html`) : un QR code **par arbitre**, il ne voit et ne pilote que **ses** matchs attribués.
+- **Capitaines / coachs** (`/team.html`) : un QR code par équipe et par rôle. Le capitaine propose les scores de ses matchs (validés par l'arbitre ou l'animateur), le coach consulte ; tous deux gèrent la composition et reçoivent l'alerte « ton match commence dans 5 min ».
+- **Inscription d'équipes** (`/reg.html?e=CODE`) : formulaire public par QR code (nom, capitaine, logo, joueurs) à valider par l'animateur.
+- **Écran projeté** (`/screen.html?e=CODE`) : tout tient sur un écran, sans barre de défilement (le contenu se réduit automatiquement).
+
+## Lancer en local
+```
+node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fixer le compte)
+```
+
+## Variables d'environnement
+| Variable | Rôle |
+|---|---|
+| `HOST_LOGIN`, `HOST_CODE` | compte animateur |
+| `COHOST_LOGIN`, `COHOST_CODE` | compte co-animateur |
+| `SETUP_KEY` | (option) clé exigée pour créer le premier compte depuis l'interface |
+| `DATA_DIR` | dossier de données (`data.json` + `media/`), `/data` sur Render |
+| `GH_TOKEN`, `GH_REPO`, `GH_BRANCH`, `GH_FILE` | (option) sauvegarde GitHub de `data.json` **et des médias** (≤ 4 Mo chacun, restaurés au démarrage) |
+| `PUSH_CONTACT` | (option) `mailto:` contact pour les notifications push |
+| `PORT` | fourni par Render |
+
+## Déploiement Render
+1. Pousser ce dossier tel quel sur GitHub, puis New → Blueprint (`render.yaml`) ou Web Service (start : `node server.js`).
+2. Renseigner les variables ci-dessus.
+3. **Stockage** : le disque Render gratuit est éphémère. Attache un disque monté sur `/data` et mets `DATA_DIR=/data`, ou configure la sauvegarde GitHub. L'application affiche un avertissement tant que ce n'est pas fait (onglet Soirée / Direct).
+4. Les notifications push exigent HTTPS (fourni par Render). Sur iPhone, l'invité doit d'abord ajouter la page à l'écran d'accueil.
+
+## Fonctions
+- **60+ jeux** (votes, musique, défis, duels/équipes), niveaux 1–4, équipes jusqu'à 6, mode automatique, **import CSV** des questions (+ modèle CSV), bibliothèque de morceaux.
+- **Modèles de soirée** (mariage, anniversaire, entreprise, famille, tournoi sportif, grande soirée jeux).
+- **Mode répétition** : faux joueurs qui répondent tout seuls, puis « fin de répétition » remet tout à zéro.
+- **Jour J** : grand bouton Suivant, contrôles du jeu, planning avec retard en direct et recalage, raccourcis clavier (Espace, N, S, E, R, A) ; ouvrir `/host.html?e=CODE&tab=jj` sur un téléphone = télécommande.
+- **Participants** : classement permanent, badges, récap + album de fin, réglages d'accessibilité (taille du texte, contraste, sons coupés, animations réduites), menus FR/EN/ES, notifications même téléphone fermé.
+- **Clôture** : passer la soirée sur « Terminée » déconnecte tout le public (téléphones + écran), seul l'animateur reste.
+- **Sport** : 35 sports avec règles, tournois (championnat, suisse, poules + phase finale, élimination, double élimination), tableaux de marque par terrain, gestion du temps (retard, recalage, pauses), statistiques (buteurs, fair-play), accès équipe par équipe imprimables (QR capitaine + coach), fiches arbitres, feuilles de match, diplômes, inscriptions par QR.
+- **Buvette** : articles, caisse, ventes, bons avec QR imprimables, export CSV.
+- **Sondages en direct**, **classements** libres, bandeau défilant (couleur, fond, taille, vitesse), pluie d'emojis.
+- **Statistiques de soirée** (participation par jeu, badges) dans l'onglet Résultats.
+
+## Tests
+`node test.js` (tous les jeux), `node test_sport.js`, `node test_extra.js`, et `node loadtest.js 200 http://localhost:3999 LOGIN CODE` (200 joueurs simulés : latence, mémoire).
+
+
+## Projection salle, objectifs, assistant, récap PDF
+- **📺 Projection salle** (Soirée → Réglages) : entre les jeux, l'écran projeté fait défiler seul le QR d'inscription, le classement, le prochain jeu, les photos et les sponsors (9 s par vue). Le bandeau défilant reste affiché.
+- **🎯 Objectifs en direct** (Direct et Jour J) : « 100 points avant la pause » pour toute la salle, une équipe précise, ou une course entre équipes (la première qui atteint). Limite : aucune, avant la prochaine pause (animation « Pause buffet ») ou dans N minutes. Bonus optionnel par joueur et récompense affichée. Barres de progression sur l'écran et sur les téléphones. Le co-animateur peut en créer. Pour une équipe, les points comptés sont la **somme** des points de ses joueurs depuis la création de l'objectif.
+- **🧭 Assistant** : propose 3 jeux selon l'énergie de la salle (participation des derniers jeux, réactions des 2 dernières minutes, temps sans pause, variété de styles). Règles simples, pas d'IA : c'est une aide, tu décides.
+- **📄 Récap PDF** (Résultats) : ouvre une page imprimable (classement, équipes, objectifs, jeux, buvette) → « Enregistrer au format PDF » dans la boîte d'impression du navigateur.

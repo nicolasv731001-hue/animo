@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Écran</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><style>html,body{height:100%;overflow:hidden}.screen{height:100vh;min-height:0;overflow:hidden}.screen main{min-height:0;overflow:hidden}.screen main .blocks{width:min(100%,64em)}.panelov{overflow:hidden}.panelov .in{max-height:92vh;overflow:hidden}::-webkit-scrollbar{display:none}*{scrollbar-width:none}</style></head>
+<body>
+<div class="screen wrap" id="app">
+  <header><div class="nm" id="nm"></div><div class="joinbox hidden" id="jb"><div id="jqr"></div><div><div>Rejoins sur ton téléphone</div><b id="jcode"></b></div></div></header>
+  <main><div class="blocks" id="stage"></div></main>
+  <div id="goals"></div>
+  <div id="tick"></div>
+  <div class="sponsors hidden" id="sp"></div>
+</div>
+<div class="reacts" id="reacts"></div><div class="chatov" id="chat"></div>
+<div class="soundgate" id="gate">🔊 Clique pour activer le son</div>
+<div class="panelov hidden" id="panel"><div class="in"><div class="blocks" id="pblocks"></div></div></div>
+<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const code=A.q('e'); if(!code){document.body.innerHTML='<p style="padding:2em">Ajoute ?e=CODE à l\'adresse.</p>';return}
+  const stage=A.$('#stage'), panel=A.$('#panel'), pb=A.$('#pblocks'), ctx={role:'screen',send(){}};
+  const gate=A.$('#gate'); gate.onclick=()=>{A.unlock();A.sound('ding');gate.remove()}; setTimeout(()=>{if(A.unlock())gate.remove()},400);
+  let lastTick='', spTimer=null, spKey='';
+  function lobby(s){
+    const url=location.origin+'/play.html?e='+s.ev.code, w=document.createElement('div'); w.className='lobby';
+    const q=document.createElement('div'); q.className='qr'; A.qr(q,url); const c=document.createElement('div'); c.className='code';c.textContent=s.ev.code;
+    const t=document.createElement('h2'); t.className='title'; t.textContent=s.ev.status==='prep'?'Scanne pour rejoindre la soirée !':'Scanne pour jouer !';
+    const n=document.createElement('div'); n.className='note'; n.textContent=s.lobby.n+' joueur'+(s.lobby.n>1?'s':'')+' connecté'+(s.lobby.n>1?'s':'');
+    const bb=document.createElement('div'); bb.className='bubbles'; s.lobby.players.slice(-40).forEach(p=>{const x=document.createElement('span');x.textContent=p.av+' '+p.name;bb.appendChild(x)});
+    w.append(t,q,c,n,bb); return w;
+  }
+  let ambT=null, ambI=0, ambS=null, ambA=null;
+  function ambShow(){ const amb=ambA, s=ambS; if(!amb)return; const sl=amb[ambI%amb.length]; ambI++; stage.classList.remove('amb'); void stage.offsetWidth; stage.classList.add('amb'); stage._sig='';
+    if(sl.kind==='lobby')stage.replaceChildren(lobby(s)); else if(sl.kind==='goal'&&sl.goal)A.render(stage,[{t:'big',text:'🎯'},{t:'goal',g:sl.goal}],ctx); else A.render(stage,sl.blocks||[],ctx) }
+  function ambient(s,amb){ ambS=s; ambA=amb; if(!ambT){ambI=0;ambShow();ambT=setInterval(ambShow,9000)} }
+  function onSnap(s){
+    A.theme(s.ev.theme); document.title=s.ev.name; A.$('#nm').textContent=s.ev.name;
+    const url=location.origin+'/play.html?e='+s.ev.code;
+    if(s.ev.joinOpen!==false){A.$('#jb').classList.remove('hidden'); if(A.$('#jb')._u!==url){A.$('#jb')._u=url;A.qr(A.$('#jqr'),url);A.$('#jcode').textContent=s.ev.code}} else A.$('#jb').classList.add('hidden');
+    const ex=s.extra||{}, hasView=s.view&&s.view.length;
+    const gs=(s.goals||[]); const gsig=JSON.stringify(gs.map(g=>[g.id,g.state,g.rows.map(r=>r.val)])); const gb=A.$('#goals'); if(gb._s!==gsig){gb._s=gsig;A.render(gb,gs.slice(0,2).map(g=>({t:'goal',g})),ctx)}
+    const amb=s.ambient&&s.ambient.length?s.ambient:null;
+    if(!amb&&ambT){clearInterval(ambT);ambT=null;ambA=null;stage._sig=''}
+    if(amb) ambient(s,amb);
+    else if(hasView) A.render(stage,s.view,ctx);
+    else { const sig='L'+s.lobby.n+s.lobby.players.map(p=>p.name).join()+s.ev.status; if(stage._sig!==sig){stage._sig=sig;stage.replaceChildren(lobby(s))} }
+    const pan = ex.poll || ex.rank; // sondage prioritaire
+    if(pan){panel.classList.remove('hidden');A.render(pb,pan,ctx)}else{panel.classList.add('hidden');pb._sig=''}
+    const tk=s.ev.ticker||''; const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(tsg!==lastTick){lastTick=tsg;const t=A.$('#tick');t.textContent='';if(tk)t.appendChild(A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize}))}
+    const sps=(s.ev.sponsors||[]).filter(x=>x.img||x.name), key=JSON.stringify(sps), spb=A.$('#sp');
+    if(key!==spKey){spKey=key;clearInterval(spTimer);spb.textContent='';if(!sps.length)spb.classList.add('hidden');else{spb.classList.remove('hidden');let i=0;const show=()=>{spb.textContent='';const grp=sps.slice(i%sps.length).concat(sps).slice(0,Math.min(4,sps.length));grp.forEach(x=>{if(x.img){const im=document.createElement('img');im.src='/m/'+x.img;im.alt=x.name;spb.appendChild(im)}else{const sp=document.createElement('span');sp.textContent=x.name;spb.appendChild(sp)}});i+=Math.min(4,sps.length)};show();if(sps.length>4)spTimer=setInterval(show,6000)}}
+    A.overlays(s,{reacts:A.$('#reacts')});
+    const ch=A.$('#chat'); ch.textContent=''; (s.chat||[]).slice(-4).forEach(c=>{const d=document.createElement('div');d.textContent=c.av+' '+c.name+' : '+c.text;ch.appendChild(d)});
+  }
+  // Ajustement automatique : tout tient toujours sur l'écran, sans défilement
+  function fit(el,box,pad){ if(!el||!box)return; el.style.zoom=1; const aw=box.clientWidth-pad, ah=box.clientHeight-pad, w=el.scrollWidth, h=el.scrollHeight; const k=Math.min(1,ah/Math.max(h,1),aw/Math.max(w,1)); el.style.zoom=k<1?Math.max(.25,k*.98):1 }
+  let raf=0; function refit(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ fit(stage,stage.parentElement,24); const pi=panel.querySelector('.in'); if(pi&&!panel.classList.contains('hidden')){pi.style.zoom=1; const k=Math.min(1,(innerHeight*.92)/Math.max(pb.scrollHeight+40,1),(innerWidth*.92)/Math.max(pb.scrollWidth+40,1)); pi.style.zoom=k<1?k*.98:1} }) }
+  new MutationObserver(refit).observe(document.body,{childList:true,subtree:true,characterData:true});
+  addEventListener('resize',refit); document.addEventListener('load',refit,true); setInterval(refit,1500);
+  function bye(){ document.body.innerHTML='<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center;font-family:system-ui;color:#fff;background:#1b1035"><div style="font-size:7vw">🎉</div><div style="font-size:4vw;font-weight:900">Merci d\'être venus !</div><div style="font-size:2vw;opacity:.8">La soirée est terminée</div></div>' }
+  A.connect({e:code,role:'screen',onSnap,onStatus(){},onBye:bye});
+})();
+</script></body></html>

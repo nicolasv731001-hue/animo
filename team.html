@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Mon équipe</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"></head>
+<body class="phone-body"><div class="deco"></div><div class="wrap" style="max-width:36em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(function(){
+  const e=(A.q('e')||'').toUpperCase(), k=A.q('k')||'', $=A.$, el=A.el; let S=null, alerted={}, pushOn=false;
+  const api=(a,d)=>A.api('/api/acc/act',{e,k,a,d:d||{}});
+  const mins=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');return m?+m[1]*60+ +m[2]:null}, nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+  async function load(){ try{ S=await A.api('/api/acc/snap?e='+e+'&k='+encodeURIComponent(k)); draw() }catch(x){ $('#app').innerHTML='<div class="card">Accès invalide ou expiré. Redemande ton QR code à l\'organisateur.</div>' } }
+  function lg(id){ if(!id)return ''; const i=el('img'); i.src=id.startsWith('/')?id:'/m/'+id; i.style.cssText='height:2.2em;width:2.2em;object-fit:contain;border-radius:.4em;background:#fff;vertical-align:middle;margin-right:.4em'; return i }
+  function draw(){
+    A.theme(S.ev.theme); const box=$('#app'); if(box.contains(document.activeElement)&&/INPUT|TEXTAREA/.test(document.activeElement.tagName))return; box.textContent=''; const cap=S.who.role==='cap';
+    const h=el('div','card'); h.append(el('div','row',[S.team&&S.team.logo?lg(S.team.logo):'',el('h2',null,S.who.team),el('span','pill',cap?'🎖 Capitaine':'📋 Coach')]),el('div','muted small',S.ev.name+(S.tour?' · '+S.tour.name:''))); box.appendChild(h);
+    if(!S.tour){ box.appendChild(el('div','card','Le tournoi n\'est pas encore créé. Reviens bientôt !')); return }
+    const ms=S.tour.matches.slice().sort((a,b)=>(mins(a.time)||0)-(mins(b.time)||0)), todo=ms.filter(m=>!m.done&&m.h!=='…'&&m.a!=='…'), nx=todo[0];
+    if(nx){ const left=mins(nx.time)==null?null:mins(nx.time)-nowMin(); const soon=left!=null&&left<=5&&left>=-15, c=el('div','card'); if(soon)c.style.cssText='border:3px solid var(--ac2);background:rgba(255,210,63,.18)';
+      c.append(el('div','small muted',soon?'⏰ C\'EST BIENTÔT !':'Prochain match'),el('div','tbig',nx.h+' – '+nx.a),el('div',null,'🕒 '+(nx.time||'—')+(nx.field?' · '+nx.field:'')+(left!=null?(left>0?' · dans '+left+' min':left===0?' · maintenant':' · en cours / retard '+(-left)+' min'):'')));
+      box.appendChild(c); if(soon&&!alerted[nx.id]){ alerted[nx.id]=1; try{navigator.vibrate&&navigator.vibrate([300,150,300,150,500])}catch(x){} try{ if(Notification.permission==='granted')new Notification(S.ev.name,{body:'⏰ '+nx.h+' – '+nx.a+' à '+nx.time+(nx.field?' · '+nx.field:'')}) }catch(x){} A.sound&&A.sound('ding') } }
+    const mc=el('div','card'); mc.appendChild(el('h3',null,'📅 Mes matchs'));
+    ms.forEach(m=>{ const r=el('div'); r.style.cssText='padding:.6em 0;border-top:1px solid var(--line)'; r.append(el('div',null,[lg(m.lh),el('b',null,m.h),' ',el('span','muted',m.done||m.live?m.sh+' – '+m.sa:'vs'),' ',lg(m.la),el('b',null,m.a)]),el('div','small muted',[m.name,m.time,m.field,m.live?'🔴 en direct':m.done?'terminé':''].filter(Boolean).join(' · ')));
+      if(m.prop&&!m.done)r.appendChild(el('div','small','⏳ Score proposé '+m.prop.sh+' – '+m.prop.sa+' — en attente de validation'));
+      if(cap&&!m.done&&m.h!=='…'&&m.a!=='…'){ const a=el('input'),b=el('input'); [a,b].forEach(x=>{x.type='number';x.min=0;x.style.width='4.5em'}); a.value=m.prop?m.prop.sh:0; b.value=m.prop?m.prop.sa:0;
+        const bt=el('button','btn sm','Proposer le score'); bt.onclick=async()=>{try{await api('prop',{id:m.id,sh:+a.value,sa:+b.value});A.toast('Score envoyé à l\'arbitre ✔');load()}catch(x){A.toast(x.message)}}; const rw=el('div','row'); rw.style.marginTop='.4em'; rw.append(a,el('span',null,'–'),b,bt); r.appendChild(rw) }
+      mc.appendChild(r) }); if(!ms.length)mc.appendChild(el('div','muted','Aucun match pour le moment.')); box.appendChild(mc);
+    if(S.tour.standings&&S.tour.standings.length){ const t=el('div','card'); t.appendChild(el('h3',null,'📊 Classement')); S.tour.standings.forEach(r=>t.appendChild(el('div',null,(r.me?'👉 ':'')+r.rank+'. '+r.team+' — '+r.pts+' pts ('+r.j+' j, '+(r.diff>0?'+':'')+r.diff+')'))); box.appendChild(t) }
+    const rc=el('div','card'); rc.appendChild(el('h3',null,'👥 Composition')); const ta=el('textarea'); ta.rows=6; ta.value=S.team.roster||''; ta.placeholder='Un joueur par ligne'; const sv=el('button','btn sm','Enregistrer'); sv.onclick=async()=>{try{await api('roster',{roster:ta.value});A.toast('Composition enregistrée ✔')}catch(x){A.toast(x.message)}}; rc.append(ta,sv); box.appendChild(rc);
+    const nc=el('div','card'); nc.appendChild(el('h3',null,'🔔 Alertes de match')); const ok=('serviceWorker' in navigator)&&('PushManager' in window)&&S.vapid;
+    if(!ok)nc.appendChild(el('div','small muted',/iPhone|iPad/.test(navigator.userAgent)?'Sur iPhone : ajoute cette page à l\'écran d\'accueil, puis ouvre-la depuis l\'icône pour recevoir les alertes.':'Notifications indisponibles sur ce navigateur. Garde cette page ouverte : elle t\'alerte quand ton match approche.'));
+    else{ const b=el('button','btn block','Me prévenir 5 min avant mes matchs (même téléphone fermé)'); b.onclick=async()=>{ try{ const reg=await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready; if(await Notification.requestPermission()!=='granted'){A.toast('Notifications refusées');return}
+        const key=Uint8Array.from(atob(S.vapid.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)); const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key}); await api('push',{sub:sub.toJSON()}); A.toast('Alertes activées ✔'); b.textContent='Alertes activées ✔' }catch(x){A.toast('Impossible : '+(x.message||x))} }; nc.appendChild(b) }
+    box.appendChild(nc);
+  }
+  load(); setInterval(load,3000);
+})();
+</script></body></html>

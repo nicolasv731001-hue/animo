@@ -1,0 +1,60 @@
+/* Animo — régie : console en direct */
+(function () {
+  'use strict';
+  const { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D } = window._H;
+  const C = window.CATALOG, V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE, ro = () => window._H.ro();
+  const { sect, row, pickGame } = window._H;
+  const defOf = (kind, key) => (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key);
+
+  V.live = (root) => {
+    const S = SNAP(), h = S.host, cur = S.curInfo, grid = el('div', 'livegrid');
+    /* ----- colonne gauche : programme ----- */
+    const left = el('div'), lp = el('div');
+    h.program.forEach((it) => { const def = defOf(it.kind, it.key) || {}; const r = el('div', 'pi' + (it.cur ? ' cur' : '') + (it.done ? ' done' : '')); r.append(el('span', null, def.emoji || ''), el('span', 't', it.title), btn(it.cur ? '●' : '▶', () => H('launch', { id: it.id }), it.cur ? 'ok sm' : 'sm')); if (!it.on) r.style.opacity = '.45'; lp.appendChild(r); });
+    if (!h.program.length) lp.appendChild(el('div', 'muted small', 'Programme vide. Ajoute des jeux dans l\'onglet Programme, ou lance un jeu libre.'));
+    left.appendChild(sect('📋 Programme', lp, row(btn('⏭ Suivant', () => H('next'), 'ok'), btn('➕ Jeu libre', () => pickGame((k, key) => H('launchAdhoc', { kind: k, key })), 'ghost sm'))));
+    const lb = row(btn('👥 Salle d\'attente', () => H('lobby', { mode: 'join' }), h.lobby === 'join' ? '' : 'ghost sm'), btn('🏆 Classement', () => H('lobby', { mode: 'ranking' }), h.lobby === 'ranking' ? '' : 'ghost sm'));
+    const au = check('auto', '🤖 Soirée automatique (enchaîne les jeux)', { v: h.auto, on: (v) => H('auto', { on: v }) }); au.querySelector('input').checked = !!h.auto;
+    left.appendChild(sect('📺 Écran', lb, au, row(btn('Ouvrir l\'écran projeté', () => window.open('/screen.html?e=' + CODE(), '_blank'), 'ghost sm'))));
+    const an = el('div', 'btnrow'); [['wheel', '🎡'], ['raffle', '🎟️'], ['break', '🍽️'], ['daily', '⭐'], ['tournament', '🏆'], ['scoreboard', '📟']].forEach(([k, e]) => { const d = defOf('anim', k); an.appendChild(btn(e + ' ' + d.name.replace(/ \(écran\)/, ''), () => H('launchAdhoc', { kind: 'anim', key: k }), 'ghost sm')); });
+    left.appendChild(sect('🎁 Animations rapides', an));
+    /* ----- centre : aperçu + contrôles ----- */
+    const mid = el('div'), pv = el('div', 'screen'); pv.style.cssText = 'font-size:11px;min-height:0;border:2px solid var(--line);border-radius:1em;padding:.8em;max-height:46vh;overflow:auto;background:rgba(0,0,0,.25)';
+    const pb = el('div', 'blocks'); pv.appendChild(pb); A.render(pb, S.view && S.view.length ? S.view : [{ t: 'wait', text: cur ? '…' : 'Aucun jeu en cours' }], { role: 'screen', send() {} });
+    mid.appendChild(sect(cur ? cur.emoji + ' ' + cur.title : 'Aperçu de l\'écran', pv));
+    const ctrl = el('div', 'ctrl'); (h.controls || []).forEach((c) => ctrl.appendChild(btn(c.l, () => H('g', { a: c.a, d: c.d }), c.primary ? 'ok' : 'ghost')));
+    if (cur) { const info = h.info ? el('div', 'small muted', h.info.n != null ? h.info.n + ' réponse(s)' + (h.info.who && h.info.who.length ? ' : ' + h.info.who.slice(0, 12).join(', ') : '') : '') : null; mid.appendChild(sect('🎮 Contrôles' + (cur.phase ? ' — ' + cur.phase : ''), info, ctrl, row(btn('⏹ Arrêter ce jeu', () => H('stop'), 'danger sm')))); }
+    // pronostics
+    const pr = el('div'); (h.preds || []).forEach((p) => { const c = el('div', 'edit'); c.append(el('b', null, p.q + ' — ' + p.state), el('div', 'small muted', p.opts.map((o, i) => o + ' (' + Object.values(p.votes).filter((v) => v === i).length + ')').join(' · '))); const r = row(); if (p.state === 'open') r.appendChild(btn('🔒 Verrouiller', () => H('pred.lock', { id: p.id }), 'ghost sm')); if (p.state !== 'done') p.opts.forEach((o, i) => r.appendChild(btn('✔ ' + o, () => H('pred.resolve', { id: p.id, i }), 'ok sm'))); r.appendChild(btn('🗑', () => H('pred.delete', { id: p.id }), 'danger sm')); c.appendChild(r); pr.appendChild(c); });
+    const pq = input('pq', 'Question (ex : Qui gagnera le quiz ?)'), po = area('po', 'Choix (un par ligne)', 3), pp = input('pp', 'Points', { type: 'number', v: 20 });
+    mid.appendChild(sect('🔮 Pronostics', pr, pq, po, row(pp, btn('Créer', async () => { await H('pred.create', { q: pq.value, opts: po.value.split('\n'), pts: +pp.value }); D.pq = D.po = ''; window._H.paint(true); }))));
+    /* ----- colonne droite : joueurs + outils ----- */
+    const right = el('div'), pl = el('div'); pl.style.cssText = 'max-height:34vh;overflow:auto';
+    h.players.forEach((p) => { const r = el('div', 'pl2'); r.append(el('span', 'd' + (p.on ? ' on' : '')), el('span', 'av', p.av), el('span', 'n', p.name + (p.team != null ? ' ' + C.TEAMS[p.team].e : '')), el('span', 's', p.score));
+      [-5, 5].forEach((d) => { const b = el('button', null, (d > 0 ? '+' : '') + d); b.onclick = () => H('score', { pid: p.id, delta: d }); r.appendChild(b); }); const b2 = el('button', null, '±'); b2.onclick = () => { const v = parseInt(prompt('Points à ajouter (négatif pour retirer) pour ' + p.name + ' :', '10'), 10); if (v) H('score', { pid: p.id, delta: v }); }; r.appendChild(b2);
+      if (!ro()) { const k = el('button', null, '✕'); k.title = 'Exclure'; k.onclick = () => { if (confirm('Exclure ' + p.name + ' ?')) H('kick', { pid: p.id }); }; r.appendChild(k); } pl.appendChild(r); });
+    if (!h.players.length) pl.appendChild(el('div', 'muted small', 'Personne pour l\'instant — affiche l\'écran et fais scanner le QR code.'));
+    const tt = el('div', 'row'); (h.teamTotals || []).forEach((t) => { const b = btn(t.emoji + ' ' + t.val + ' +5', () => H('teamScore', { team: t.team, delta: 5 }), 'ghost sm'); tt.appendChild(b); });
+    right.appendChild(sect('👥 Joueurs (' + h.players.length + ')', pl, tt.children.length ? tt : null));
+    // diffusion : message
+    const mt = input('bm', 'Message à afficher (ex : Le buffet est ouvert !)'), ms = select('bms', [['info', 'Normal'], ['alert', '🚨 Alerte'], ['love', '💖 Love'], ['party', '🎉 Fête']]), mto = select('bmt', [['all', 'Écran + téléphones'], ['screen', 'Écran seul'], ['players', 'Téléphones seuls']]), msec = input('bsec', 'Durée (s)', { type: 'number', v: 8 });
+    right.appendChild(sect('💬 Envoyer un message', mt, row(ms, mto, msec), row(btn('Envoyer', () => H('bcast', { kind: 'message', text: mt.value, style: ms.value, to: mto.value, secs: +msec.value })), btn('Effacer', () => H('clearbcast'), 'ghost sm'))));
+    // image
+    const ic = input('ic', 'Légende (facultatif)');
+    right.appendChild(sect('🖼 Envoyer une image', ic, row(filePick('Choisir et envoyer une image…', 'image/*', async (f) => { const r = await uploadImg(f); await H('bcast', { kind: 'image', src: r.src, caption: ic.value, to: D.bmt || 'all', secs: +(D.bsec || 8) }); A.toast('Image envoyée'); }, ''), el('span', 'small muted', 'Cible et durée : mêmes réglages que le message.'))));
+    // sons
+    const sb = el('div', 'btnrow'); C.SOUNDS.forEach((s) => sb.appendChild(btn(s.emoji + ' ' + s.name, () => H('bcast', { kind: 'sound', sound: s.id, to: D.bmt || 'all' }), 'ghost sm')));
+    right.appendChild(sect('🔊 Envoyer un son', sb, row(filePick('🎵 Mon propre son (mp3…)', 'audio/*', async (f) => { const r = await A.upload(f, { kind: 'host', e: CODE() }); await H('bcast', { kind: 'sound', src: r.src, to: D.bmt || 'all' }); }, ''))));
+    // emojis
+    const eb = el('div', 'btnrow'); ['👏','❤️','😂','🔥','🎉','😮','👍','🥳','🍺','🎶','💃','🏆','⚽','🚀'].forEach((e) => eb.appendChild(btn(e, () => H('emoji', { e, n: +(D.emn || 8) }), 'ghost sm')));
+    const emi = input('emx', 'Ou tape tes emojis…', { v: '' }), emn = input('emn', 'Nombre', { type: 'number', v: D.emn || 8 });
+    right.appendChild(sect('😀 Envoyer des emojis (pluie sur tous les écrans)', eb, row(emi, emn, btn('Envoyer', () => { if (emi.value.trim()) H('emoji', { e: emi.value.trim(), n: +emn.value || 8 }); }, ''))));
+    // défilement
+    const T = h.ticker || {}, tx = input('tk', 'Texte qui défile (ex : Merci à nos sponsors !)', { v: T.text || '' }), tsp = input('tks', 'Vitesse', { type: 'number', v: T.speed || 60 }), tto = select('tkt', [['all', 'Écran + téléphones'], ['screen', 'Écran seul']], { v: T.to || 'all' }), tcol = input('tkc', 'Couleur du texte', { type: 'color', v: T.color || '#ffffff' }), tbg = input('tkb', 'Couleur du fond', { type: 'color', v: T.bg || '#000000' }), tsz = input('tkz', 'Taille', { type: 'number', v: T.size || 1 });
+    const sponsorsTxt = () => (window._H.EVD.sponsors || []).map((s) => s.text || s.name).filter(Boolean).join('   •   ');
+    right.appendChild(sect('📜 Défilement (sponsors, infos)', tx, row(tto, tsp), el('div', 'small muted', 'Vitesse (20 lent → 160 rapide) · taille (0.8 à 2.2) · couleurs texte / fond'), row(tcol, tbg, tsz), row(btn(T.on ? '✔ Actif — mettre à jour' : '▶ Démarrer', () => H('ticker', { on: true, text: tx.value, to: tto.value, speed: +tsp.value, color: tcol.value, bg: tbg.value, size: +tsz.value })), btn('⏹ Arrêter', () => H('ticker', { on: false }), 'ghost sm'), btn('Texte des sponsors', () => { tx.value = D.tk = sponsorsTxt(); }, 'ghost sm'))));
+    // chat
+    if ((h.chat || []).length) { const cl = el('div'); cl.style.cssText = 'max-height:14vh;overflow:auto;font-size:.85em'; h.chat.slice().reverse().forEach((c) => { const r = el('div', 'row sb'); r.append(el('span', null, c.av + ' ' + c.name + ' : ' + c.text), btn('✕', () => H('chat.del', { id: c.id }), 'ghost sm')); cl.appendChild(r); }); right.appendChild(sect('💭 Messages des invités', cl)); }
+    grid.append(left, mid, right); root.appendChild(grid);
+  };
+})();
