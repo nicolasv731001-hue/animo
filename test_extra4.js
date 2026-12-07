@@ -77,3 +77,5 @@ console.log('test_extra4 OK'); process.exit(0);
   assert(S.hostAction(e11, 'wallet.delPerson', { pid }, H11).ok && !e11.players[pid] && e11.bar.sales.length === 0 && !e11.wallet.log.some((x) => x.pid === pid), 'suppression personne');
   assert(S.hostAction(e11, 'wallet.reset', { balances: false }, H11).ok && e11.wallet.log.length === 0 && e11.players[r2.person.pid].jt === 7, 'reset garde soldes');
   assert(S.hostAction(e11, 'wallet.reset', { balances: true }, H11).ok && e11.players[r2.person.pid].jt === 0, 'reset total'); }
+{ const e12 = S.newEvent('W12'), H12 = { role: 'host' }; const r = S.hostAction(e12, 'wallet.person', { name: 'Test', bal: 2 }, H12); const hd = require('./wallet').hostData(e12); const row = hd.players.find((x) => x.name === 'Test'); assert(row && row.id, 'la liste hôte expose id');
+  assert(S.hostAction(e12, 'wallet.credit', { pid: row.id, n: 1 }, H12).ok, 'crédit depuis la liste'); assert(S.hostAction(e12, 'wallet.delPerson', { pid: row.id }, H12).ok, 'suppression depuis la liste'); }
