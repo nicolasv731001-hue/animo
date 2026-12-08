@@ -267,3 +267,7 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 **Formulaire simplifié** : l'écran de configuration des animations « invités » est maintenant guidé — gros boutons pour « Que font les invités ? » (écrire / choisir / photo) et « Comment ça s'affiche ? » (post-its, liste, une par une, histoire), question libre, cases à cocher en français (prénom de l'auteur, validation), et les réglages techniques rangés dans « Options avancées ».
 
 **Emojis** : le sélecteur d'emoji de chaque animation propose maintenant ⭐ Favoris + 17 catégories (fête, visages, cœurs, sport, musique, food, animaux, Noël, mystère & magie, objets, symboles, trophées…), soit ~400 emojis, ou tape le tien.
+
+**Planning** : l'heure de début s'enregistre dès qu'on la change (avant, il fallait cliquer sur Enregistrer, sinon la liste gardait l'ancienne heure) ; « Recaler » devient « Démarrer maintenant » avec confirmation ; la liste affiche le début enregistré et la fin prévue.
+
+**Plusieurs questions + import** : dans l'animation sur mesure (et ses modèles), le champ « Plusieurs questions à la suite » accepte une question par ligne (« Question | choix A | choix B ») ou un import **Excel (.xlsx) / CSV** (colonne A = question, colonnes suivantes = choix ; modèle CSV téléchargeable). En direct : ◀ / ▶ pour passer d'une question à l'autre ; une question avec choix s'affiche en barres, sans choix les invités écrivent.

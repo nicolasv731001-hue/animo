@@ -548,6 +548,7 @@ function guestAnims() {
     const f = [];
     if (o.pickKind) f.push({ k: 'kind', l: '1. Que font les invités ?', t: 'chips', v: ['text', 'choice', 'photo'], o: ['✍️ Écrire', '🗳 Choisir', '📸 Photo'], ds: ['Un mot, une phrase…', 'Parmi tes propositions', 'Envoyer une photo'] });
     f.push({ k: 'prompt', l: (o.pickKind ? '2. ' : '1. ') + 'Question ou consigne (affichée sur l\'écran et les téléphones)', t: 'text', ph: o.ph });
+    f.push({ k: 'questions', l: 'Plusieurs questions à la suite ? (facultatif)', t: 'qs', help: 'Importe un fichier Excel/CSV (colonne A = question, colonnes suivantes = choix) ou écris-les. Tu passes d\'une question à l\'autre en direct avec ▶. Laisse vide pour une seule question.' });
     f.push({ k: 'options', l: 'Les réponses possibles', t: 'area', ph: 'Oui\nNon\nPeut-être', help: 'Écris une réponse par ligne (10 maximum).', when: (c) => c.kind === 'choice' });
     if (o.layouts) f.push({ k: 'layout', l: 'Comment ça s\'affiche sur l\'écran ?', t: 'chips', v: o.layouts.map((x) => x[0]), o: o.layouts.map((x) => x[1]), ds: o.layouts.map((x) => x[2]), when: (c) => c.kind !== 'choice' });
     f.push({ k: 'max', l: o.maxl || 'Combien de réponses par invité ?', t: 'num', d: o.max, when: (c) => c.kind !== 'choice' });

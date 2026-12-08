@@ -28,6 +28,19 @@
   }
 
   /* ---------- éditeur de champs (manches / réglages) ---------- */
+
+  /* lecture d'un .xlsx (zip + XML) directement dans le navigateur, sans bibliothèque */
+  async function readXlsx(file) {
+    const buf = new Uint8Array(await file.arrayBuffer()), dv = new DataView(buf.buffer), td = new TextDecoder(); let e = buf.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--; if (e < 0) throw new Error('fichier Excel invalide');
+    const cnt = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+    for (let i = 0; i < cnt; i++) { const meth = dv.getUint16(p + 10, true), csz = dv.getUint32(p + 20, true), nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true), name = td.decode(buf.subarray(p + 46, p + 46 + nl)); files[name] = { meth, csz, off }; p += 46 + nl + xl + cl; }
+    const get = async (name) => { const f = files[name]; if (!f) return null; const lo = f.off, ds = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true), raw = buf.subarray(ds, ds + f.csz); if (f.meth === 0) return td.decode(raw); const st = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return td.decode(await new Response(st).arrayBuffer()); };
+    const dom = (x) => new DOMParser().parseFromString(x, 'application/xml'), ss = [], sx = await get('xl/sharedStrings.xml');
+    if (sx) dom(sx).querySelectorAll('si').forEach((si) => ss.push([...si.querySelectorAll('t')].map((t) => t.textContent).join('')));
+    const name = Object.keys(files).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0]; if (!name) throw new Error('aucune feuille');
+    const rows = []; dom(await get(name)).querySelectorAll('row').forEach((r) => { const row = []; r.querySelectorAll('c').forEach((c) => { const ref = c.getAttribute('r') || '', col = ref.replace(/\d+/g, '').split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, t = c.getAttribute('t'), vEl = c.querySelector('v'); let val = ''; if (t === 'inlineStr') val = [...c.querySelectorAll('t')].map((x) => x.textContent).join(''); else if (vEl) val = t === 's' ? (ss[+vEl.textContent] || '') : vEl.textContent; row[col >= 0 ? col : row.length] = val; }); for (let i = 0; i < row.length; i++) if (row[i] == null) row[i] = ''; rows.push(row); });
+    return rows;
+  }
   function fieldNode(f, obj, redraw) {
     const v = obj[f.k]; let n;
     if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
@@ -35,6 +48,13 @@
     else if (f.t === 'list') { n = el('textarea'); n.rows = Math.min(8, Math.max(3, (v || []).length + 1)); n.value = (v || []).join('\n'); n.oninput = () => { obj[f.k] = n.value.split('\n').map((x) => x.trim()).filter(Boolean); if (redraw && f.k === 'opts') redraw(); }; if (redraw && f.k === 'opts') n.onchange = redraw; }
     else if (f.t === 'num') { n = el('input'); n.type = 'number'; n.step = 'any'; n.value = v == null ? (f.d != null ? f.d : '') : v; n.oninput = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
     else if (f.t === 'bool') { n = el('input'); n.type = 'checkbox'; n.style.width = 'auto'; n.style.transform = 'scale(1.5)'; n.style.margin = '.4em'; const g = () => (v == null ? !!f.d : !!v); n.checked = f.inv ? !g() : g(); n.onchange = () => { obj[f.k] = f.inv ? !n.checked : n.checked; }; }
+    else if (f.t === 'qs') {
+      n = el('div'); const ta = el('textarea'); ta.rows = 6; ta.placeholder = 'Une question par ligne. Pour un choix : Question | Réponse A | Réponse B | Réponse C'; ta.value = Array.isArray(v) ? v.join('\n') : (v || ''); ta.oninput = () => { obj[f.k] = ta.value; };
+      const rr = el('div', 'btnrow'), put = (rows) => { rows = rows.filter((r) => r.some((c) => String(c).trim())); if (rows.length && /^(questions?|question\s*\/?\s*consigne)$/i.test(String(rows[0][0]).trim())) rows = rows.slice(1); const lines = rows.map((r) => r.map((c) => String(c).replace(/\|/g, '/').trim()).filter((c, i) => i === 0 || c).join(' | ')).filter(Boolean); if (!lines.length) { A.toast('Aucune question trouvée'); return; } ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + lines.join('\n'); obj[f.k] = ta.value; if (redraw) redraw(); A.toast(lines.length + ' question(s) importée(s)'); };
+      const fi = el('input'); fi.type = 'file'; fi.accept = '.csv,.txt,.xlsx,text/csv'; fi.hidden = true; fi.onchange = async () => { const fl = fi.files[0]; if (!fl) return; try { put(/\.xlsx$/i.test(fl.name) ? await readXlsx(fl) : parseCSV(await fl.text())); } catch (e) { A.toast('Lecture impossible : ' + e.message); } fi.value = ''; };
+      rr.append(btn('📥 Importer un fichier Excel ou CSV', () => fi.click(), 'ghost sm'), btn('📄 Télécharger un modèle', () => { const b = new Blob(['﻿Question;Réponse A;Réponse B;Réponse C;Réponse D\nTon film préféré de l\'année ?;Film 1;Film 2;Film 3;\nTa résolution pour 2027 ?;;;;\n'], { type: 'text/csv' }), a = el('a'); a.href = URL.createObjectURL(b); a.download = 'modele-questions.csv'; a.click(); }, 'ghost sm'), btn('🧹 Vider', () => { ta.value = ''; obj[f.k] = ''; }, 'ghost sm'), fi);
+      n.append(ta, rr);
+    }
     else if (f.t === 'chips') { n = el('div', 'chips'); n.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5em'; const cur = v == null ? f.v[0] : v; if (v == null) obj[f.k] = cur; f.v.forEach((val, i) => { const b = el('button', 'ghost'); b.type = 'button'; b.style.cssText = 'flex:1 1 9em;text-align:center;padding:.7em .5em;border-radius:.8em;line-height:1.3;' + (val === cur ? 'outline:3px solid #22c55e;background:#14532d' : ''); b.append(el('div', null, f.o[i]), el('small', null, (f.ds || [])[i] || '')); b.onclick = () => { obj[f.k] = val; if (redraw) redraw(); }; n.appendChild(b); }); }
     else if (f.t === 'sel') { n = el('select'); f.o.forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); const cur = f.v ? f.v.indexOf(v) : v; n.value = cur >= 0 && cur != null ? cur : 0; if (v == null) obj[f.k] = f.v ? f.v[0] : 0; n.onchange = () => { obj[f.k] = f.v ? f.v[+n.value] : +n.value; }; }
     else if (f.t === 'pick') { n = el('select'); (obj[f.of] || []).forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); if (f.opt) { const o = el('option', null, '— au choix de l\'animateur —'); o.value = ''; n.insertBefore(o, n.firstChild); } n.value = v == null ? (f.opt ? '' : 0) : v; if (v == null && !f.opt) obj[f.k] = 0; n.onchange = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }

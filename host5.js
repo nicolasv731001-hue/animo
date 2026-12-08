@@ -26,8 +26,11 @@
     if (!ro()) c.appendChild(btn('⏱ Recaler le planning sur maintenant', () => H('plan.rebase', { nowMin: nowMin() }), 'ghost sm')); return c;
   }
   function planEditor() {
-    const x = X(), box = el('div'), st = input('pst', '', { type: 'time', v: x.startAt || '' });
-    box.appendChild(row(field('Heure de début de la soirée', st), btn('💾 Enregistrer', () => H('plan.set', { startAt: st.value })), btn('⏱ Recaler', () => H('plan.rebase', { nowMin: nowMin() }), 'ghost sm')));
+    const p0 = planCalc(); const x = X(), box = el('div'), st = input('pst', '', { type: 'time', v: x.startAt || '' });
+    st.onchange = () => H('plan.set', { startAt: st.value });
+    box.appendChild(row(field('Heure de début de la soirée (enregistrée dès que tu la changes)', st), btn('💾 Enregistrer', () => H('plan.set', { startAt: st.value })), btn('⏱ Démarrer maintenant', () => { if (confirm('Caler le planning pour que le prochain jeu démarre à ' + fmt(nowMin()) + ' (heure de ton appareil) ?')) H('plan.rebase', { nowMin: nowMin() }); }, 'ghost sm')));
+    if (!x.startAt) box.appendChild(el('div', 'small muted', 'Aucune heure de début : renseigne-la pour voir les horaires prévus.'));
+    else box.appendChild(el('div', 'small muted', 'Début enregistré : ' + x.startAt + ' · fin prévue ' + (p0 ? fmt(p0.endPlanned) : '')));
     const p = planCalc(); const list = el('div');
     (SNAP().host.program || []).forEach((it) => { const mins = (x.mins || {})[it.id] || 8, pi = p && p.items.find((i) => i.id === it.id); const m = el('input'); m.type = 'number'; m.min = 1; m.max = 180; m.value = mins; m.style.width = '5em'; m.onchange = () => H('plan.mins', { id: it.id, mins: +m.value });
       list.appendChild(row(el('span', null, (pi ? fmt(pi.at) : '--:--') + '  ' + it.title + (it.on ? '' : ' (désactivé)')), m, el('span', 'small muted', 'min'))); });
