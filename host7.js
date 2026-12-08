@@ -137,15 +137,17 @@
   }
 
   function walletCard() {
-    const W = HS().wallet; if (!W) return null; const box = el('div');
+    const W = HS().wallet; if (!W) return null; const parts = []; let box = el('div'), ttl = '⚙️ Réglages du portefeuille'; const cut = (n) => { parts.push(sect(ttl, box)); box = el('div'); ttl = n; };
     box.append(check('wl_on', 'Portefeuille de jetons actif', { v: W.on, on: (v) => H('wallet.set', { on: v }) }));
     box.append(check('wl_man', '🆕 Création manuelle : un invité n\'a pas de portefeuille tant que l\'animateur (ou un accès autorisé) ne l\'a pas créé', { v: !!W.manual, on: (v) => H('wallet.set', { manual: v }) }));
     if (W.manual) { const nc = (W.players || []).filter((p) => p.open === false).length; box.append(row(el('span', 'small', nc + ' portefeuille(s) à créer'), nc ? btn('🆕 Créer tous les portefeuilles', async () => { const r = await H('wallet.openAll', {}); if (r && r.n != null) A.toast(r.n + ' portefeuille(s) créé(s)'); }, 'ghost sm') : el('span')));}
     const st = input('wl_st', 'Jetons offerts à l\'arrivée', { type: 'number', min: 0, v: W.start }); st.style.width = '7em';
     box.append(row(el('span', null, 'Jetons offerts à chaque nouvel invité :'), st, btn('OK', () => H('wallet.set', { start: +st.value }), 'ghost sm')));
     const ca = input('wl_all', 'Jetons', { type: 'number', v: 2 }); ca.style.width = '6em'; box.append(row(btn('🎁 Offrir à tout le monde', async () => { const r = await H('wallet.creditAll', { n: +ca.value }); if (r && r.err) A.toast(r.err); else A.toast('Jetons ajoutés à tous'); }, 'ghost'), ca, el('span', null, 'jeton(s)')));
+    cut('🧑 Créer une personne');
     const pn = input('wl_pn', 'Prénom de la personne (sans téléphone)'), pb = input('wl_pb', 'Solde (jetons)', { type: 'number', min: 0, v: 0 }), pm = check('wl_pm', 'Mineur(e) (pas d\'alcool)', { v: false });
     box.append(el('h4', null, '🧑 Créer une personne et son portefeuille'), el('div', 'small muted', 'Pour quelqu\'un qui n\'a pas scanné le QR de la soirée (pas de téléphone, ou en entrée) : tu lui crées son portefeuille tout de suite, puis tu imprimes sa carte avec son QR.'), row(pn, pb, btn('➕ Créer la personne', async () => { const r = await H('wallet.person', { name: pn.value, minor: !!D.wl_pm, bal: +pb.value || 0 }); if (r && r.err) A.toast(r.err); else if (r && r.person) { A.toast(r.msg); D.wl_pn = ''; pn.value = ''; pb.value = 0; if (confirm('Imprimer la carte de ' + r.person.name + ' ?')) printWalletCard(r.person); } }, 'ok')), pm);
+    cut('👥 Équipe & accès buvette');
     const sn = input('wl_sn', 'Nom de l\'accès (ex : Marie – bar 1)'), stp = check('wl_stp', 'Peut recharger (encaisser) des jetons', { v: true }), smg = check('wl_smg', 'Responsable : valide les demandes d\'annulation', { v: false });
     (W.reqs || []).forEach((r) => { const c = el('div', 'card'); c.style.borderColor = 'var(--ac2)'; c.append(el('div', null, '⚠️ ' + r.by + ' demande d\'annuler « ' + r.op + ' » (' + (r.d > 0 ? '+' : '') + r.d + ') pour ' + r.name + (r.why ? ' — ' + r.why : '')), row(btn('✔ Valider', async () => { const x = await H('wallet.reqOk', { id: r.id }); if (x && x.err) A.toast(x.err); }), btn('✖ Refuser', () => H('wallet.reqNo', { id: r.id }), 'ghost sm'))); box.appendChild(c); });
     box.append(el('h4', null, '👥 Accès buvette (un par personne)'), row(sn, btn('➕ Créer l\'accès', async () => { const r = await H('wallet.staffAdd', { name: sn.value, topup: D.wl_stp !== false, manager: !!D.wl_smg }); if (r && r.err) A.toast(r.err); else { D.wl_sn = ''; } })), stp, smg);
@@ -154,13 +156,15 @@
       c.append(el('div', null, (s.on ? '🟢 ' : '⚪ ') + (s.manager ? '👑 ' : '') + s.name + ' — ' + s.n + ' vente(s), ' + s.jt + ' jeton(s)'), q, row(el('code', null, url.replace(location.origin, ''))),
         row(btn('📋 Copier le lien', () => { navigator.clipboard && navigator.clipboard.writeText(url); A.toast('Lien copié'); }, 'ghost sm'), btn('🖨 Imprimer', () => printStaff([s]), 'ghost sm'), btn(s.on ? '⏸ Suspendre' : '▶ Réactiver', () => H('wallet.staffSet', { id: s.id, on: !s.on }), 'ghost sm'), btn(s.topup ? '💶 Recharge : oui' : '💶 Recharge : non', () => H('wallet.staffSet', { id: s.id, topup: !s.topup }), 'ghost sm'), btn(s.create ? '🆕 Création de portefeuille : oui' : '🆕 Création de portefeuille : non', () => H('wallet.staffSet', { id: s.id, create: !s.create }), 'ghost sm'), btn(s.manager ? '👑 Responsable : oui' : '👑 Responsable : non', () => H('wallet.staffSet', { id: s.id, manager: !s.manager }), 'ghost sm'), btn('♻️ Nouveau lien', () => { if (confirm('L\'ancien lien de ' + s.name + ' ne fonctionnera plus.')) H('wallet.staffKey', { id: s.id }); }, 'ghost sm'), btn('🗑', () => { if (confirm('Supprimer l\'accès de ' + s.name + ' ?')) H('wallet.staffDel', { id: s.id }); }, 'danger sm'))); box.appendChild(c); });
     if (!W.staff.length) box.appendChild(el('div', 'muted', 'Aucun accès : crée-en un par personne qui tient la buvette. Chacun reçoit son lien (ou QR) et n\'a accès qu\'à la page buvette.'));
+    cut('🧾 Invités & soldes');
     box.append(el('div', 'small muted', '🪙 ' + W.given + ' jeton(s) distribués · ' + W.spent + ' dépensés · ' + W.left + ' restants dans les portefeuilles.'));
     const fl = input('wl_f', 'Chercher un invité…'); box.appendChild(fl); const list = el('div'); list.style.cssText = 'max-height:16em;overflow:auto'; const draw = () => { list.textContent = ''; const f = (fl.value || '').toLowerCase(); W.players.filter((p) => !f || p.name.toLowerCase().includes(f) || String(p.n) === f).slice(0, 40).forEach((p) => list.appendChild(row(el('span', null, p.av + ' ' + p.name + ' (n°' + p.n + ')'), el('b', null, p.open === false ? '🆕 à créer' : '🪙 ' + p.bal), btn('🖨', () => printWalletCard(p), 'ghost sm'), btn('🗑', () => { if (confirm('Supprimer ' + p.name + ' (n°' + p.n + ') et son portefeuille ? Son historique est effacé.')) H('wallet.delPerson', { pid: p.id }); }, 'danger sm'), ...(p.open === false ? [btn('🆕 Créer', () => H('wallet.open', { pid: p.id }), 'ok sm')] : []), btn('+1', () => H('wallet.credit', { pid: p.id, n: 1 }), 'ghost sm'), btn('+5', () => H('wallet.credit', { pid: p.id, n: 5 }), 'ghost sm'), btn('−1', () => H('wallet.credit', { pid: p.id, n: -1 }), 'ghost sm')))); }; fl.addEventListener('input', draw); draw(); box.appendChild(list);
+    cut('♻️ Mouvements & remise à zéro');
     box.appendChild(el('h4', null, '♻️ Remettre la buvette à zéro'));
     box.appendChild(row(btn('♻️ Ventes + historique à zéro (garde les soldes)', async () => { if (confirm('Effacer toutes les ventes et tout l\'historique des mouvements ? Les soldes des invités sont conservés.')) { const r = await H('wallet.reset', { balances: false }); if (r && r.msg) A.toast(r.msg); } }, 'ghost sm'), btn('🧨 Tout remettre à zéro (soldes inclus)', async () => { if (confirm('ATTENTION : tous les soldes passent à 0, ventes et historique effacés. Les articles, le stock et les accès buvette sont conservés. Continuer ?') && confirm('Dernière confirmation : tout remettre à zéro ?')) { const r = await H('wallet.reset', { balances: true }); if (r && r.msg) A.toast(r.msg); } }, 'danger sm')));
     box.appendChild(el('div', 'small muted', 'Les articles, les stocks et les accès buvette ne sont pas touchés. Pour effacer un seul invité : le bouton 🗑 sur sa ligne.'));
     if (W.log.length) { box.appendChild(el('div', 'small muted', 'Derniers mouvements :')); W.log.slice(0, 8).forEach((x) => box.appendChild(el('div', 'small', new Date(x.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ' · ' + x.name + ' · ' + (x.d > 0 ? '+' : '') + x.d + ' · ' + x.why))); }
-    return sect('🪙 Portefeuille de jetons', box);
+    cut(null); return parts;
   }
   function closingCard() {
     const W = HS().wallet; if (!W || !W.closing) return null; const C = W.closing, box = el('div');
@@ -179,7 +183,7 @@
     }, 'ok'));
     return sect('🧾 Clôture de caisse & stock', box);
   }
-  const bar1 = V.bar; V.bar = (root) => { const w = walletCard(); if (w) root.appendChild(w); const c = closingCard(); if (c) root.appendChild(c); bar1(root); };
+  const bar1 = V.bar; V.bar = (root) => { const w = walletCard(); if (w) w.forEach((x) => root.appendChild(x)); const c = closingCard(); if (c) root.appendChild(c); bar1(root); };
 
   /* ---------- Mode entreprise ---------- */
   function brandCard() {

@@ -293,3 +293,5 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .hostpage .host>.tabsh.subtabs{top:var(--hbh2,6.6em);z-index:58;padding:.25em .5em}.subtabs button{font-size:.85em}
 
 .hostpage .host>.hbar{padding:.3em .8em;margin-bottom:.3em!important}.hostpage .host>.hbar h1{font-size:1.05em}.hostpage .host>.tabsh{padding:.25em .4em;margin-bottom:.3em!important}.hostpage .host>.tabsh button{padding:.3em .7em;font-size:.88em}.hostpage .host>.hbar button{padding:.25em .6em;font-size:.82em}
+
+.tbar.tlocked{position:absolute;top:0;right:.2em;margin:0;z-index:70;opacity:.35;transition:opacity .2s}.tbar.tlocked:hover{opacity:1}.tbar.tlocked button{padding:.1em .45em;font-size:.8em;min-height:0}

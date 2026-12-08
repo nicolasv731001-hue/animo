@@ -185,3 +185,9 @@ Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, 
 ## Reconnexion et sauvegardes
 - **Reconnexion** : un invité qui a fermé son navigateur se reconnecte avec le même pseudo + son n° de ticket (champ « Tu reviens ? » du formulaire) et retrouve sa place, ses points et ses jetons.
 - **Sauvegardes avant/après** (onglet Réglages › 💾) : « Sauvegarder maintenant », « Restaurer » en un clic (l'état actuel est sauvegardé avant), sauvegarde automatique toutes les 10 min en direct.
+
+## Copie sur le PC, alertes GitHub, médiathèque du PC
+- **Préparer › Outils & sécurité › 💻 Copie sur mon PC** (Chrome/Edge) : choisis un dossier ; toutes les photos envoyées par les invités y sont copiées (sous-dossiers par type) + `textes-invites.json` (livre d'or, mur, demandes, classement). Le serveur garde les envois tant qu'ils ne sont pas copiés : si la page était fermée, tout est récupéré à la reconnexion. Option « Ne plus mettre sur GitHub » : la photo copiée est supprimée de GitHub.
+- **Alertes GitHub** à 75/80/85/90/95 % (limite par défaut 1000 Mo, réglable avec `GH_LIMIT_MB`), voyant dans le bandeau du haut.
+- **Médiathèque du PC** : sur la page Écran, bouton « 📁 Dossier du PC » (bas gauche) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
+- Espace animateur réorganisé : Direct · Préparer · Animations (4 parties) · Buvette (5 parties : caisse & carte, clients, équipe, jetons, clôture) · Après.

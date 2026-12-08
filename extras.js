@@ -67,7 +67,7 @@ function ghApi(p, method, body) {
   return fetch('https://api.github.com/repos/' + X.GH.repo + '/contents/' + p + (method === 'GET' ? '?ref=' + X.GH.branch : ''), { method, headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' }, body: body ? JSON.stringify(body) : undefined });
 }
 function mediaPush(id) {
-  if (!ghOn() || !X.DB.media[id]) return;
+  if (!ghOn() || !X.DB.media[id] || X.DB.media[id].nogh) return;
   q = q.then(async () => {
     try {
       const m = X.DB.media[id], f = path.join(X.MEDIA_DIR, id); if (m.bk || !fs.existsSync(f) || m.size > 4e6) return;
@@ -77,6 +77,13 @@ function mediaPush(id) {
     } catch (e) { /* réessayé au prochain démarrage */ }
   });
 }
+function mediaGhDelete(id) {
+  if (!ghOn()) return; const m = X.DB.media[id]; if (!m || !m.bk) return;
+  q = q.then(async () => { try { const g = await ghApi(mediaPath(id), 'GET'); if (!g.ok) return; const sha = (await g.json()).sha; const r = await ghApi(mediaPath(id), 'DELETE', { message: 'media ' + id + ' copié sur PC', sha, branch: X.GH.branch }); if (r.ok) { m.bk = 0; m.nogh = 1; X.save(); } } catch (e) { /* */ } });
+}
+/* occupation du dépôt GitHub (API : taille en Ko), rafraîchie toutes les 5 min */
+let ghUse = null, ghUseAt = 0;
+function ghRefresh() { if (!ghOn() || Date.now() - ghUseAt < 300e3) return; ghUseAt = Date.now(); fetch('https://api.github.com/repos/' + X.GH.repo, { headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' } }).then((r) => r.ok ? r.json() : null).then((j) => { if (j && typeof j.size === 'number') ghUse = j.size; }).catch(() => {}); }
 async function mediaRestore() {
   if (!ghOn()) return;
   for (const [id, m] of Object.entries(X.DB.media)) {
@@ -91,7 +98,8 @@ function storage() {
   const gh = ghOn(); let warn = null;
   if (!mounted && !gh) warn = 'Le stockage ne semble pas permanent : à chaque redémarrage de Render, les photos, sons et logos seront perdus. Ajoute un disque Render (DATA_DIR=/data) ou configure GH_TOKEN et GH_REPO pour la sauvegarde GitHub.';
   let info = null; if (!mounted && gh) info = 'Sauvegarde GitHub active : tes photos et sons sont copiés sur GitHub et restaurés après un redémarrage (' + saved + ' sur ' + ms.length + ' copiés, 4 Mo max par fichier).';
-  return { dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn, info };
+  ghRefresh(); const limMb = +process.env.GH_LIMIT_MB || 1000, usedMb = ghUse != null ? ghUse / 1024 : bytes / 1048576, pct = gh ? Math.min(100, Math.round(usedMb / limMb * 100)) : 0, pend = ms.filter((m) => !m.pc).length;
+  return { ghPct: pct, ghUsedMb: Math.round(usedMb), ghLimMb: limMb, pcPending: pend, dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn, info };
 }
 
 /* ---------- Planning de soirée ---------- */
@@ -205,4 +213,4 @@ function hostData(ev) {
     stats: partyStats(ev), badges: badges(ev)
   };
 }
-module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaRestore, recap, onEnd, defMins, badges, partyStats };
+module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, badges, partyStats };

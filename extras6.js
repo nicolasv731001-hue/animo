@@ -383,6 +383,12 @@ function bkHost(ev, a, d) {
 function host(ev, a, d) {
   d = d || {};
   if (a.startsWith('bk.')) return bkHost(ev, a, d);
+  if (a.startsWith('pcm.')) { // diffusion d'un fichier du PC sur l'écran projeté (le fichier reste sur le PC de l'écran)
+    if (a === 'pcm.stop') { ev.pcm = { stop: true, seq: ((ev.pcm && ev.pcm.seq) || 0) + 1, at: now() }; return { ok: true }; }
+    if (a === 'pcm.play') { const f = String(d.n || '').slice(0, 120); if (!f) return { err: 'Fichier manquant' }; ev.pcm = { n: f, k: ['image', 'audio', 'video'].includes(d.k) ? d.k : 'image', sec: Math.max(2, Math.min(300, +d.sec || 8)), loop: !!d.loop, seq: ((ev.pcm && ev.pcm.seq) || 0) + 1, at: now() }; return { ok: true }; }
+    if (a === 'pcm.shuffle') { ev.pcm = { shuffle: d.k === 'video' ? 'video' : d.k === 'image' ? 'image' : 'audio', sec: Math.max(2, Math.min(300, +d.sec || 8)), seq: ((ev.pcm && ev.pcm.seq) || 0) + 1, at: now() }; return { ok: true }; }
+    return { err: 'Action inconnue' };
+  }
   if (a.startsWith('hunt.')) return huntHost(ev, a, d); if (a.startsWith('vote.')) return voteHost(ev, a, d); if (a.startsWith('qna.')) return qnaHost(ev, a, d);
   if (a.startsWith('tbl.')) return tblHost(ev, a, d); if (a.startsWith('menu.')) return menuHost(ev, a, d); if (a.startsWith('fund.')) return fundHost(ev, a, d);
   if (a.startsWith('tix.')) return tixHost(ev, a, d); if (a.startsWith('script.')) return scriptHost(ev, a, d); if (a.startsWith('mid.')) return midHost(ev, a, d);
@@ -404,7 +410,7 @@ function tick(ev, t) {
 const pending = (ev) => { const out = []; qna(ev).items.filter((x) => x.state === 'pending').forEach((x) => out.push({ k: 'q' + x.id, who: x.av + ' ' + x.name, kind: '❓ Question', text: x.text, ok: ['qna.ok', { id: x.id }], no: ['qna.no', { id: x.id }] })); return out; };
 function hostData(ev) {
   const H = hunt(ev), V = vote(ev), Q = qna(ev), F = fund(ev), T = tix(ev), A = al(ev), x = X(ev);
-  return { bk: (x.bk || []).map((b) => ({ id: b.id, at: b.at, label: b.label, auto: b.auto, kb: b.kb })).reverse(), hunt: { on: H.on, spots: H.spots, final: H.final, finalPts: H.finalPts, need: H.need, board: huntBoard(ev), nFin: H.fin.length },
+  return { pcl: ev.pcl || null, bk: (x.bk || []).map((b) => ({ id: b.id, at: b.at, label: b.label, auto: b.auto, kb: b.kb })).reverse(), hunt: { on: H.on, spots: H.spots, final: H.final, finalPts: H.finalPts, need: H.need, board: huntBoard(ev), nFin: H.fin.length },
     vote: { on: V.on, closed: V.closed, title: V.title, live: V.live, self: V.self, cands: V.cands, board: voteBoard(ev, true), total: Object.keys(V.votes).length },
     qna: { open: Q.open, mod: Q.mod, shown: Q.shown, items: Q.items.filter((i) => i.state === 'ok').slice(-60).map((i) => ({ id: i.id, name: i.name, text: i.text, v: Object.keys(i.votes).length, answered: i.answered })).sort((a, b) => b.v - a.v) },
     tables: tbl(ev).list, menu: Object.assign({ allergens: ALLERGENS, diets: DIETS, totals: menuTotals(ev) }, menu(ev)),

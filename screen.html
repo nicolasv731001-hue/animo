@@ -14,7 +14,7 @@
 <div class="reacts" id="reacts"></div><div class="chatov" id="chat"></div>
 <div class="soundgate" id="gate">🔊 Clique pour activer le son</div>
 <div class="panelov hidden" id="panel"><div class="in"><div class="blocks" id="pblocks"></div></div></div>
-<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
+<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script><script src="pcfs.js"></script>
 <script>
 (function(){
   const code=A.q('e'); if(!code){document.body.innerHTML='<p style="padding:2em">Ajoute ?e=CODE à l\'adresse.</p>';return}
@@ -101,7 +101,23 @@
     if(sl.kind==='lobby')stage.replaceChildren(lobby(s)); else if(sl.kind==='goal'&&sl.goal)A.render(stage,[{t:'big',text:'🎯'},{t:'goal',g:sl.goal}],ctx); else A.render(stage,sl.blocks||[],ctx) }
   function ambient(s,amb){ ambS=s; ambA=amb; if(!ambT){ambI=0;ambShow();ambT=setInterval(ambShow,9000)} }
   function npPill(s){ let b=document.getElementById('npill'); const n=s.ev&&s.ev.np; if(!n){ if(b)b.remove(); return } if(!b){ b=document.createElement('div'); b.id='npill'; b.style.cssText='position:fixed;left:1.2vw;bottom:5.5vh;z-index:40;background:rgba(0,0,0,.6);color:#fff;border-radius:2em;padding:.4em 1em;font-size:max(14px,1.5vw);font-weight:800;max-width:60vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none'; document.body.appendChild(b) } const t='🎵 '+n.title+(n.artist?' — '+n.artist:''); if(b.textContent!==t)b.textContent=t }
-  function onSnap(s){ try{npPill(s)}catch(e){}
+
+  /* ===== Médiathèque du PC : images / musiques / vidéos lues directement depuis un dossier de ce PC ===== */
+  const PCL={dir:null,map:{},cur:null,last:0,audio:null,mixK:null};
+  async function pclScan(){ const L=await PCFS.list(PCL.dir,2); PCL.map={}; const files=[]; L.forEach(f=>{ const k=PCFS.kind(f.n); if(k){ PCL.map[f.n]={h:f.h,k}; files.push({n:f.n,k}) } }); try{ await A.api('/api/pclib',{e:code,files}) }catch(e){} const b=document.getElementById('pclbtn'); if(b)b.textContent='📁 Dossier du PC ('+files.length+')' ; return files.length }
+  function pclButton(){ if(document.getElementById('pclbtn')||!window.PCFS||!PCFS.supported())return; const b=document.createElement('button'); b.id='pclbtn'; b.className='btn ghost sm'; b.style.cssText='position:fixed;left:6px;bottom:38px;z-index:60;opacity:.25;transition:opacity .3s'; b.textContent='📁 Dossier du PC';
+    b.onclick=async()=>{ try{ if(!PCL.dir){ PCL.dir=await PCFS.pick('lib',false) } else if(!(await PCFS.perm(PCL.dir,false))){ PCL.dir=await PCFS.pick('lib',false) } const n=await pclScan(); A.toast&&A.toast(n+' fichier(s) du PC prêts à être diffusés') }catch(e){} };
+    document.body.appendChild(b); document.addEventListener('mousemove',()=>{b.style.opacity=1; clearTimeout(b._t); b._t=setTimeout(()=>{b.style.opacity=.25},4000)});
+    PCFS.saved('lib').then(async h=>{ if(h){ PCL.dir=h; if(await PCFS.queryOnly(h,false)){ pclScan() } else b.textContent='📁 Réactiver le dossier du PC' } }) }
+  function pclStop(){ if(PCL.audio){ PCL.audio.pause(); PCL.audio=null } const o=document.getElementById('pclov'); if(o)o.remove(); clearTimeout(PCL.t); PCL.mixK=null }
+  async function pclFile(n){ const f=PCL.map[n]; if(!f)return null; try{ if(!(await PCFS.queryOnly(PCL.dir,false)))return null; return URL.createObjectURL(await f.h.getFile()) }catch(e){ return null } }
+  async function pclPlayOne(n,k,sec,loop,fromMix){ const url=await pclFile(n); if(!url)return false; const old=document.getElementById('pclov'); if(old)old.remove(); clearTimeout(PCL.t);
+    if(k==='audio'){ if(PCL.audio)PCL.audio.pause(); const a=new Audio(url); a.loop=!!loop; PCL.audio=a; a.onended=()=>{ if(PCL.mixK==='audio')pclMix('audio',sec) }; a.play().catch(()=>{}); return true }
+    const o=document.createElement('div'); o.id='pclov'; o.style.cssText='position:fixed;inset:0;z-index:150;background:#000;display:flex;align-items:center;justify-content:center'; const m=document.createElement(k==='video'?'video':'img'); m.src=url; m.style.cssText='max-width:100%;max-height:100%;object-fit:contain'; if(k==='video'){ m.autoplay=true; m.loop=!!loop; m.controls=false; m.onended=()=>{ if(!loop){ o.remove() } } } o.appendChild(m); document.body.appendChild(o);
+    if(k==='image'&&(sec||PCL.mixK==='image')) PCL.t=setTimeout(()=>{ if(PCL.mixK==='image')pclMix('image',sec); else o.remove() },(sec||8)*1000); return true }
+  function pclMix(k,sec){ const l=Object.keys(PCL.map).filter(n=>PCL.map[n].k===k); if(!l.length)return; PCL.mixK=k; const n=l[Math.floor(Math.random()*l.length)]; pclPlayOne(n,k,sec,false,true) }
+  function pcmSync(s){ pclButton(); const m=s.ev&&s.ev.pcm; if(!m||m.seq===PCL.cur)return; if(PCL.cur===null&&Date.now()-m.at>20000){ PCL.cur=m.seq; return } PCL.cur=m.seq; pclStop(); if(m.stop)return; if(m.shuffle){ pclMix(m.shuffle,m.sec); return } if(m.n)pclPlayOne(m.n,m.k,m.sec,m.loop) }
+  function onSnap(s){ try{npPill(s)}catch(e){} try{pcmSync(s)}catch(e){}
     A.themeEv(s.ev); document.title=s.ev.name; A.$('#nm').textContent=s.ev.name;
     const url=location.origin+'/play.html?e='+s.ev.code;
     if(s.ev.joinOpen!==false){A.$('#jb').classList.remove('hidden'); if(A.$('#jb')._u!==url){A.$('#jb')._u=url;A.qr(A.$('#jqr'),url);A.$('#jcode').textContent=s.ev.code}} else A.$('#jb').classList.add('hidden');

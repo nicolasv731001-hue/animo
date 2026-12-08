@@ -144,7 +144,7 @@ function tickerText(ev) {
 }
 function pubEv(ev, role) {
   const t = ev.live.ticker, tt = t.on && (t.to === 'all' || (t.to === 'screen') === (role === 'screen' || role === 'host')) ? tickerText(ev) : '';
-  return { code: ev.code, np: (ev.np && ev.np.show !== false && ev.np.title && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
+  return { code: ev.code, pcm: ev.pcm || null, np: (ev.np && ev.np.show !== false && ev.np.title && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
 }
 function targetOk(to, role) { return to === 'all' || (to === 'screen' ? role === 'screen' || role === 'host' : role === 'player' || role === 'host'); }
 function lobbyBlocks(ev, role, pid) {
@@ -284,7 +284,7 @@ setInterval(() => Object.values(DB.events).forEach((ev) => { if (ev.clients.size
 
 let LAG = 0; { let last = Date.now(); setInterval(() => { const n = Date.now(); LAG = Math.max(0, n - last - 500); last = n; }, 500).unref(); }
 // ---------- HTTP utilitaires ----------
-const STATIC = { 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
+const STATIC = { 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const MIME_OK = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'audio/mpeg': 1, 'audio/ogg': 1, 'audio/wav': 1, 'audio/mp4': 1, 'audio/webm': 1, 'audio/aac': 1, 'audio/x-m4a': 1, 'audio/x-wav': 1 };
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); }
 function readBody(req, limit) {
@@ -315,7 +315,7 @@ function hostAction(ev, a, d, sess) {
   d = d || {};
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (/^(bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(wall|gb|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^goal\./.test(a)) { const r = X2.goalHost(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -349,7 +349,7 @@ function hostAction(ev, a, d, sess) {
     case 'emoji': { const e = String(d.e || '').trim().slice(0, 8); if (!e) break; const n = Math.max(1, Math.min(30, +d.n || 1)); for (let i = 0; i < n; i++) live.reacts.push({ id: ++live.seq, e, av: '', t: now(), secs: Math.max(2, Math.min(60, Math.round(+d.secs || 0) || 0)) || undefined }); if (live.reacts.length > 60) live.reacts.splice(0, live.reacts.length - 60); break; }
     case 'theme': if (!C.THEMES.find((t) => t.id === d.id)) return { err: 'Thème inconnu' }; ev.theme = d.id; break;
     case 'settings': {
-      const s = ev.settings, p = d.patch || {}; ['reactions', 'messages', 'photos', 'duels', 'invite', 'fx', 'joinOpen', 'pushAuto', 'regOpen', 'ambient', 'wall', 'wallAuto', 'gbMod', 'gb', 'teamLock', 'teamNaming', 'resBand', 'pubTour', 'msgMod', 'teamBand', 'recapOpen', 'ded', 'askBand', 'kids'].forEach((k) => { if (k in p) s[k] = !!p[k]; });
+      const s = ev.settings, p = d.patch || {}; ['reactions', 'messages', 'photos', 'duels', 'invite', 'fx', 'joinOpen', 'pushAuto', 'regOpen', 'ambient', 'wall', 'wallAuto', 'gbMod', 'gb', 'teamLock', 'teamNaming', 'resBand', 'pubTour', 'msgMod', 'teamBand', 'recapOpen', 'ded', 'askBand', 'kids', 'pcOnly'].forEach((k) => { if (k in p) s[k] = !!p[k]; });
       if ('reactSecs' in p) s.reactSecs = Math.max(2, Math.min(30, Math.round(+p.reactSecs || 5)));
       if ('alertMin' in p) s.alertMin = Math.max(1, Math.min(60, Math.round(+p.alertMin || 10)));
       if ('duelPts' in p) s.duelPts = Math.max(0, Math.min(100, +p.duelPts || 0));
@@ -477,7 +477,7 @@ const server = http.createServer(async (req, res) => {
       const p = ev && playerAuth(ev, url.searchParams.get('pid'), url.searchParams.get('t')); const host = sess && (sess.role === 'host' || sess.role === 'cohost') && (!sess.only || (ev && ev.code === sess.only));
       if (!p && !host) return json(res, 403, { err: 'Non autorisé' });
       const mime = String(req.headers['content-type'] || '').split(';')[0]; if (!MIME_OK[mime]) return json(res, 415, { err: 'Format non accepté (JPG, PNG, WebP, GIF, MP3, OGG, WAV, M4A)' });
-      const body = await readBody(req, host ? 12e6 : 1.2e6), id = rid(6); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev ? ev.id : null, t: now() }; XT.mediaPush(id);
+      const body = await readBody(req, host ? 12e6 : 1.2e6), id = rid(6); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev ? ev.id : null, t: now(), k: kind, by: p ? p.name : 'Animateur', nogh: !!(ev && ev.settings.pcOnly) }; XT.mediaPush(id);
       if (p) {
         if (!mime.startsWith('image/')) return json(res, 415, { err: 'Image requise' });
         if (kind === 'avatar') p.photo = id;
@@ -489,6 +489,16 @@ const server = http.createServer(async (req, res) => {
       }
       saveLater(); return json(res, 200, { id, src: '/m/' + id });
     }
+    if (pn === '/api/pcsync' || pn === '/api/pcsync/ack') {
+      const ev = byCode(url.searchParams.get('e')), sess = session(req, url); if (!ev || !sess || !(sess.role === 'host' || sess.role === 'cohost') || (sess.only && ev.code !== sess.only)) return json(res, 403, { err: 'Non autorisé' });
+      if (pn === '/api/pcsync/ack') { const b = await readJSON(req); let n = 0; (b.ids || []).forEach((id) => { const m = DB.media[id]; if (m && m.e === ev.id && !m.pc) { m.pc = 1; n++; if (ev.settings.pcOnly) XT.mediaGhDelete(id); } }); if (n) saveLater(); return json(res, 200, { ok: true, n }); }
+      const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
+      const pend = Object.values(DB.media).filter((m) => m.e === ev.id && !m.pc).length;
+      const strip = (l) => (l || []).map((x) => { const o = {}; Object.keys(x).forEach((k) => { if (typeof x[k] !== 'object' && !/^(token|av)$/.test(k)) o[k] = x[k]; }); return o; });
+      const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip(ev.gb), mur: strip(ev.wall), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };
+      return json(res, 200, { media, pend, texts, pcOnly: !!ev.settings.pcOnly });
+    }
+    if (pn === '/api/pclib' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' }); ev.pcl = { at: now(), files: (Array.isArray(b.files) ? b.files : []).slice(0, 500).map((f) => ({ n: String(f.n || '').slice(0, 120), k: ['image', 'audio', 'video'].includes(f.k) ? f.k : 'image' })) }; ev._dirty = true; return json(res, 200, { ok: true }); }
     if (pn === '/api/strokes') { const ev = byCode(url.searchParams.get('e')), cur = ev && ev.live.cur; return json(res, 200, { id: cur && cur.st.cid, strokes: cur && cur.st.cid === url.searchParams.get('id') ? cur.st.strokes : [] }); }
     if (pn === '/api/stream') {
       const ev = byCode(url.searchParams.get('e')), role = url.searchParams.get('role'); if (!ev) { res.writeHead(404); return res.end(); }

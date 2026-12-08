@@ -97,3 +97,10 @@ console.log('test_extra4 OK'); process.exit(0);
   assert(eb.x6.bk.length >= 2, 'sauvegarde « avant restauration » conservée');
   const d = S.hostAction(eb, 'bk.del', { id: r.id }, { role: 'host', perm: 'host' }); assert(d.ok && !eb.x6.bk.some((b) => b.id === r.id), 'bk.del');
   assert(S.hostAction(eb, 'bk.restore', { id: 'zzz' }, { role: 'host', perm: 'host' }).err, 'id inconnu'); }
+
+/* ---- médiathèque PC : diffusion ---- */
+{ const ep = S.newEvent('PCM'), G = { role: 'host', perm: 'host' };
+  assert(S.hostAction(ep, 'pcm.play', { n: 'a.mp3', k: 'audio' }, G).ok && ep.pcm.n === 'a.mp3' && ep.pcm.seq === 1, 'pcm.play');
+  assert(S.hostAction(ep, 'pcm.shuffle', { k: 'image', sec: 5 }, G).ok && ep.pcm.shuffle === 'image' && ep.pcm.seq === 2, 'pcm.shuffle');
+  assert(S.hostAction(ep, 'pcm.stop', {}, G).ok && ep.pcm.stop && ep.pcm.seq === 3, 'pcm.stop');
+  assert(S.hostAction(ep, 'pcm.play', {}, G).err, 'fichier manquant'); }

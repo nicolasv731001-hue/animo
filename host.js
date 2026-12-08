@@ -92,8 +92,8 @@
   const GROUPS = [
     { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'jj', l: '🎛 Jour J' }] },
     { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages & équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils & sécurité', host: 1 }] },
-    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'sport', l: '🏅 Sport & sondages' }, { t: 'setup', c: 'anim', l: '🎯 Jeux & animations', host: 1 }] },
-    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', l: 'Buvette & jetons' }] },
+    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'sport', l: '🏅 Sport & sondages' }, { t: 'setup', c: 'jeux', l: '🎯 Jeux & défis', host: 1 }, { t: 'setup', c: 'pub', l: '🎉 Public & soirée', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique & médias', host: 1 }] },
+    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse & carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients & soldes' }, { t: 'bar', c: 'equipe', l: '👥 Équipe & accès' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons & récompenses' }, { t: 'bar', c: 'cloture', l: '📊 Clôture & mouvements' }] },
     { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: 'Résultats & bilan' }] }];
   window._CAT = A.store.get('hcat') || '';
   const subsOf = (g) => g.subs.filter((x) => !(x.host && ME.role !== 'host'));
@@ -107,7 +107,7 @@
     drawFrame();
   }
   function drawFrame() {
-    app.textContent = '';
+    app.textContent = ''; { const m = GROUPS.flatMap((x) => x.subs).filter((x) => x.t === TAB); if (m.length && !m.some((x) => (x.c || '') === (window._CAT || ''))) window._CAT = m[0].c || ''; }
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
     const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
