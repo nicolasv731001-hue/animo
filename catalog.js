@@ -506,6 +506,25 @@
     SP('libre', 'Sport libre (chrono + score)', '🏅', 'time', { periods: 2, dur: 10, dir: 'down', steps: [1, 2, 3], unit: 'Point' }, ['Réglages libres : durée, périodes, points par action.']),
   ];
 
-  const C = { SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  /* ===== Familles : jeux proches regroupés en une seule carte dans le catalogue (les clés d'origine restent valables) ===== */
+  const FAMILIES = [
+    { key: 'quiz', name: 'Quiz', emoji: '🧠', label: 'Thème / format', v: [['quiz', 'Général'], ['quizcine', 'Cinéma'], ['quizgeo', 'Géographie'], ['quizsport', 'Sport'], ['quizanimaux', 'Animaux'], ['quizhistoire', 'Histoire'], ['quizgourmand', 'Gourmand'], ['quizscience', 'Science'], ['intrus', "Trouver l'intrus"], ['avantapres', 'Avant / après']] },
+    { key: 'petitbac', name: 'Petit bac', emoji: '📚', label: 'Mode', v: [['petitbac', 'Chacun pour soi'], ['categories', 'En équipes']] },
+    { key: 'dessin', name: 'Dessin', emoji: '✏️', label: 'Mode', v: [['dessine', 'Un dessinateur'], ['dessinequipes', 'Un par équipe'], ['dessincollectif', 'Tout le monde dessine']] },
+    { key: 'mime', name: 'Mime', emoji: '🤫', label: 'Mode', v: [['mime', 'Un invité'], ['mimeequipes', 'Par équipes']] },
+    { key: 'motinterdit', name: 'Mot interdit', emoji: '🚷', label: 'Mode', v: [['motinterdit', 'Mot interdit (public surveille)'], ['tabous', 'Tabous (en équipes)']] },
+    { key: 'karaoke', name: 'Karaoké', emoji: '🎙️', label: 'Mode', v: [['karaoke', 'Chanter avec applaudimètre'], ['karaokebattle', 'Battle (le public vote)']] },
+    { key: 'ordre', name: 'Remettre dans l\'ordre', emoji: '🔢', label: 'Type', v: [['ordre', 'Ordre libre'], ['ordrechrono', 'Ordre chronologique']] },
+    { key: 'nombre', name: 'Devinette de nombre', emoji: '🎯', label: 'Règle', v: [['leplusproche', 'Le plus proche gagne'], ['justenombre', 'Nombre exact'], ['plusoumoins', 'Plus ou moins (seul)']] },
+    { key: 'photos', name: 'Reconnaître une photo', emoji: '🔍', label: 'Type', v: [['photobebe', 'Photos de bébé'], ['devinequi', "Photos d'enfance"], ['photomystere', 'Photo mystère']] },
+    { key: 'phrase', name: 'Deviner qui', emoji: '👉', label: 'Type', v: [['quiadit', 'Qui a dit ça ?'], ['quidenous', 'Qui de nous ?'], ['maries', 'Les mariés']] },
+    { key: 'reflexes', name: 'Réflexes', emoji: '⚡', label: 'Épreuve', v: [['tapotage', 'Tapotage'], ['reflexe', 'Réflexe (signal vert)'], ['chrono', 'Chrono']] },
+    { key: 'memory', name: 'Memory', emoji: '🖼️', label: 'Version', v: [['memorysoiree', 'Photos des invités'], ['memorygeant', 'Écran géant, tour à tour']] },
+    { key: 'duelf', name: 'Duel', emoji: '🥊', label: 'Jeu', v: [['duel', 'Duel libre'], ['morpion', 'Morpion']] }
+  ];
+  FAMILIES.forEach((f) => f.v.forEach(([k, l]) => { const x = G.find((y) => y.key === k); if (x) { x.fam = f.key; x.vlabel = l; } }));
+  const famOf = (x) => FAMILIES.find((f) => f.key === x.fam);
+
+  const C = { FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();

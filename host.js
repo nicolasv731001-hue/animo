@@ -91,10 +91,11 @@
   /* ---------- une soirée ---------- */
   const GROUPS = [
     { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'jj', l: '🎛 Jour J' }] },
-    { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages & équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils & sécurité', host: 1 }] },
-    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'sport', l: '🏅 Sport & sondages' }, { t: 'setup', c: 'jeux', l: '🎯 Jeux & défis', host: 1 }, { t: 'setup', c: 'pub', l: '🎉 Public & soirée', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique & médias', host: 1 }] },
-    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse & carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients & soldes' }, { t: 'bar', c: 'equipe', l: '👥 Équipe & accès' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons & récompenses' }, { t: 'bar', c: 'cloture', l: '📊 Clôture & mouvements' }] },
-    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: 'Résultats & bilan' }] }];
+    { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'setup', c: 'eq', l: '👥 Équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils', host: 1 }, { t: 'setup', c: 'sec', l: '🛟 Sécurité', host: 1 }] },
+    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'setup', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'setup', c: 'pub', l: '🗳 Public', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'setup', c: 'rep', l: '🍽 Accueil', host: 1 }, { t: 'setup', c: 'med', l: '🗂 Médias du PC', host: 1 }] },
+    { id: 'sport', l: '🏆 Sport', subs: [{ t: 'sport', c: 'tour', l: '🏆 Tournoi' }, { t: 'sport', c: 'boards', l: '📟 Tableaux de marque' }, { t: 'sport', c: 'poll', l: '📊 Sondages' }, { t: 'sport', c: 'rank', l: '🏅 Classements' }, { t: 'sport', c: 'acces', l: '🔑 Inscriptions' }] },
+    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse' }, { t: 'bar', c: 'carte', l: '🍹 Carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients' }, { t: 'bar', c: 'equipe', l: '👥 Personnel' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons' }, { t: 'bar', c: 'cloture', l: '📊 Clôture' }] },
+    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] }];
   window._CAT = A.store.get('hcat') || '';
   const subsOf = (g) => g.subs.filter((x) => !(x.host && ME.role !== 'host'));
   const curGroup = () => GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB)) || GROUPS[0];
@@ -148,7 +149,7 @@
   addEventListener('resize', () => fitSoon(true)); setInterval(() => fitSoon(false), 2500);
 
   const ro = () => ME.role !== 'host';
-  window._H = { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
+  window._H = { refreshNav: () => { try { drawFrame(); paint(true); } catch (e) { /* */ } }, H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
   window._V = {};
   boot();
 })();

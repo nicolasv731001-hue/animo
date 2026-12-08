@@ -191,3 +191,7 @@ Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, 
 - **Alertes GitHub** à 75/80/85/90/95 % (limite par défaut 1000 Mo, réglable avec `GH_LIMIT_MB`), voyant dans le bandeau du haut.
 - **Médiathèque du PC** : sur la page Écran, bouton « 📁 Dossier du PC » (bas gauche) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
 - Espace animateur réorganisé : Direct · Préparer · Animations (4 parties) · Buvette (5 parties : caisse & carte, clients, équipe, jetons, clôture) · Après.
+
+## Catalogue regroupé
+Les jeux proches sont regroupés en une seule carte avec choix de la variante (Quiz : 8 thèmes + intrus + avant/après ; Petit bac ; Dessin ; Mime ; Mot interdit ; Karaoké ; Ordre ; Devinette de nombre ; Photos ; Deviner qui ; Réflexes ; Memory ; Duel) : 69 jeux → 43 cartes. Les clés d'origine restent valables (programmes et sauvegardes existants inchangés).
+Sous-onglets : Préparer (Programme, Réglages, Équipes, Outils, Sécurité) · Animations (Jeux, Public, Musique, Accueil, Médias du PC) · Sport (Tournoi, Tableaux, Sondages, Classements, Inscriptions) · Buvette (Caisse, Carte, Clients, Personnel, Jetons, Clôture).
