@@ -284,3 +284,28 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 **Sponsors (logos fixes)** : le logo, le nom et le texte du sponsor s'affichent ensemble (3 sponsors à la fois).
 
 **Précision à la seconde** : plus aucun arrondi dans le planning — horaires affichés en hh:mm:ss (19:00:00 → 19:07:46), durées saisies en minutes:secondes (7:46) ou en minutes ; ↺ remet le calcul automatique.
+
+## Lot « fiabiliser / planning / ambiance » (1re partie)
+- **Retard en direct + ⚖️ Rattraper** : le bandeau du planning affiche le retard à la seconde ; « Rattraper » retire le temps de façon **équilibrée** (au prorata de la durée de chaque pause / moment libre à venir, jamais sous 40 % de la durée prévue) puis, s'il en manque, raccourcit les pauses entre manches des jeux (3 s minimum).
+- **🔔 Alerte avant un moment libre** (réglable, 2 min par défaut) : bandeau orange + bip « Place au DJ dans 1 min 40 s — préviens la personne ! ».
+- **📄 Exporter le déroulé (PDF)** : feuille imprimable minute par minute (début, fin, durée, détail du calcul) à donner au DJ / traiteur / co-animateur (Imprimer → Enregistrer en PDF).
+- **Bataille navale** : chaque équipe **place ses bateaux** sur son téléphone (choisir un bateau, toucher une case, 🔄 pivoter, 🎲 au hasard), **valide**, et la partie démarre quand les deux équipes sont prêtes (ou « Lancer la partie maintenant »). **Taille de grille (4 à 10) et nombre/longueur des bateaux réglables** (ex. 5×5 avec « 3,2,2 »).
+- **🕵️ Missions secrètes** : bouton rapide dans « Animations rapides » — chaque invité reçoit une mission secrète différente (missions par défaut, ou les tiennes dans Outils) et l'écran annonce « Regarde ton téléphone ».
+- **Roue / Tombola / Loto** : formulaires expliqués (format « texte ; points » (le « ; » ou le « | » marchent), ordre des lots…) ; en haut de chaque animation, un bloc **ℹ️ Comment ça marche** ; survol des boutons « Animations rapides » = explication.
+- La carte « Quiz express » (peu utile) a été retirée de l'onglet Programme ; l'import Excel/CSV reste dans chaque jeu.
+
+## Lot « soirée complète » (2e partie)
+- **Séparateur** : partout où l'on écrivait `texte | points` ou `Question | A | B | C`, on peut maintenant utiliser **« ; »** (le `|` marche toujours) — pratique si ton clavier n'a pas la barre verticale.
+- **🧱 Mur de messages modéré**, **📸 Chasse photo avec votes** (1er/2e/3e = points), animations sur mesure (questions libres, histoire collective, prédictions…) : dans « Animations ».
+- **Import Excel/CSV** pour tous les quiz, avec colonne **image** optionnelle.
+- **📊 Statistiques de fin de soirée** (top, équipes, envois, durée totale) + export CSV.
+- **💾 Mes mises en page** (onglet Préparer → Écran projeté) : enregistre la disposition de l'écran, ⭐ « par défaut » pour les nouvelles soirées.
+- **🧒 Mode enfants** (Préparer) : la buvette refuse les articles « interdit aux mineurs » pour tous, « Action ou vérité » et le casino sont ignorés (sautés en soirée automatique).
+- **🆘 Mode secours** (Direct → Animations rapides) : le jeu est **gelé**, écran et téléphones affichent « On revient » (message au choix) avec une musique douce sur l'écran ; **▶️ Reprendre** relance les chronos exactement là où ils étaient.
+- **💝 Cagnotte en jetons** (Préparer → Cagnotte) : coche « Les invités peuvent donner leurs jetons » + valeur d'un jeton en € ; les invités donnent 1/2/5 🪙 directement depuis leur portefeuille, la jauge monte.
+- **🎞️ Souvenir** : à la fin, chaque invité a un **lien personnel** (stats, ses photos du mur/photomaton, podium) et une **vidéo-souvenir** générée sur son téléphone (téléchargeable). L'animateur peut copier tous les liens (Liens & QR → Récap). Page générale : `/souvenir.html?e=CODE`.
+- **Buvette hors ligne** : synchro idempotente testée (aucun double débit, conflits signalés, pas de solde négatif).
+- **🎭 Répétition générale** : `node rehearsal.js 30 https://ton-service.onrender.com login code` simule 30 invités (inscription, quiz, mode secours, photos, dons, fin, souvenirs) et affiche ✅/❌ + latences. Crée puis supprime sa propre soirée.
+- Tuiles du Direct : le bouton **« 🔓 Déplacer / redimensionner les tuiles »** (en haut à droite) est plus visible ; verrouillé par défaut.
+- **Direct moins chargé** : l'onglet « En cours » ne garde que l'essentiel (régie, programme, écran, animations rapides, aperçu, joueurs, pronostics) ; messages, images, sons, emojis, défilement, notifications, karaoké, DJ et alertes sont dans le sous-onglet **📣 Envois & outils**. Et un clic sur un bouton ou une case **ne remonte plus en haut de l'écran** : la page reste où tu étais.
+- **Tuiles** : en mode « 🔓 Déplacer », on peut aussi attraper une tuile **par son titre** (pas seulement la petite pastille ⠿) ; ça marche au doigt sur tablette et jusqu'à 620 px de large.

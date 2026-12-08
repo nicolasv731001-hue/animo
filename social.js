@@ -9,7 +9,7 @@ const num = (v, d, a, b) => Math.max(a, Math.min(b, +v || d));
 const LAYOUTS = { notes: '🗒 Post-its', list: '📋 Liste', story: '📖 Histoire', slide: '🎞 Diaporama', bars: '📊 Barres' };
 const kindOf = (st) => { const c = qsOf(st)[qiOf(st)]; if (c && c.o.length && st.cfg.kind !== 'photo') return 'choice'; return ['text', 'choice', 'photo'].includes(st.cfg.kind) && !(st.cfg.kind === 'choice' && c) ? st.cfg.kind : (st.cfg.kind === 'choice' && !c ? 'choice' : 'text'); };
 const layoutOf = (st) => { const k = kindOf(st); let l = st.cfg.layout; if (!LAYOUTS[l]) l = k === 'choice' ? 'bars' : 'notes'; if (k !== 'choice' && l === 'bars') l = 'notes'; if (k === 'choice') l = 'bars'; if (k === 'photo' && (l === 'story' || l === 'list')) l = 'notes'; return l; };
-const qsOf = (st) => (Array.isArray(st.cfg.questions) ? st.cfg.questions : String(st.cfg.questions || '').split('\n')).map((l) => String(l).split('|').map((x) => clean(x, 160))).filter((a) => a[0]).slice(0, 100).map((a) => ({ q: a[0], o: a.slice(1).filter(Boolean).slice(0, 10) }));
+const qsOf = (st) => (Array.isArray(st.cfg.questions) ? st.cfg.questions : String(st.cfg.questions || '').split('\n')).map((l) => String(l).split(/[|;]/).map((x) => clean(x, 160))).filter((a) => a[0]).slice(0, 100).map((a) => ({ q: a[0], o: a.slice(1).filter(Boolean).slice(0, 10) }));
 const qiOf = (st) => { const n = qsOf(st).length; return n ? Math.max(0, Math.min(n - 1, st.qi || 0)) : 0; };
 const curQ = (st) => qsOf(st)[qiOf(st)] || null;
 const promptOf = (st) => { const c = curQ(st), n = qsOf(st).length; return c ? (n > 1 ? (qiOf(st) + 1) + '/' + n + ' — ' : '') + c.q : st.cfg.prompt || ''; };
@@ -74,4 +74,43 @@ function make() {
   return makeFree(Object.assign({}, h, { init(ev, st, item) { st.cfg = Object.assign({}, st.cfg); h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; } }));
 }
 ['custom', 'predfree', 'story', 'wordwall', 'openq', 'photochal'].forEach((k) => { R['anim:' + k] = make(); });
+
+/* Chasse photo avec votes : 1) chacun envoie sa photo (thème au choix) 2) vote anonyme sur les photos numérotées 3) podium + points */
+R['anim:photovote'] = (() => {
+  const items = (st) => st.items || (st.items = []);
+  const ranking = (st) => { const c = {}; Object.values(st.votes || {}).forEach((n) => { c[n] = (c[n] || 0) + 1; }); return items(st).map((i) => ({ i, v: c[i.n] || 0 })).sort((a, b) => b.v - a.v || a.i.t - b.i.t); };
+  const h = {
+    init(ev, st) { st.items = []; st.votes = {}; st.stage = 'send'; st.paid = false; },
+    controls: (ev, st) => st.stage === 'send' ? [{ a: 'vote', l: '🗳 Ouvrir le vote (' + items(st).length + ' photo' + (items(st).length > 1 ? 's' : '') + ')' }] : st.stage === 'vote' ? [{ a: 'res', l: '🏁 Voir les résultats' }, { a: 'back', l: '◀ Retour aux envois' }] : [{ a: 'vote', l: '🔁 Rouvrir le vote' }],
+    host(ev, st, a) {
+      if (a === 'vote') { if (items(st).length < 2) return; st.stage = 'vote'; fx(ev, 'ding'); }
+      else if (a === 'back') st.stage = 'send';
+      else if (a === 'res') { st.stage = 'res'; fx(ev, 'tada'); if (!st.paid) { st.paid = true; const pts = +st.cfg.pts || 30; ranking(st).slice(0, 3).forEach((r, k) => { if (r.v > 0) L.award(ev, st, r.i.pid, Math.round(pts / (k + 1)), 'Chasse photo'); }); } }
+    },
+    play(ev, st, role, pid) {
+      const its = items(st), n = its.length, bl = [{ t: 'big', text: st.emoji || '📸' }, { t: 'title', text: st.name || 'Chasse photo', sub: st.cfg.prompt || '' }];
+      const mine = its.find((i) => i.pid === pid);
+      if (st.stage === 'send') {
+        if (role === 'player') bl.push(mine ? { t: 'note', text: 'Ta photo est envoyée ✔ — le vote s\'ouvrira bientôt' } : { t: 'cam', send: 'pvs', kind: 'defi' });
+        bl.push({ t: 'pill', text: '📸 ' + n + ' photo' + (n > 1 ? 's' : '') + ' reçue' + (n > 1 ? 's' : '') });
+      } else if (st.stage === 'vote') {
+        const my = st.votes[pid], votes = Object.keys(st.votes).length;
+        bl.push({ t: 'notes', items: its.slice(0, 16).map((i) => ({ text: '', img: i.img, who: '#' + (i.n + 1), fresh: false })) });
+        if (role === 'player') bl.push(mine && n < 2 ? { t: 'note', text: 'Pas assez de photos' } : { t: 'btns', send: 'pvv', sel: my != null ? my : null, items: its.filter((i) => i.pid !== pid).map((i) => ({ id: i.n, label: 'Voter #' + (i.n + 1) })) }, { t: 'note', text: mine ? 'Tu ne peux pas voter pour ta propre photo (#' + (mine.n + 1) + ')' : 'Un seul vote : tu peux le changer' });
+        bl.push({ t: 'pill', text: '🗳 ' + votes + ' vote' + (votes > 1 ? 's' : '') });
+      } else {
+        const r = ranking(st).slice(0, 3), med = ['🥇', '🥈', '🥉'];
+        bl.push({ t: 'notes', items: r.map((x, k) => ({ text: med[k] + ' ' + x.v + ' vote' + (x.v > 1 ? 's' : ''), img: x.i.img, who: pav(ev, x.i.pid) + ' ' + pname(ev, x.i.pid), fresh: k === 0 })) });
+      }
+      return bl;
+    },
+    act(ev, st, pid, a, d) {
+      const p = ev.players[pid]; if (!p || p.kicked) return;
+      if (a === 'pvs' && st.stage === 'send') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id || items(st).some((i) => i.pid === pid)) return; items(st).push({ id: rid(), pid, n: items(st).length, img: '/m/' + id, t: now() }); ev.gallery.push({ id, pid, kind: 'photo', t: now() }); fx(ev, 'ding'); }
+      else if (a === 'pvv' && st.stage === 'vote') { const n = +(d.id != null ? d.id : d.pk), it = items(st).find((i) => i.n === n); if (!it || it.pid === pid) return; st.votes[pid] = n; }
+    },
+    info: (ev, st) => ({ n: (st.items || []).length, who: [] })
+  };
+  return makeFree(Object.assign({}, h, { init(ev, st, item) { h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; } }));
+})();
 module.exports = { R };

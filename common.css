@@ -279,7 +279,7 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .tcanvas>.tile.regie{position:absolute}
 .tcanvas>.tile:hover{z-index:20}
 .tmove{touch-action:none}
-@media(max-width:900px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
+@media(max-width:620px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
 .tcanvas>.tile{background-color:var(--bgs,#1b1740)!important;background-image:linear-gradient(var(--card,rgba(255,255,255,.08)),var(--card,rgba(255,255,255,.08)))!important}
 
 .tcanvas>.tile.twarn{outline:3px solid #ef4444;outline-offset:2px}
@@ -294,7 +294,7 @@ body.hostpage{height:auto!important;overflow:auto!important}
 
 .hostpage .host>.hbar{padding:.3em .8em;margin-bottom:.3em!important}.hostpage .host>.hbar h1{font-size:1.05em}.hostpage .host>.tabsh{padding:.25em .4em;margin-bottom:.3em!important}.hostpage .host>.tabsh button{padding:.3em .7em;font-size:.88em}.hostpage .host>.hbar button{padding:.25em .6em;font-size:.82em}
 
-.tbar.tlocked{position:absolute;top:0;right:.2em;margin:0;z-index:70;opacity:.35;transition:opacity .2s}.tbar.tlocked:hover{opacity:1}.tbar.tlocked button{padding:.1em .45em;font-size:.8em;min-height:0}
+.tbar.tlocked{position:absolute;top:0;right:.2em;margin:0;z-index:70;opacity:.9;transition:opacity .2s}.tbar.tlocked:hover{opacity:1}.tbar.tlocked button{padding:.1em .45em;font-size:.8em;min-height:0}
 
 /* ===== Lot 2 : esthétique ===== */
 .stin{animation:stin .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes stin{from{opacity:0;transform:translateY(3vh) scale(.97)}to{opacity:1;transform:none}}
@@ -318,3 +318,5 @@ html.hlight body.hostpage{background:#eef0f7;color:#17172b}html.hlight .hostpage
 html.htablet .hostpage button,html.htablet .hostpage select,html.htablet .hostpage input{min-height:2.9em;font-size:1.05em}html.htablet .hostpage .tabsh button{padding:.6em 1em;font-size:1.05em}
 
 .notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16em,45%),1fr));gap:.7em;width:100%;margin:.6em 0}.note{background:#fff7b0;color:#2b2b2b;border-radius:.4em;padding:.7em .9em;box-shadow:0 .25em .7em #0006;transform:rotate(var(--r,0deg));font-weight:700;line-height:1.25}.note .nt{font-size:1.15em}.note .nw{margin-top:.4em;font-size:.8em;opacity:.7;font-weight:800}.note.fresh{animation:notein .6s ease-out}@keyframes notein{from{transform:scale(.3) rotate(8deg);opacity:0}to{transform:rotate(var(--r,0deg));opacity:1}}
+
+.tcanvas.open>.tile{touch-action:none}.tcanvas.open .tmove{font-size:.85em!important;padding:.3em .8em!important;opacity:1}

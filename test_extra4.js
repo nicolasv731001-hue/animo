@@ -18,7 +18,11 @@ ok(S.hostAction(ev, 'tm.create', { n: 'Les Dauphins' }, H), 'host create'); asse
 // rotation des affrontements
 ok(S.hostAction(ev, 'match.rec', { a: 0, b: 1, g: 'Quiz' }, H), 'rec'); ok(S.hostAction(ev, 'match.rec', { a: 0, b: 1 }, H), 'rec2'); const r3 = S.hostAction(ev, 'match.rec', { a: 0, b: 1 }, H); assert(r3.warn && r3.warn.length, 'avertissement même duel ' + JSON.stringify(r3));
 // bataille navale
-ok(S.hostAction(ev, 'navy.start', { a: 0, b: 1, secs: 10 }, H), 'navy'); const N = ev.x6.navy; assert(N.f[0].ships.length === 5 && N.f[1].ships.length === 5, 'flottes');
+ok(S.hostAction(ev, 'navy.start', { a: 0, b: 1, secs: 10 }, H), 'navy'); let N = ev.x6.navy; assert(N.f[0].ships.length === 5 && N.f[1].ships.length === 5, 'flottes'); assert(N.state === 'place', 'placement d\'abord');
+{ names[3].team = 1; const pa = names[0], pb = names[3]; const sh = N.f[0].ships[0], c0 = sh.cells.slice(); S.playerAction(ev, pa, 'navy.rot', { k: sh.k }); S.playerAction(ev, pa, 'navy.place', { k: sh.k, c: 0 }); assert(N.f[0].ships.every((s, i) => N.f[0].ships.every((o, j) => i === j || !o.cells.some((c) => s.cells.includes(c)))), 'pas de chevauchement'); S.playerAction(ev, pa, 'navy.vote', { c: 5 }); assert(!N.votes[pa.id], 'pas de tir avant le lancement');
+  S.playerAction(ev, pa, 'navy.ready', {}); assert(N.state === 'place' && N.ready[0] === true, 'équipe 0 prête'); S.playerAction(ev, pa, 'navy.place', { k: sh.k, c: 63 }); S.playerAction(ev, pb, 'navy.ready', {}); assert(N.state === 'run' && N.turn === 0, 'partie lancée quand les 2 sont prêtes'); }
+S.hostAction(ev, 'navy.stop', {}, H); ok(S.hostAction(ev, 'navy.start', { a: 0, b: 1, secs: 10, size: 5, fleet: '3,2,2' }, H), 'petite grille'); const N2 = ev.x6.navy; assert(N2.size === 5 && N2.f[0].ships.length === 3 && N2.f[0].g.length === 25, 'grille 5x5, 3 bateaux'); assert(S.hostAction(ev, 'navy.start', { a: 0, b: 1, size: 4, fleet: '5,5,5' }, H).err, 'trop de bateaux refusé'); S.hostAction(ev, 'navy.stop', {}, H);
+ok(S.hostAction(ev, 'navy.start', { a: 0, b: 1, secs: 10 }, H), 'navy 2'); N = ev.x6.navy; ok(S.hostAction(ev, 'navy.go', {}, H), 'lancer de force'); assert(N.state === 'run', 'run');
 P(names[0], 'navy.vote', { c: 5 }); ok(S.hostAction(ev, 'navy.fire', {}, H), 'fire'); assert(N.f[1].shots[5], 'tir enregistré'); let g = 0; while (N.state === 'run' && g++ < 400) { S.hostAction(ev, 'navy.fire', {}, H); } assert(N.state === 'end' && N.winner != null, 'fin de partie');
 // chasse
 ok(S.hostAction(ev, 'hunt.add', { name: 'Bar', pts: 20 }, H), 'spot'); ok(S.hostAction(ev, 'hunt.add', { name: 'Porte', pts: 30 }, H), 'spot2'); ok(S.hostAction(ev, 'hunt.cfg', { final: 'Soleil', finalPts: 100 }, H), 'cfg'); ok(S.hostAction(ev, 'hunt.on', { on: true }, H), 'on');
@@ -207,4 +211,55 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   const d = X0.durInfo(q); assert(Math.round(d.secs) === Math.round(3.5 + 12 + 15 * 20 + 15 * 10), 'durée quiz ' + d.secs); const sl = S.mkItem('anim', 'slot'); assert(sl, 'slot'); sl.cfg.minutes = 25; assert(X0.defMins(sl) === 25, 'moment libre 25 min');
   ep.program = [q, sl]; ep.settings.startAt = '19:00'; const hd = X0.hostData(ep); assert(hd.mins[sl.id] === 25 && /15 manche/.test(hd.minsTxt[q.id]), 'hostData mins/txt'); ok(S.hostAction(ep, 'plan.mins', { id: q.id, mins: 12 }, G), 'forcer'); assert(ep.program[0].mins === 12, 'forcé'); ok(S.hostAction(ep, 'plan.mins', { id: q.id, mins: 0 }, G), 'reset'); assert(ep.program[0].mins === undefined, 'recalcul auto');
   ep.live.auto = false; S.startCur(ep, sl); const v = S.snapFor(ep, 'screen').view; assert(v.find((b) => b.t === 'title').text === 'Place au DJ !' && ep.live.cur.st.endsAt > Date.now() + 24 * 60000, 'moment libre à l\'écran avec décompte'); }
+/* ---- rattrapage équilibré ---- */
+{ const ec = S.newEvent('CT'); const X0 = require('./extras'); const mk = (key, m) => { const it = S.mkItem('anim', key); it.cfg.minutes = m; return it; }; const b1 = mk('break', 20), s1 = mk('slot', 10), b2 = mk('break', 10); ec.program = [b1, s1, b2];
+  const r = X0.catchup(ec, 240); assert(r.ok && r.saved === 240 && r.left === 0, 'rattrapé 240 s'); const cuts = r.lines.map((l) => l.cut); assert(cuts.length === 3, '3 éléments'); const prop = r.lines.map((l) => l.cut / l.from); assert(Math.max(...prop) - Math.min(...prop) < 0.01, 'réduction au prorata ' + prop.join(','));
+  assert(b1.cfg.minutes < 20 && s1.cfg.minutes < 10 && b2.cfg.minutes < 10, 'durées réduites'); const r2 = X0.catchup(ec, 3600); assert(r2.left > 0 && b1.cfg.minutes * 60 >= 20 * 60 * 0.4 - 1, 'plancher 40 %'); assert(X0.catchup(ec, 0).err, 'pas de retard'); }
+/* ---- missions secrètes : bouton rapide ---- */
+{ const em = S.newEvent('MQ'), G = { role: 'host', perm: 'host' }; ['a1', 'b1', 'c1'].forEach((id) => { em.players[id] = { id, token: id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now() }; });
+  const r = S.hostAction(em, 'mission.quick', {}, G); assert(r.ok && r.n === 3, 'missions envoyées à 3'); const X3q = require('./extras3'); assert(['a1', 'b1', 'c1'].every((id) => X3q.missionOf(em, id) && X3q.missionOf(em, id).text), 'chacun a sa mission'); assert(em.live.msg && /Missions secrètes/.test(em.live.msg.text), 'annonce écran'); }
+/* ---- chasse photo avec votes + mur modéré ---- */
+{ const ev2 = S.newEvent('PV'), G = { role: 'host', perm: 'host' }; ['a1', 'b1', 'c1'].forEach((id) => { ev2.players[id] = { id, token: id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now() }; });
+  const it = S.mkItem('anim', 'photovote'); assert(it, 'item photovote'); ev2.program = [it]; S.startCur(ev2, it); const cur = ev2.live.cur;
+  ['a1', 'b1', 'c1'].forEach((id, k) => S.playerAction(ev2, ev2.players[id], 'pvs', { media: 'img' + k })); assert(cur.st.items.length === 3 && ev2.gallery.length === 3, '3 photos');
+  ok(S.hostAction(ev2, 'g', { a: 'vote' }, G), 'ouvrir le vote'); assert(cur.st.stage === 'vote', 'vote ouvert');
+  S.playerAction(ev2, ev2.players.a1, 'pvv', { id: 0 }); assert(cur.st.votes.a1 === undefined, 'pas pour sa propre photo'); S.playerAction(ev2, ev2.players.a1, 'pvv', { id: 1 }); S.playerAction(ev2, ev2.players.c1, 'pvv', { id: 1 }); S.playerAction(ev2, ev2.players.b1, 'pvv', { id: 2 });
+  ok(S.hostAction(ev2, 'g', { a: 'res' }, G), 'résultats'); assert(ev2.players.b1.score === 30 && ev2.players.c1.score === 15, 'points 1er/2e'); const v = S.snapFor(ev2, 'screen').view; assert(v.find((b) => b.t === 'notes').items[0].img === '/m/img1', 'podium : photo de b1 en tête');
+  const mw = S.mkItem('anim', 'wordwall'); assert(mw.cfg.mod === true, 'mur modéré par défaut'); }
+/* ---- stats de fin de soirée ---- */
+{ const es = S.newEvent('ST'); ['a1', 'b1', 'c1'].forEach((id, i) => { es.players[id] = { id, token: id, name: id, av: '😀', score: 10 * (i + 1), conn: 1, seen: Date.now(), team: i % 2 }; }); const st = require('./extras').partyStats(es); assert(st.top[0].name === 'c1' && st.top.length === 3, 'top joueurs'); assert(st.teams.length === 2 && st.teams[0].pts >= st.teams[1].pts, 'équipes classées'); assert(st.pts === 60 && st.avgScore === 20, 'points'); }
+/* ---- mises en page mémorisées ---- */
+{ const el1 = S.newEvent('L1'), G = { role: 'host', perm: 'host' }; assert(S.hostAction(el1, 'tpl.lsave', { name: 'X' }, G).err, 'rien à enregistrer'); ok(S.hostAction(el1, 'scr.layout', { layout: { jb: { on: true, x: 10, y: 20, s: 1.5 } } }, G), 'layout');
+  ok(S.hostAction(el1, 'tpl.lsave', { name: 'Soirée pro' }, G), 'enregistrer'); const lays = require('./extras4').hostData(el1).lays; assert(lays.length === 1 && lays[0].name === 'Soirée pro', 'listée'); ok(S.hostAction(el1, 'tpl.ldef', { id: lays[0].id }, G), 'par défaut');
+  const el2 = S.newEvent('L2'); assert(el2.layout && el2.layout.jb && el2.layout.jb.x === 10, 'nouvelle soirée avec la mise en page par défaut'); el2.layout = null; ok(S.hostAction(el2, 'tpl.lapply', { id: lays[0].id }, G), 'appliquer'); assert(el2.layout.jb.s === 1.5, 'appliquée'); S.hostAction(el2, 'tpl.ldel', { id: lays[0].id }, G); assert(require('./extras4').hostData(el2).lays.length === 0, 'supprimée'); }
+/* ---- buvette hors ligne : synchro idempotente, conflits, stock ---- */
+{ const eo = S.newEvent('OFF'), Ho = { role: 'host' }, Wo = require('./wallet'); S.hostAction(eo, 'wallet.set', { manual: true, start: 3 }, Ho);
+  const mkp = (id) => { eo.players[id] = { id, name: 'P' + id, jt: 0, wOpen: false, joined: Date.now() }; return eo.players[id]; }; const po = mkp('o1'), pq = mkp('o2');
+  S.hostAction(eo, 'bar.item', { name: 'Bière', price: 3, jt: 1, stock: 4 }, Ho); const it = eo.bar.items[0];
+  S.hostAction(eo, 'wallet.staffAdd', { name: 'Bar', topup: true, create: true }, Ho); const key = eo.wallet.staff[0].key;
+  Wo.barAct(eo, key, 'open', { pid: 'o1' }); Wo.barAct(eo, key, 'open', { pid: 'o2' }); assert(po.jt === 3 && pq.jt === 3, 'portefeuilles ouverts');
+  const ops = [{ cid: 'a1', a: 'sell', d: { pid: 'o1', id: it.id, qty: 1 }, at: 1 }, { cid: 'a2', a: 'sell', d: { pid: 'o1', id: it.id, qty: 2 }, at: 2 }, { cid: 'a3', a: 'sell', d: { pid: 'o1', id: it.id, qty: 1 }, at: 3 }, { cid: 'a4', a: 'topup', d: { pid: 'o2', n: 2 }, at: 4 }];
+  const r1 = Wo.barAct(eo, key, 'sync', { ops }); assert(r1.ok && r1.results.length === 4, 'synchro');
+  assert(po.jt === 0 && it.stock === 1 && pq.jt === 5 && !r1.results[2].ok, 'soldes après synchro ' + po.jt + '/' + it.stock + '/' + pq.jt);
+  assert(r1.results[3].ok, 'recharge ok'); assert(!r1.results[3].err);
+  const r2 = Wo.barAct(eo, key, 'sync', { ops }); assert(r2.results.every((x) => x.dup), 'deuxième envoi = doublons ignorés'); assert(po.jt === 0 && pq.jt === 5 && it.stock === 1, 'aucun double débit');
+  const more = Wo.barAct(eo, key, 'sync', { ops: [{ cid: 'b1', a: 'sell', d: { pid: 'o1', id: it.id, qty: 1 }, at: 5 }] }); assert(!more.results[0].ok && eo.wallet.conflicts.length >= 1, 'vente en trop → conflit signalé'); assert(po.jt === 0, 'pas de solde négatif'); }
+/* ---- mode secours ---- */
+{ const er = S.newEvent('RES'), Hr = { role: 'host' }; S.hostAction(er, 'launchAdhoc', { kind: 'game', key: 'devinequi' }, Hr); const c0 = er.live.cur; if (c0 && c0.st) { c0.st.endsAt = Date.now() + 20000; const e0 = c0.st.endsAt;
+  ok(S.hostAction(er, 'rescue.on', { msg: 'Pause technique' }, Hr), 'secours on'); assert(er.live.rescue.on && er.live.rescue.msg === 'Pause technique', 'message'); er.live.rescue.at -= 5000;
+  const r = S.hostAction(er, 'rescue.off', {}, Hr); assert(r.ok && r.paused >= 5 && !er.live.rescue.on, 'reprise'); assert(c0.st.endsAt - e0 >= 4900, 'chrono décalé de la durée de pause'); } else console.log('(secours : pas de jeu en cours, partie temps ignorée)'); }
+/* ---- mode enfants ---- */
+{ const ek = S.newEvent('KID'), Hk = { role: 'host' }, Wk = require('./wallet'); S.hostAction(ek, 'wallet.set', { manual: true, start: 3 }, Hk); ek.players.k1 = { id: 'k1', name: 'K', jt: 0, joined: Date.now() };
+  S.hostAction(ek, 'bar.item', { name: 'Bière', price: 3, jt: 1, noMinor: true }, Hk); S.hostAction(ek, 'wallet.staffAdd', { name: 'B', topup: true, create: true }, Hk); const kk = ek.wallet.staff[0].key; { const ro = Wk.barAct(ek, kk, 'open', { pid: 'k1' }); S.hostAction(ek, 'wallet.credit', { pid: 'k1', n: 3 }, Hk); assert(ro.ok && ek.players.k1.jt >= 3, 'crédit'); }
+  const idb = ek.bar.items[0].id; { const rs = Wk.barAct(ek, kk, 'sell', { pid: 'k1', id: idb }); assert(rs.ok, 'adulte : vente ok ' + JSON.stringify(rs)); }; S.hostAction(ek, 'kids.set', { on: true }, Hk); assert(Wk.barAct(ek, kk, 'sell', { pid: 'k1', id: idb }).err, 'mode enfants : article interdit refusé');
+  S.hostAction(ek, 'launchAdhoc', { kind: 'game', key: 'actionverite' }, Hk); assert(!ek.live.cur, 'action ou vérité bloqué en mode enfants'); S.hostAction(ek, 'launchAdhoc', { kind: 'game', key: 'vraifaux' }, Hk); assert(ek.live.cur, 'jeu normal ok'); }
+/* ---- cagnotte : dons en jetons ---- */
+{ const ef = S.newEvent('FUND'), Hf = { role: 'host' }; S.hostAction(ef, 'wallet.set', { manual: true, start: 3 }, Hf); ef.players.f1 = { id: 'f1', name: 'Fée', jt: 0, joined: Date.now() }; S.hostAction(ef, 'wallet.credit', { pid: 'f1', n: 3 }, Hf);
+  S.hostAction(ef, 'fund.set', { goal: 10, label: 'Cagnotte', on: true, jt: true, rate: 2 }, Hf);
+  const r = S.playerAction(ef, ef.players.f1, 'fund.give', { n: 2 }); assert(r && !r.err, 'don accepté ' + JSON.stringify(r));
+  assert(ef.players.f1.jt === 1, 'solde débité ' + ef.players.f1.jt); const H = require('./extras6').hostData(ef).fund; assert(H.sum === 4 && H.jtSum === 2, 'cagnotte +4 € ' + JSON.stringify(H));
+  const bad = S.playerAction(ef, ef.players.f1, 'fund.give', { n: 99 }); assert(bad.err, 'solde insuffisant refusé'); S.hostAction(ef, 'fund.set', { goal: 10, label: 'C', on: true, jt: false }, Hf); assert(S.playerAction(ef, ef.players.f1, 'fund.give', { n: 1 }).err, 'dons fermés'); }
+/* ---- souvenir ---- */
+{ const es = S.newEvent('SOUV'), Hs = { role: 'host' }; es.players.s1 = { id: 's1', name: 'Zoé', av: '🦊', token: 't', souv: 'abc12345', score: 7, joined: Date.now() }; es.photos.push({ id: 'ph1', pid: 's1', kind: 'photo' }); es.status = 'ended';
+  const view = S.snapFor ? null : null; const XT = require('./extras'); const rc = XT.recap(es, 's1'); assert(rc && rc.rank === 1, 'recap perso'); }
 console.log('test_extra4 OK'); process.exit(0);

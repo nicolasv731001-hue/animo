@@ -58,7 +58,7 @@ function sync(ev, sf, ops) {
 }
 function barSnap(ev, key) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return null; const b = ev.bar || { items: [] };
-  return { me: sf.name, create: sf.create === undefined ? !!sf.topup : !!sf.create, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), happy: happyPct(ev), orders: ordersFor(ev), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
+  return { kids: !!ev.settings.kids, me: sf.name, create: sf.create === undefined ? !!sf.topup : !!sf.create, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), happy: happyPct(ev), orders: ordersFor(ev), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
     recent: w.log.filter((x) => x.staff).slice(-12).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 
@@ -70,7 +70,7 @@ function orderAdd(ev, p, d) {
   const w = cfg(ev); if (!w.on) return { err: 'Portefeuille désactivé' }; ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; if (ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   const mine = ords(ev).filter((o) => o.pid === p.id && ACTIVE.includes(o.state)); if (mine.length >= 3) return { err: '3 commandes en cours maximum' };
   const b = ev.bar || { items: [] }, lines = []; let total = 0;
-  (Array.isArray(d.items) ? d.items : []).slice(0, 10).forEach((x) => { const it = b.items.find((y) => y.id === x.id), qty = Math.max(1, Math.min(10, Math.round(+x.qty || 1))); if (!it) return; if (it.noMinor && p.minor) return; if (it.stock != null && it.stock < qty) return; const jt = itemJt(it, ev); lines.push({ id: it.id, name: it.name, emoji: it.emoji || '🍹', qty, jt }); total += jt * qty; });
+  (Array.isArray(d.items) ? d.items : []).slice(0, 10).forEach((x) => { const it = b.items.find((y) => y.id === x.id), qty = Math.max(1, Math.min(10, Math.round(+x.qty || 1))); if (!it) return; if (it.noMinor && (p.minor || ev.settings.kids)) return; if (it.stock != null && it.stock < qty) return; const jt = itemJt(it, ev); lines.push({ id: it.id, name: it.name, emoji: it.emoji || '🍹', qty, jt }); total += jt * qty; });
   if (!lines.length) return { err: 'Aucun article disponible dans ta commande' };
   const reserved = mine.reduce((a, o) => a + o.total, 0); if ((p.jt || 0) - reserved < total) return { err: 'Solde insuffisant : ' + (p.jt || 0) + ' jeton(s)' + (reserved ? ' (dont ' + reserved + ' déjà réservés)' : '') + ', il en faut ' + total };
   ords(ev).push({ id: rs(3), pid: p.id, name: p.name, n: p.n, lines, total, state: 'new', t: now() }); if (ords(ev).length > 400) ords(ev).shift(); return { ok: true, msg: 'Commande envoyée au bar 🍹' };
@@ -100,7 +100,7 @@ function barAct(ev, key, a, d) {
   if ((a === 'sell' || a === 'topup') && ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
-    if (it.noMinor && p.minor) return { err: '🔞 Interdit aux mineurs : ' + it.name };
+    if (it.noMinor && (p.minor || ev.settings.kids)) return { err: '🔞 Interdit aux mineurs : ' + it.name };
     const qty = Math.max(1, Math.min(20, Math.round(+d.qty || 1))), cost = itemJt(it, ev) * qty; if (it.stock != null && it.stock < qty) return { err: it.stock <= 0 ? '❌ ' + it.name + ' : épuisé' : 'Plus que ' + it.stock + ' ' + it.name, stock: it.stock }; if (p.jt < cost) return { err: 'Solde insuffisant : ' + p.jt + ' jeton(s), il en faut ' + cost, bal: p.jt };
     if (it.stock != null) it.stock -= qty; p.jt -= cost; const tx = addLog(ev, p, -cost, qty + ' × ' + it.name, 'buvette', it.id, sf.name); b.sales.push({ id: rs(3), tx, t: now(), item: it.id, name: it.name, price: it.price, qty, pay: 'jetons', pid: p.id, jt: cost, by: sf.name }); if (b.sales.length > 5000) b.sales.shift();
     return { ok: true, bal: p.jt, msg: qty + ' × ' + it.name + ' (−' + cost + ')' };

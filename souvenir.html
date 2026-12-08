@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Souvenir</title>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg">
+<style>.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:.6em;text-align:center}.stats b{display:block;font-size:1.8em;color:var(--ac2)}.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(8em,1fr));gap:.5em}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:.6em}.bdg{display:inline-block;margin:.15em;padding:.2em .6em;border-radius:1em;background:rgba(255,255,255,.12)}video,canvas{max-width:100%;border-radius:.8em}</style></head>
+<body class="phone-body"><div class="deco"></div><div style="max-width:44em;margin:0 auto;padding:1em" id="app"><p class="muted">Chargement…</p></div>
+<script src="catalog.js"></script><script src="common.js"></script>
+<script>
+(async function(){
+  const Q=new URLSearchParams(location.search), e=(Q.get('e')||'').toUpperCase(), s=Q.get('s')||'', $=A.$, el=A.el;
+  let R; try{ R=await A.api('/api/souvenir?e='+e+'&s='+encodeURIComponent(s)) }catch(x){ $('#app').innerHTML='<div class="card">'+(x.message||'Souvenir indisponible')+'</div>'; return }
+  A.themeEv&&A.themeEv(R); document.title='Souvenir — '+R.name; const app=$('#app'); app.textContent='';
+  const me=R.me, date=new Date(R.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  app.append(el('h1',null,'🎞️ '+R.name), el('div','muted',date));
+  if(R.bad) app.appendChild(el('div','card','Ce lien personnel n\'est pas valide : tu vois le souvenir de toute la soirée.'));
+  if(me){ const c=el('div','card'); c.appendChild(el('h2',null,me.av+' '+me.name)); const st=el('div','stats'); [[me.rank+'/'+me.of,'classement'],[me.score,'points'],[me.games,'jeux joués'],[me.wins,'victoires']].forEach(([n,l])=>{const d=el('div'); d.append(el('b',null,String(n)),el('span','small muted',l)); st.appendChild(d)}); c.appendChild(st); if((me.badges||[]).length){ const b=el('div'); b.style.marginTop='.6em'; me.badges.forEach(x=>b.appendChild(el('span','bdg',typeof x==='string'?x:(x.label||x.name||'')))); c.appendChild(b) } app.appendChild(c) }
+  if(R.ranking.length){ const c=el('div','card'); c.appendChild(el('h3',null,'🏆 Le podium')); R.ranking.slice(0,3).forEach(r=>{const d=el('div'); d.textContent=['🥇','🥈','🥉'][r.rank-1]+' '+r.av+' '+r.name+' — '+r.score+' pts'; c.appendChild(d)}); app.appendChild(c) }
+  /* ---------- vidéo-souvenir ---------- */
+  const vc=el('div','card'); vc.appendChild(el('h3',null,'🎬 Vidéo-souvenir')); const info=el('div','small muted','Générée sur ton téléphone avec les photos de la soirée (≈ '+Math.round(8+Math.min(R.photos.length,24)*2.5)+' s). Aucune donnée n\'est envoyée.'); vc.appendChild(info);
+  const btn=el('button','btn block','🎬 Créer ma vidéo'); vc.appendChild(btn); const out=el('div'); vc.appendChild(out); app.appendChild(vc);
+  const load=(id)=>new Promise(ok=>{ const im=new Image(); im.crossOrigin='anonymous'; im.onload=()=>ok(im); im.onerror=()=>ok(null); im.src='/m/'+id });
+  btn.onclick=async()=>{
+    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){ info.textContent='Ce navigateur ne sait pas créer de vidéo. Essaie Chrome ou Safari récent, ou enregistre les photos ci-dessous.'; return }
+    btn.disabled=true; btn.textContent='Préparation des photos…'; out.textContent='';
+    const ids=(me&&me.mine&&me.mine.length?me.mine.slice(-8).concat(R.photos.filter(x=>!me.mine.includes(x))):R.photos).slice(0,24); const imgs=(await Promise.all(ids.map(load))).filter(Boolean);
+    const W=1280,H=720, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d');
+    const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||''; const stream=cv.captureStream(30);
+    let ac=null; try{ ac=new (window.AudioContext||window.webkitAudioContext)(); const dst=ac.createMediaStreamDestination(); const mg=ac.createGain(); mg.gain.value=.07; mg.connect(dst); [[261.6,329.6,392],[220,261.6,329.6],[174.6,220,261.6],[196,246.9,293.7]].forEach((ch,i)=>ch.forEach(f=>{ const o=ac.createOscillator(); o.type='sine'; o.frequency.value=f; const gg=ac.createGain(); gg.gain.setValueAtTime(0,ac.currentTime+i*4); gg.gain.linearRampToValueAtTime(1,ac.currentTime+i*4+1); gg.gain.linearRampToValueAtTime(0,ac.currentTime+i*4+3.9); o.connect(gg); gg.connect(mg); o.start(ac.currentTime+i*4); o.stop(ac.currentTime+i*4+4) })); dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t)) }catch(x){ ac=null }
+    const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3e6}:{}), chunks=[]; rec.ondataavailable=ev=>ev.data.size&&chunks.push(ev.data);
+    const grad=(a,b)=>{ const x=g.createLinearGradient(0,0,W,H); x.addColorStop(0,a); x.addColorStop(1,b); g.fillStyle=x; g.fillRect(0,0,W,H) };
+    const txt=(t,y,sz,col)=>{ g.fillStyle=col||'#fff'; g.font='800 '+sz+'px system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,W/2,y,W-120) };
+    const cards=[ ()=>{ grad('#1e1b4b','#7c3aed'); txt(R.name,H/2-30,84); txt(date,H/2+60,36,'#ddd') } ];
+    if(me) cards.push(()=>{ grad('#0f172a','#be185d'); txt(me.av+' '+me.name,170,72); txt('#'+me.rank+' sur '+me.of,320,120,'#fde047'); txt(me.score+' points · '+me.games+' jeux · '+me.wins+' victoires',470,44); txt((me.badges||[]).slice(0,3).map(x=>typeof x==='string'?x:(x.label||x.name||'')).join('   '),580,38,'#ddd') });
+    if(R.ranking.length) cards.push(()=>{ grad('#052e16','#0ea5e9'); txt('🏆 Le podium',120,70); R.ranking.slice(0,3).forEach((r,i)=>txt(['🥇','🥈','🥉'][i]+' '+r.name+' — '+r.score+' pts',280+i*130,58)) });
+    const total=cards.length*3.5+imgs.length*2.5+3.5; let t0=null; rec.start(250); btn.textContent='Création en cours…';
+    const draw=(ts)=>{ if(t0==null)t0=ts; let t=(ts-t0)/1000; if(t>=total){ rec.stop(); return }
+      let k=t; const ci=Math.floor(k/3.5);
+      if(ci<cards.length) cards[ci]();
+      else { k-=cards.length*3.5; const ii=Math.floor(k/2.5); if(ii<imgs.length){ const im=imgs[ii], f=(k%2.5)/2.5; g.fillStyle='#000'; g.fillRect(0,0,W,H); const sc=Math.min(W/im.width,H/im.height)*(1+.06*f), w=im.width*sc,h=im.height*sc; g.globalAlpha=Math.min(1,f*5,(1-f)*5+.2); g.drawImage(im,(W-w)/2,(H-h)/2,w,h); g.globalAlpha=1 }
+        else { grad('#1e1b4b','#7c3aed'); txt('Merci d\'être venu(e) !',H/2-20,80); txt('🎉 '+R.name,H/2+80,40,'#ddd') } }
+      requestAnimationFrame(draw) };
+    rec.onstop=()=>{ try{ac&&ac.close()}catch(x){} const blob=new Blob(chunks,{type:mime||'video/webm'}), url=URL.createObjectURL(blob), ext=/mp4/.test(mime)?'mp4':'webm'; out.textContent=''; const v=el('video'); v.src=url; v.controls=true; v.playsInline=true; const a=el('a','btn block','⬇️ Télécharger la vidéo'); a.href=url; a.download='souvenir-'+(me?me.name:R.name).replace(/[^\w-]+/g,'_')+'.'+ext; out.append(v,a); btn.disabled=false; btn.textContent='🔁 Refaire la vidéo' };
+    requestAnimationFrame(draw)
+  };
+  if(R.photos.length){ const c=el('div','card'); c.appendChild(el('h3',null,'📸 Les photos ('+R.photos.length+')')); const gd=el('div','ph'); R.photos.forEach(id=>{const a=el('a'); a.href='/m/'+id; a.target='_blank'; const im=el('img'); im.src='/m/'+id; im.loading='lazy'; a.appendChild(im); gd.appendChild(a)}); c.appendChild(gd); app.appendChild(c) }
+  app.appendChild(el('p','small muted','Garde ce lien : tes photos et ta vidéo y restent accessibles.'));
+})();
+</script></body></html>

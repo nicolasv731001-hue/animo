@@ -347,6 +347,7 @@
         rz.onpointermove = (m) => { const w = Math.max(14, Math.min(100, (m.clientX - r0.left) / cw * 100)), h = Math.max(60, Math.round(m.clientY - r0.top)); n.style.width = Math.round(w * 10) / 10 + '%'; n.style.height = h + 'px'; n.style.overflow = 'auto'; fit(); };
         rz.onpointerup = () => { rz.onpointermove = null; rz.onpointerup = null; window._holdPaint = 0; const c = M[n._tk] || {}; M[n._tk] = Object.assign(c, { w: parseFloat(n.style.width), h: parseInt(n.style.height, 10) }); freeze(); M[n._tk].h = parseInt(n.style.height, 10); saveT(tab, M); fit(); }; };
       n.prepend(mv); n.append(rz);
+      { const hd = n.querySelector(':scope > h3'); if (hd) { hd.style.cursor = 'grab'; hd.style.touchAction = 'none'; hd.onpointerdown = (e) => mv.onpointerdown(e); hd.onclick = (e) => e.stopPropagation(); } }
       }
       if (M[t.key]) { put(n); n._placed = true; stored++; }
     };
