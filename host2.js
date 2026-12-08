@@ -30,11 +30,12 @@
   /* ---------- éditeur de champs (manches / réglages) ---------- */
   function fieldNode(f, obj, redraw) {
     const v = obj[f.k]; let n;
-    if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; n.oninput = () => { obj[f.k] = n.value; }; }
-    else if (f.t === 'area') { n = el('textarea'); n.rows = 6; n.value = v || ''; n.oninput = () => { obj[f.k] = n.value; }; }
+    if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
+    else if (f.t === 'area') { n = el('textarea'); n.rows = 5; n.value = Array.isArray(v) ? v.join('\n') : (v || ''); if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
     else if (f.t === 'list') { n = el('textarea'); n.rows = Math.min(8, Math.max(3, (v || []).length + 1)); n.value = (v || []).join('\n'); n.oninput = () => { obj[f.k] = n.value.split('\n').map((x) => x.trim()).filter(Boolean); if (redraw && f.k === 'opts') redraw(); }; if (redraw && f.k === 'opts') n.onchange = redraw; }
     else if (f.t === 'num') { n = el('input'); n.type = 'number'; n.step = 'any'; n.value = v == null ? (f.d != null ? f.d : '') : v; n.oninput = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
-    else if (f.t === 'bool') { n = el('input'); n.type = 'checkbox'; n.style.width = 'auto'; n.checked = v == null ? !!f.d : !!v; n.onchange = () => { obj[f.k] = n.checked; }; }
+    else if (f.t === 'bool') { n = el('input'); n.type = 'checkbox'; n.style.width = 'auto'; n.style.transform = 'scale(1.5)'; n.style.margin = '.4em'; const g = () => (v == null ? !!f.d : !!v); n.checked = f.inv ? !g() : g(); n.onchange = () => { obj[f.k] = f.inv ? !n.checked : n.checked; }; }
+    else if (f.t === 'chips') { n = el('div', 'chips'); n.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5em'; const cur = v == null ? f.v[0] : v; if (v == null) obj[f.k] = cur; f.v.forEach((val, i) => { const b = el('button', 'ghost'); b.type = 'button'; b.style.cssText = 'flex:1 1 9em;text-align:center;padding:.7em .5em;border-radius:.8em;line-height:1.3;' + (val === cur ? 'outline:3px solid #22c55e;background:#14532d' : ''); b.append(el('div', null, f.o[i]), el('small', null, (f.ds || [])[i] || '')); b.onclick = () => { obj[f.k] = val; if (redraw) redraw(); }; n.appendChild(b); }); }
     else if (f.t === 'sel') { n = el('select'); f.o.forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); const cur = f.v ? f.v.indexOf(v) : v; n.value = cur >= 0 && cur != null ? cur : 0; if (v == null) obj[f.k] = f.v ? f.v[0] : 0; n.onchange = () => { obj[f.k] = f.v ? f.v[+n.value] : +n.value; }; }
     else if (f.t === 'pick') { n = el('select'); (obj[f.of] || []).forEach((l, i) => { const o = el('option', null, l); o.value = i; n.appendChild(o); }); if (f.opt) { const o = el('option', null, '— au choix de l\'animateur —'); o.value = ''; n.insertBefore(o, n.firstChild); } n.value = v == null ? (f.opt ? '' : 0) : v; if (v == null && !f.opt) obj[f.k] = 0; n.onchange = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
     else if (f.t === 'img' || f.t === 'audio') {
@@ -43,7 +44,7 @@
         n.appendChild(filePick(obj[f.k] ? 'Changer' : (f.t === 'img' ? '🖼 Choisir une image' : '🎵 Choisir un fichier audio'), f.t === 'img' ? 'image/*' : 'audio/*', async (file) => { const r = f.t === 'img' ? await uploadImg(file) : await A.upload(file, { kind: 'host', e: CODE() }); obj[f.k] = r.src; show(); })); };
       show();
     } else n = el('input');
-    return field(f.l + (f.opt ? ' (facultatif)' : ''), n);
+    const fl = field(f.l + (f.opt ? ' (facultatif)' : ''), n); if (f.help) { const hp = el('small', null, f.help); hp.style.cssText = 'display:block;opacity:.75;margin:.2em 0 .5em'; fl.appendChild(hp); } return fl;
   }
   /* ---------- import CSV (tableur) ---------- */
   function parseCSV(txt) {
@@ -77,9 +78,10 @@
       const box = el('div', 'edmain'), bar = el('div', 'edbar'), wrap = el('div', 'edwrap'); let redrawAll = null;
       box.append(field('Titre affiché', Object.assign(input('t' + it.id, '', { v: it.title }), { oninput() { it.title = this.value; } })));
       { const em = Object.assign(input('em' + it.id, '', { v: (it.cfg && it.cfg.emoji) || '' }), { oninput() { it.cfg = it.cfg || {}; if (this.value.trim()) it.cfg.emoji = this.value.trim().slice(0, 8); else delete it.cfg.emoji; } }); em.placeholder = def.emoji + ' (par défaut)'; em.style.maxWidth = '7em';
-        const qk = el('div', 'btnrow'); ['🔮', '🎤', '💬', '🎯', '🎁', '📖', '💡', '🎉', '❓', '🌟', '🧠', '🎬', '🏆', '🍹', '❤️', '😂', '🔥', '👀', '✨', '🎲'].forEach((e) => qk.appendChild(btn(e, () => { em.value = e; em.oninput(); }, 'ghost sm')));
-        box.append(field('Emoji de l\'animation (choisis ou tape le tien)', em), qk); }
-      const cf = (def.cfgf || []); if (cf.length) { const c = el('div', 'edit'); c.append(el('h3', null, 'Réglages')); cf.forEach((f) => c.appendChild(fieldNode(f, it.cfg))); box.appendChild(c); }
+        const qk = el('div'), top = ['🔮', '🎤', '💬', '🎯', '🎁', '📖', '💡', '🎉', '❓', '🌟', '🧠', '🎬', '🏆', '🍹', '❤️', '😂', '🔥', '👀', '✨', '🎲', '🧙', '🕵️', '📸', '🎭'], cats = [{ id: 'top', name: '⭐ Favoris', e: top }].concat(C.EMOJI_CATS.map((c) => ({ id: c.id, name: c.name, e: c.list || c.e || c.emojis || [] }))), grid = el('div', 'btnrow'), tb = el('div', 'btnrow');
+        const pick = (e) => { em.value = e; em.oninput(); }, showCat = (c) => { grid.textContent = ''; grid.style.cssText = 'max-height:11em;overflow:auto'; c.e.forEach((e) => grid.appendChild(btn(e, () => pick(e), 'ghost sm'))); }; cats.forEach((c) => tb.appendChild(btn(c.name, () => showCat(c), 'ghost sm'))); showCat(cats[0]); qk.append(tb, grid);
+        em.style.maxWidth = '100%'; box.append(field('Emoji de l\'animation (choisis un emoji ci-dessous ou tape le tien)', em), qk); }
+      const cf = (def.cfgf || []); if (cf.length) { const c = el('div', 'edit'), body = el('div'); c.append(el('h3', null, def.guest ? '🛠 Configure ton animation' : 'Réglages'), body); const draw = () => { body.textContent = ''; let adv = null; cf.forEach((f) => { if (f.when && !f.when(it.cfg)) return; const nd = fieldNode(f, it.cfg, draw); if (f.adv) { if (!adv) { adv = el('details'); adv.style.marginTop = '.8em'; adv.appendChild(el('summary', null, '⚙️ Options avancées')); body.appendChild(adv); } adv.appendChild(nd); } else body.appendChild(nd); }); }; draw(); box.appendChild(c); }
       if (schema.length) {
         const rw = el('div'); const draw = () => {
           rw.textContent = ''; rw.append(el('h3', null, 'Contenu (' + it.rounds.length + ')'));
