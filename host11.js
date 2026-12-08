@@ -3,7 +3,7 @@
   'use strict';
   const { H, el, btn, check, sect, row } = window._H;
   const V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE;
-  const HS = () => (SNAP() || {}).host || {}, ST = () => HS().settings || {};
+  const HS = () => (SNAP() || {}).host || {}, X6 = () => HS().x6 || {}, ST = () => HS().settings || {};
   const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
   const safe = (t) => String(t || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'x';
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' };
@@ -162,5 +162,40 @@
     return sect('🎉 Happy hour & menu à l\'écran', box);
   }
   (window._barCards = window._barCards || []).push(happyCard);
+  /* ----- 📱 Liens & QR codes : toutes les pages à ouvrir sur un autre appareil ----- */
+  const ORG = () => location.origin;
+  function qrModal(title, url, desc) {
+    window._H.modal(title, (b) => {
+      const q = el('div'); q.style.cssText = 'width:min(300px,80vw);background:#fff;padding:10px;border-radius:.6em;margin:.4em auto'; A.qr(q, url);
+      b.append(q, el('div', 'center small muted', desc || 'Scanne avec l\'appareil photo du téléphone ou de la tablette.'), el('code', 'center', url.replace(ORG(), '')), row(btn('📋 Copier le lien', () => window._H.copy(url), 'ghost sm'), btn('↗ Ouvrir', () => window.open(url, '_blank'), 'ghost sm')));
+    });
+  }
+  function linksModal() {
+    const c = CODE(), E = '?e=' + c, L = [
+      ['👥 Invités', '/play.html' + E, 'Le QR des invités : ils rejoignent la soirée.'],
+      ['📺 Écran projeté', '/screen.html' + E, 'À ouvrir sur le PC / la TV branchée au projecteur.'],
+      ['🎛 Télécommande tablette', '/remote.html' + E, 'Gros boutons : suivant, arrêter, emojis, message (connecte-toi d\'abord).'],
+      ['📱 Pilotage complet sur téléphone', '/host.html' + E + '&tab=jj', 'L\'espace animateur pour circuler dans la salle (connecte-toi avec ton compte).'],
+      ['🏆 Page publique (tournoi)', '/t.html' + E, 'Classements, matchs et résultats en lecture seule, sans connexion.'],
+      ['🎟 Billetterie / rejoindre avec un ticket', '/ticket.html' + E, 'Pour récupérer son billet ou se réinscrire.'],
+      ['📝 Inscriptions des équipes', '/reg.html' + E, 'Les équipes s\'inscrivent elles-mêmes.'],
+      ['📸 Récap de la soirée', '/recap.html' + E, 'Classement, photos, livre d\'or et chiffres.']];
+    window._H.modal('📱 Liens & QR codes', (b) => {
+      b.append(el('div', 'small muted', 'Scanne le QR code avec l\'autre appareil : plus besoin de recopier une adresse. Les accès personnels (buvette, arbitres, co-animateurs) ont leur QR dans leur section.'));
+      const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.7em;margin-top:.6em';
+      L.forEach(([t, p, d]) => { const url = ORG() + p, card = el('div', 'card'), q = el('div'); q.style.cssText = 'width:150px;background:#fff;padding:6px;border-radius:.5em;margin:.3em auto;cursor:zoom-in'; A.qr(q, url); q.onclick = () => qrModal(t, url, d);
+        card.append(el('b', null, t), q, el('div', 'small muted', d), row(btn('📋', () => window._H.copy(url), 'ghost sm'), btn('🔍 Agrandir', () => qrModal(t, url, d), 'ghost sm'))); g.appendChild(card); });
+      b.appendChild(g);
+    });
+  }
+  function qrHeaderBtn() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || !isHost() || b.querySelector('.qrbtn')) return; const u = btn('📱 QR', linksModal, 'ghost sm'); u.classList.add('qrbtn'); u.title = 'Liens et QR codes de toutes les pages (écran, télécommande, invités…)'; b.insertBefore(u, b.querySelector('.undobtn') || b.querySelector('.hlchip') || b.querySelector('.chip') || null); }
+  // petit bouton « QR » à côté de chaque adresse affichée dans l'espace animateur
+  function inlineQr() {
+    document.querySelectorAll('.hostpage code').forEach((cd) => {
+      if (cd.dataset.qrd) return; const t = (cd.textContent || '').trim(); if (!/^(https?:\/\/[^\s]+|\/[\w\-]+\.html\?[^\s]+)$/.test(t)) return;
+      cd.dataset.qrd = 1; const url = t.startsWith('/') ? ORG() + t : t; const x = btn('📱 QR', () => qrModal('QR code', url), 'ghost sm'); x.style.marginLeft = '.4em'; cd.after(x);
+    });
+  }
+  setInterval(() => { qrHeaderBtn(); inlineQr(); }, 1500);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();

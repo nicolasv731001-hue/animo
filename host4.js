@@ -13,7 +13,7 @@
 
   V.sport = (root) => {
     const tabs = el('div', 'tabbar'); [['tour', '🏆 Tournoi'], ['boards', '📟 Tableaux de marque'], ['poll', '📊 Sondages'], ['rank', '🏅 Classements'], ['acces', '🔑 Accès & inscriptions']].forEach(([k, l]) => { const b = el('button', k === stab() ? 'on' : '', l); b.onclick = () => { D.stab = k; repaint(); }; tabs.appendChild(b); });
-    /* sous-onglets déplacés dans la barre du haut */ root.appendChild(tabs); tabs.style.display = 'none'; ({ tour: drawTour, boards: drawBoards, poll: drawPoll, rank: drawRank, acces: drawAcces })[stab()](root);
+    /* sous-onglets déplacés dans la barre du haut */ ({ tour: drawTour, boards: drawBoards, poll: drawPoll, rank: drawRank, acces: drawAcces })[stab()](root);
   };
 
   /* ================= TOURNOI ================= */

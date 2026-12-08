@@ -225,3 +225,11 @@ Jeux pilotés par l'animateur (aucune table à gérer), joués avec les **jetons
 - **Soirée prête à l'emploi « Soirée casino »** (Création d'une soirée) : programme, 30 jetons offerts à l'arrivée, carte de la buvette en jetons, billets de tombola.
 - La mise maximale par pari se règle sur chaque jeu. Caisse : crédite les jetons depuis Buvette › Jetons (ou « crédit pour tous »).
 - Correctif : la sauvegarde manuelle (Préparer › Sécurité) échouait sur un identifiant manquant ; et `test_extra4.js` exécute désormais tous ses blocs.
+
+## QR codes partout
+- Bouton **📱 QR** dans le bandeau du haut : liens et QR de toutes les pages (invités, écran projeté, télécommande tablette, pilotage complet sur téléphone, page publique du tournoi, billetterie, inscriptions des équipes, récap). Clic sur un QR = agrandi, avec copier / ouvrir.
+- Chaque adresse affichée dans l'espace animateur (télécommande, page publique, etc.) a maintenant son petit bouton **📱 QR** à côté.
+
+## Correctifs
+- Les sous-onglets de Préparer (Réglages, Équipes, Outils, Sécurité…) ne réagissaient plus : une variable manquait dans la checklist. Corrigé (tous les sous-onglets testés, aucune erreur).
+- Sport : la 2e ligne d'onglets en double (Tournoi / Tableaux de marque / …) est supprimée ; il ne reste que la barre du haut.
