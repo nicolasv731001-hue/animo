@@ -275,3 +275,12 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 **Bandeaux** : le texte défilant a un champ « Durée d'un passage (s) » (0 = automatique) ; les sponsors ont un réglage « Logos fixes / Bandeau qui défile en continu » avec la durée d'un tour et le rythme de changement (onglet Préparer → Programme → Sponsors). **Correctif emojis** : les identifiants d'emojis ne repartent plus de zéro quand un jeu démarre (les pluies d'emojis envoyées après un jeu étaient ignorées par l'écran déjà ouvert).
 
 **Aperçu de l'écran** : la carte « Aperçu de l'écran géant » (onglet Direct) affiche maintenant le vrai écran projeté en réduction (jeu, emojis, texte défilant, sponsors), comme l'aperçu flottant. Le message « Clique pour activer le son » n'apparaît plus dans les aperçus.
+
+## ⏰ Planning calculé + moments libres
+- **Durées calculées** : pour chaque jeu à manches (quiz, etc.), Animo calcule la durée = (nombre de questions × temps par question) + (pauses entre questions) + intro/fin, et le détail s'affiche sous chaque ligne (ex. « 15 manches × 20 s + 15 pauses de 10 s ≈ 7 min 46 »). Le bandeau du planning donne **début → fin prévue** et la durée totale. Tu peux forcer une durée à la main (par pas de 0,5 min) ; ↺ remet le calcul automatique.
+- **Pause entre deux manches** : champ réglable dans chaque jeu (soirée automatique), 6 s par défaut.
+- **Moments libres** (🎧 DJ, 💃 danse, 🎤 discours…) : « Ajouter un moment libre » dans le planning (emoji, message, durée). L'écran affiche le message avec un décompte ; en soirée automatique, la suite démarre toute seule à la fin du créneau (+5 min possible en direct).
+
+**Sponsors (logos fixes)** : le logo, le nom et le texte du sponsor s'affichent ensemble (3 sponsors à la fois).
+
+**Précision à la seconde** : plus aucun arrondi dans le planning — horaires affichés en hh:mm:ss (19:00:00 → 19:07:46), durées saisies en minutes:secondes (7:46) ou en minutes ; ↺ remet le calcul automatique.

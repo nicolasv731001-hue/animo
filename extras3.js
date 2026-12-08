@@ -45,6 +45,7 @@ function teamTick(ev, t) {
 }
 /* ---------- Missions secrètes ---------- */
 const MISSIONS = ['Fais danser le DJ ou l\'animateur', 'Fais rire trois personnes différentes', 'Fais une photo de groupe avec 5 invités', 'Apprends le prénom de 5 personnes que tu ne connais pas', 'Fais trinquer toute une table', 'Chante deux lignes d\'une chanson devant quelqu\'un', 'Invente un toast et dis-le à voix haute', 'Fais un compliment sincère à 3 invités', 'Danse 30 secondes sans musique', 'Imite un invité sans qu\'il le sache, puis dis-lui', 'Fais applaudir la salle', 'Trouve quelqu\'un né le même mois que toi', 'Offre un verre d\'eau ou un snack à un inconnu', 'Fais un selfie avec l\'animateur', 'Raconte une blague à quelqu\'un qui ne te connaît pas'];
+const DEFAULT_MISSIONS = ['Fais boire quelqu\'un sans qu\'il comprenne pourquoi 🍹', 'Trinque avec 3 personnes différentes 🥂', 'Fais rire quelqu\'un avec une blague', 'Prends un selfie avec un inconnu 🤳', 'Fais danser quelqu\'un qui ne danse pas 💃', 'Fais un compliment sincère à 3 personnes', 'Fais dire « banane » à quelqu\'un dans une conversation 🍌', 'Fais un câlin à l\'animateur 🤗', 'Chante deux phrases d\'une chanson devant quelqu\'un 🎤', 'Retrouve quelqu\'un qui porte la même couleur que toi', 'Fais deviner un film en mimant, sans parler 🎬', 'Offre un verre d\'eau à quelqu\'un 💧'];
 function missionSet(ev, list) {
   const m = ev.missions || (ev.missions = { list: [], assign: {} }); m.list = (Array.isArray(list) ? list : []).slice(0, 60).map((x) => ({ id: String(x.id || X.rid(2)).slice(0, 8), text: clean(x.text, 120), pts: Math.max(0, Math.min(500, Math.round(+x.pts || 20))) })).filter((x) => x.text); return { ok: true };
 }
@@ -88,6 +89,9 @@ function host(ev, a, d) {
   if (a === 'team.present') { teamPresent(ev); return { ok: true }; }
   if (a === 'mission.set') return missionSet(ev, d.list);
   if (a === 'mission.assign') return missionAssign(ev, !!d.reset);
+  if (a === 'mission.quick') { // bouton rapide : missions par défaut si besoin, une mission secrète neuve à chaque invité, annonce sur l'écran
+    const m = ev.missions || (ev.missions = { list: [], assign: {} }); if (!m.list.length) missionSet(ev, DEFAULT_MISSIONS.map((t) => ({ text: t, pts: 20 })));
+    const r = missionAssign(ev, true); if (r.err) return r; ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Missions secrètes envoyées ! Regarde ton téléphone… et ne dis rien 🤫', style: 'party', to: 'all', until: Date.now() + 8000 }; return r; }
   if (a === 'mission.ok' || a === 'mission.no') { const m = ev.missions; const as = m && m.assign[d.pid]; if (!as) return { err: 'Inconnu' }; const df = m.list.find((x) => x.id === as.mid); if (a === 'mission.ok') { as.state = 'done'; if (df) L.award(ev, null, d.pid, df.pts, 'mission'); L.fx(ev, 'tada'); } else as.state = 'open'; return { ok: true }; }
   if (a === 'draw.start') return drawStart(ev);
   if (a === 'draw.stop') { ev._draw = null; ev.live.lobby = 'join'; return { ok: true }; }

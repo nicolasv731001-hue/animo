@@ -226,7 +226,7 @@ function revealQuick(ev, st) {
 // =============== ENCHÈRES ===============
 const prizesOf = (ev) => (ev.prizes || []).filter((p) => p.kind !== 'loto');
 function lotsOf(ev, st) {
-  const fromCfg = (st.cfg.lots || []).map((s) => { const m = String(s).split('|'); return { name: m[0].trim(), start: parseInt(m[1], 10) || +st.cfg.start || 5 }; }).filter((x) => x.name);
+  const fromCfg = (st.cfg.lots || []).map((s) => { const m = String(s).split(/[|;]/); return { name: m[0].trim(), start: parseInt(m[1], 10) || +st.cfg.start || 5 }; }).filter((x) => x.name);
   if (fromCfg.length) return fromCfg;
   return prizesOf(ev).map((p, i) => ({ name: p.name || 'Lot ' + (i + 1), img: p.img || '', start: +st.cfg.start || 5 }));
 }

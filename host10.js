@@ -75,10 +75,10 @@
   function navyCard() {
     const x = X6(), N = x.navy, n = nTeams(), box = el('div');
     if (N) {
-      box.appendChild(el('div', 'card', '⚓ ' + N.A.n + ' (' + N.A.left + ' bateaux) vs ' + N.B.n + ' (' + N.B.left + ' bateaux) — ' + (N.state === 'end' ? '🏆 ' + tn(N.winner) + ' gagne' : 'tour de ' + N.turnName) + (N.last ? ' · ' + N.last : '')));
-      box.appendChild(row(btn('🔫 Tirer maintenant (case la plus votée)', () => act('navy.fire'), 'ok'), lobbyBtn('navy', '📺 Afficher la bataille'), btn('⏹ Arrêter', () => act('navy.stop'), 'ghost sm')));
+      box.appendChild(el('div', 'card', '⚓ ' + N.A.n + ' (' + N.A.left + ' bateaux) vs ' + N.B.n + ' (' + N.B.left + ' bateaux) — ' + (N.state === 'place' ? '🧭 placement : ' + N.A.n + (N.ready.A ? ' ✅ prête' : ' ⏳') + ' · ' + N.B.n + (N.ready.B ? ' ✅ prête' : ' ⏳') : N.state === 'end' ? '🏆 ' + tn(N.winner) + ' gagne' : 'tour de ' + N.turnName) + (N.last ? ' · ' + N.last : '')));
+      box.appendChild(row(N.state === 'place' ? btn('▶ Lancer la partie maintenant', () => act('navy.go'), 'ok') : btn('🔫 Tirer maintenant (case la plus votée)', () => act('navy.fire'), 'ok'), lobbyBtn('navy', '📺 Afficher la bataille'), btn('⏹ Arrêter', () => act('navy.stop'), 'ghost sm')));
     } else if (n < 2) box.appendChild(el('div', 'small muted', 'Active au moins 2 équipes (bloc « Équipes ») pour lancer une bataille navale.'));
-    else { const a = select('n6a', teamOpts(), { v: '0' }), b = select('n6b', teamOpts(), { v: '1' }), s = input('n6s', 'Secondes par tour', { type: 'number', min: 8, max: 90, v: 20 }); box.appendChild(row(a, el('b', null, 'VS'), b, s, btn('⚓ Lancer', () => act('navy.start', { a: a.value, b: b.value, secs: s.value }), 'ok'))); box.appendChild(el('div', 'small muted', 'Chaque équipe a 5 bateaux cachés sur une grille 8×8. À chaque tour, les joueurs de l\'équipe votent une case sur leur téléphone ; la plus votée est tirée. Touché = on rejoue. Le premier qui coule toute la flotte adverse gagne des points pour toute son équipe.')); }
+    else { const a = select('n6a', teamOpts(), { v: '0' }), b = select('n6b', teamOpts(), { v: '1' }), s = input('n6s', 'Secondes par tour', { type: 'number', min: 8, max: 90, v: 20 }), sz = input('n6z', 'Taille', { type: 'number', min: 4, max: 10, v: 8 }), fl = input('n6f', 'Bateaux', { v: '4,3,3,2,2' }); fl.style.maxWidth = '10em'; box.appendChild(row(a, el('b', null, 'VS'), b)); box.appendChild(row(el('span', 'small', '⏱ Secondes par tour :'), s, el('span', 'small', '🗺 Taille de la grille (4 à 10) :'), sz)); box.appendChild(row(el('span', 'small', '🚢 Longueur des bateaux (ex. 3,2,2 = 3 bateaux) :'), fl, btn('⚓ Lancer', () => act('navy.start', { a: a.value, b: b.value, secs: s.value, size: sz.value, fleet: fl.value }), 'ok'))); box.appendChild(el('div', 'small muted', 'Chaque équipe place elle-même ses 5 bateaux sur une grille 8×8 (sur les téléphones, tu choisis la taille de la grille et le nombre de bateaux), puis valide : la partie démarre quand les deux équipes sont prêtes (ou quand tu lances). À chaque tour, les joueurs de l\'équipe votent une case sur leur téléphone ; la plus votée est tirée. Touché = on rejoue. Le premier qui coule toute la flotte adverse gagne des points pour toute son équipe.')); }
     return sect('⚓ Bataille navale par équipes', box);
   }
 
@@ -135,7 +135,8 @@
   /* ----- cagnotte ----- */
   function fundCard() {
     const F = X6().fund || {}, box = el('div'), g = input('f6g', 'Objectif en €', { type: 'number', v: F.goal || 1000 }), l = input('f6l', 'Libellé', { v: F.label || 'Notre objectif' });
-    box.appendChild(row(g, l, check('f6b', 'Jauge en bandeau sur l\'écran', { v: F.band !== false }), btn('💾 Enregistrer', () => act('fund.set', { goal: g.value, label: l.value, on: true, band: D.f6b !== false }), 'ok')));
+    const r6 = input('f6r', 'Valeur d\'1 jeton (€)', { type: 'number', v: F.rate || 1 }); box.appendChild(row(r6, check('f6j', '🪙 Les invités peuvent donner leurs jetons du portefeuille (« Mon portefeuille » → don direct dans la cagnotte)', { v: !!F.jt })));
+    box.appendChild(row(g, l, check('f6b', 'Jauge en bandeau sur l\'écran', { v: F.band !== false }), btn('💾 Enregistrer', () => act('fund.set', { goal: g.value, label: l.value, on: true, band: D.f6b !== false, jt: D.f6j === undefined ? !!F.jt : !!D.f6j, rate: r6.value }), 'ok')));
     box.appendChild(el('div', null, '💶 ' + (F.sum || 0) + ' € / ' + (F.goal || 0) + ' €'));
     const am = input('f6a', 'Montant €', { type: 'number', step: '0.5' }), no = input('f6nt', 'Note (don, tombola…)'); box.appendChild(row(am, no, check('f6an', 'Annoncer à l\'écran', { v: false }), btn('➕ Ajouter', async () => { const r = await act('fund.add', { amt: am.value, note: no.value, announce: !!D.f6an }); if (r && r.ok) { D.f6a = ''; D.f6nt = ''; am.value = ''; no.value = ''; } }, 'ok'), lobbyBtn('fund', '📺 Grande jauge')));
     (F.entries || []).slice(0, 6).forEach((e) => box.appendChild(row(el('span', 'small', '+' + e.amt + ' € ' + (e.note || '')), btn('✕', () => act('fund.del', { id: e.id }), 'ghost sm'))));
@@ -312,7 +313,7 @@
   function tileGrid(root, tiles, tab) {
     if (root._tob) { root._tob.disconnect(); root._tob = null; }
     const M = loadT(tab), cv = el('div', 'tcanvas' + (tilesOpen ? ' open' : '')), bar = el('div', 'tbar'), warn = el('div', 'twarns');
-    const lockBtn = Object.assign(btn(tilesOpen ? '🔒 Verrouiller la disposition' : '🔓', () => {
+    const lockBtn = Object.assign(btn(tilesOpen ? '🔒 Verrouiller la disposition' : '🔓 Déplacer / redimensionner les tuiles', () => {
       if (tilesOpen) { const w = problems(); if (w.length && !confirm('⚠️ ' + w.length + ' problème(s) :\n\n' + w.join('\n') + '\n\nVerrouiller quand même ?')) return; }
       tilesOpen = !tilesOpen; window._H.paint(true); }, tilesOpen ? 'ok sm' : 'ghost sm'), { title: 'Déverrouiller pour placer / redimensionner les tuiles' });
     bar.append(lockBtn); bar.classList.toggle('tlocked', !tilesOpen);
@@ -367,7 +368,9 @@
     const RIGHT = /^(📋 Programme|📺 Écran|🎁 Animations|👥 Joueurs|🧰 Plus d'outils|💬|🖼|🔊|😀|📜|⚙|🔔 Notification|📱)/;
     const tiles = [{ key: 'regie', node: regieCard(), dw: 8 }];
     kids.forEach((k) => { const t = tileTitle(k); if (/^🎮 Contrôles/.test(t)) return; tiles.push({ key: t || ('t' + tiles.length), node: k, dw: RIGHT.test(t) ? 4 : 6 }); });
-    tileGrid(root, tiles, 'live');
+    const SEND = /^(💬|🖼|🔊|😀|📜|🔔|📱|🧰|🎉 Karaoké|🎧|✨|⚡)/, cat = window._CAT === 'send' ? 'send' : 'now';
+    const sel = tiles.filter((t) => (t.key === 'regie' ? cat === 'now' : SEND.test(t.key) === (cat === 'send')));
+    tileGrid(root, sel, cat === 'send' ? 'livesend' : 'live');
   }
   /* même mise en page libre pour tous les autres onglets */
   const CAT_MUS = /Karaoké|Musique en cours|Playlist|Mes morceaux|Bibliothèque/, CAT_MED = /Médiathèque|Écran & ambiance|Ambiance|Mise en page de l/, CAT_REP = /Chasse|Plan de table|Menu, allerg|Billetterie|Check-in|Lots|Livre d|Photos/, CAT_PUB = /Envois des invités|Vote|Questions des invités|Cagnotte|Compte à rebours|Badges|Emojis/, CAT_JEUX = /Quiz express|Mini-jeux|Bataille|Qui joue|Objectifs|Pauses|Script du micro|Rattraper|Pronostics/, CAT_EQ = /Équipes : compo/, CAT_SEC = /Sauvegardes|Checklist|Copie sur mon PC|répétition|secours|Vérification|Modèles|Stockage|Accès modérateur|co-animateur/, CAT_TOOLS = /Alertes|Assistant|Notification|Télécommande|Exports|État de la soirée|Récap|Page publique|Classement|Dernier tour/;
@@ -382,6 +385,12 @@
 
   /* ----- mise en page de l'écran projeté ----- */
   const SCR = [['jb', '📱 QR code', 'free', { x: 76, y: 2, s: 1, w: 22, h: 11 }], ['wclock', '🕒 Horloge', 'free', { x: 2, y: 2, s: 1, w: 12, h: 8 }], ['wrank', '🏆 Mini-classement', 'free', { x: 2, y: 25, s: 1, w: 20, h: 25 }], ['sp', '🤝 Sponsors', 'band', { x: 0, y: 90, s: 1, w: 100, h: 6 }], ['tick', '📜 Texte défilant', 'band', { x: 0, y: 95, s: 1, w: 100, h: 5 }], ['tband', '👥 Bandeau équipes', 'band', { x: 0, y: 86, s: 1, w: 100, h: 5 }], ['fband', '💶 Jauge cagnotte', 'band', { x: 0, y: 0, s: 1, w: 100, h: 5 }], ['resband', '📊 Bandeau résultats', 'band', { x: 0, y: 80, s: 1, w: 100, h: 5 }]];
+  function kidsCard() {
+    const box = el('div'); const on = !!(HS().x6 && HS().x6.kids);
+    box.appendChild(check('kidsm', '🧒 Mode enfants', { v: on, on: (v) => act('kids.set', { on: v }) }));
+    box.appendChild(el('div', 'small muted', 'Quand il est activé : la buvette refuse les articles « interdit aux mineurs » pour tout le monde, « Action ou vérité » et les jeux de casino (paris) sont ignorés (en soirée automatique ils sont sautés), et le thème « Enfants » est conseillé (Préparer → Thème).'));
+    return sect('🧒 Mode enfants', box);
+  }
   function screenLayoutCard() {
     const box = el('div'); if (!D.ly) D.ly = JSON.parse(JSON.stringify(((SNAP().ev || {}).layout) || {}));
     const save = async () => { await act('scr.layout', { layout: D.ly }); A.toast('Écran mis à jour ✔'); };
@@ -412,10 +421,14 @@
     };
     draw(); list();
     box.append(el('div', 'small muted', "Fais glisser chaque bloc dans l'aperçu (le QR code, l'horloge et le mini-classement se placent où tu veux ; les bandeaux se règlent en hauteur). Le curseur change la taille. Coche / décoche pour afficher ou masquer."), pv, lst, row(btn('↺ Tout remettre par défaut', async () => { D.ly = {}; await save(); draw(); list(); }, 'ghost'), btn('📺 Ouvrir l\'écran projeté', () => window.open('/screen.html?e=' + CODE(), '_blank'), 'ghost')));
+    { const L = ((HS().x4 || {}).lays || []), bar = el('div', 'edit'); bar.append(el('h3', null, '💾 Mes mises en page (retrouve-les d\'une soirée à l\'autre)'));
+      const sl = select('lysel', [['', L.length ? '— choisir une mise en page enregistrée —' : '(aucune enregistrée)']].concat(L.map((l) => [l.id, (l.def ? '⭐ ' : '') + l.name])), { v: '' });
+      bar.append(row(sl, btn('Appliquer', async () => { if (!sl.value) return A.toast('Choisis une mise en page'); await act('tpl.lapply', { id: sl.value }); D.ly = null; A.toast('Mise en page appliquée ✔'); window._H.paint(true); }, 'ok'), btn('⭐ Par défaut', async () => { await act('tpl.ldef', { id: sl.value }); A.toast(sl.value ? 'Utilisée pour toutes les nouvelles soirées' : 'Choisis une mise en page'); window._H.paint(true); }, 'ghost sm'), btn('🗑', async () => { if (sl.value && confirm('Supprimer cette mise en page ?')) { await act('tpl.ldel', { id: sl.value }); window._H.paint(true); } }, 'ghost sm')));
+      const nm = input('lynm', 'Nom (ex. Soirée entreprise)', { v: '' }); bar.append(row(nm, btn('💾 Enregistrer la mise en page actuelle', async () => { const r = await act('tpl.lsave', { name: nm.value }); if (r && r.err) return; A.toast('Mise en page enregistrée ✔'); window._H.paint(true); }, 'ok')), el('div', 'small muted', '⭐ « Par défaut » : appliquée automatiquement à chaque nouvelle soirée.')); box.appendChild(bar); }
     return sect('🖥 Mise en page de l\'écran projeté (QR code, bandeaux, horloge…)', box);
   }
   const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [tempoCard(), alertsCard()].concat((window._liveCards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); relayout(root); };
-  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
   const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) { root.appendChild(rewardCard()); (window._barCards || []).forEach((f) => { const c = f(); c && root.appendChild(c); }); } };
   ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); if ((tab === 'setup' || tab === 'bar') && window._CAT) catFilter(root, window._CAT, tab); try { gridify(root, tab + ((tab === 'setup' || tab === 'bar') ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
   /* bandeau fixe : mesure de la hauteur pour coller les onglets dessous */

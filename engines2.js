@@ -389,7 +389,7 @@ function anim(h) {
   }));
   return f;
 }
-const parseSegs = (arr) => (arr || []).map((s) => { const m = String(s).split('|'); return { label: m[0].trim(), pts: parseInt(m[1], 10) || 0 }; }).filter((s) => s.label);
+const parseSegs = (arr) => (arr || []).map((s) => { const m = String(s).split(/[|;]/); return { label: m[0].trim(), pts: parseInt(m[1], 10) || 0 }; }).filter((s) => s.label);
 
 R['anim:wheel'] = anim({
   init(ev, st) { st.segs = parseSegs(st.cfg.segs); st.spin = null; st.shown = true; st.n = 0; retarget(ev, st); },
@@ -469,6 +469,14 @@ R['anim:break'] = anim({
   duration: (st) => +st.cfg.time,
   controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
   play: (ev, st, role) => [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }].concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
+});
+
+R['anim:slot'] = anim({
+  bigTimer: true,
+  init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; },
+  duration: (st) => +st.cfg.time,
+  controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
+  play: (ev, st, role) => [{ t: 'big', text: st.emoji || '🎧' }, { t: 'title', text: st.cfg.text || st.name || 'Moment libre' }].concat(st.cfg.sub ? [{ t: 'note', text: st.cfg.sub }] : [])
 });
 
 R['anim:daily'] = anim({

@@ -6,7 +6,9 @@
   const X = () => (SNAP().host.x || {});
   const toMin = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null; };
   const fmt = (x) => { x = ((Math.round(x) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
-  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+  const fmtS = (x) => { x = ((Math.round(x * 60) % 86400) + 86400) % 86400; return String(Math.floor(x / 3600)).padStart(2, '0') + ':' + String(Math.floor(x % 3600 / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+  const dS = (m) => { const s = Math.round(m * 60), h = Math.floor(s / 3600), mi = Math.floor(s % 3600 / 60), se = s % 60; return (h ? h + ' h ' : '') + (h || mi ? mi + ' min ' : '') + se + ' s'; };
+  const nowMin = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
 
   /* ---------- planning ---------- */
   function planCalc() {
@@ -21,20 +23,43 @@
   }
   function planBanner() {
     const p = planCalc(); if (!p) return null; const c = el('div', 'card'); c.style.cssText = 'display:flex;gap:1em;align-items:center;flex-wrap:wrap;margin-bottom:.8em';
-    const d = p.delay == null ? 0 : p.delay, txt = d > 1 ? '⏰ Retard : ' + d + ' min' : d < -1 ? '✅ En avance de ' + (-d) + ' min' : '✅ Dans les temps';
-    const b = el('b', null, txt); b.style.fontSize = '1.4em'; c.append(b, el('span', 'small muted', 'Fin prévue ' + fmt(p.endPlanned) + ' · fin estimée ' + fmt(p.end) + (p.nxt ? ' · prochain : ' + p.nxt.title + ' à ' + fmt(p.nxt.at) : '')));
-    if (!ro()) c.appendChild(btn('⏱ Recaler le planning sur maintenant', () => H('plan.rebase', { nowMin: nowMin() }), 'ghost sm')); return c;
+    const d = p.delay == null ? 0 : p.delay, ds = Math.round(d * 60), mmss = (s) => { s = Math.abs(s); return Math.floor(s / 60) + ' min ' + String(s % 60).padStart(2, '0') + ' s'; };
+    const txt = ds > 60 ? '⏰ Retard : ' + mmss(ds) : ds < -60 ? '✅ En avance de ' + mmss(ds) : '✅ Dans les temps';
+    const b = el('b', null, txt); b.style.fontSize = '1.4em'; c.append(b, el('span', 'small muted', 'Fin prévue ' + fmtS(p.endPlanned) + ' · fin estimée ' + fmtS(p.end) + (p.nxt ? ' · prochain : ' + p.nxt.title + ' à ' + fmtS(p.nxt.at + Math.max(0, d)) : '')));
+    if (!ro() && ds > 60) c.appendChild(btn('⚖️ Rattraper ' + mmss(ds), async () => { const r = await H('plan.catchup', { secs: ds }); if (r && r.lines) A.toast(r.lines.length ? 'Rattrapé ' + mmss(r.saved) + ' réparti sur ' + r.lines.length + ' élément(s)' + (r.left ? ' — il reste ' + mmss(r.left) + ' à rattraper (rien d\'autre à raccourcir)' : '') : 'Rien à raccourcir : aucune pause ni moment libre à venir'); }, ''));
+    if (!ro()) c.appendChild(btn('⏱ Recaler le planning sur maintenant', () => H('plan.rebase', { nowMin: nowMin() }), 'ghost sm'));
+    // alerte avant un moment libre
+    const nx = p.nxt, def = nx && (SNAP().host.program || []).find((q) => q.id === nx.id);
+    if (nx && def && def.kind === 'anim' && def.key === 'slot') { const lead = def.alertMin != null ? def.alertMin : 2, left = Math.round((nx.at + Math.max(0, d) - nowMin()) * 60);
+      if (lead > 0 && left > 0 && left <= lead * 60) { const al = el('div'); al.style.cssText = 'flex-basis:100%;background:#f59e0b;color:#111;font-weight:700;border-radius:.6em;padding:.5em .8em'; al.textContent = '🔔 ' + def.title + ' dans ' + mmss(left) + ' — préviens la personne !'; c.appendChild(al); if (window._alertKey !== nx.id) { window._alertKey = nx.id; try { A.sound && A.sound('ding'); } catch (e) { /* */ } } } }
+    return c;
   }
+  /* déroulé imprimable (PDF) : fenêtre à imprimer / enregistrer en PDF */
+  function exportPlan() {
+    const p = planCalc(), x = X(), prog = SNAP().host.program || [], ev = window._H.EVD || {}, esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    if (!p) { A.toast('Renseigne d\'abord l\'heure de début du planning'); return; }
+    const rows = p.items.map((i) => { const it = prog.find((q) => q.id === i.id) || {}, kind = it.kind === 'anim' && (it.key === 'slot' || it.key === 'break') ? 'Moment libre' : it.kind === 'anim' ? 'Animation' : 'Jeu', note = ((x.minsTxt || {})[i.id] || ''); return '<tr><td class=h>' + fmtS(i.at) + '</td><td class=h>' + fmtS(i.at + i.mins) + '</td><td>' + dS(i.mins) + '</td><td><b>' + esc((it.emoji || '') + ' ' + i.title) + '</b></td><td>' + kind + '</td><td class=n>' + esc(note) + '</td></tr>'; }).join('');
+    const w = window.open('', '_blank'); if (!w) { A.toast('Autorise les fenêtres pop-up pour exporter'); return; }
+    w.document.write('<!doctype html><meta charset=utf-8><title>Déroulé - ' + esc(ev.name || 'Soirée') + '</title><style>body{font:14px system-ui,sans-serif;margin:24px;color:#111}h1{margin:0 0 4px}table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#eee}td.h{font-variant-numeric:tabular-nums;white-space:nowrap}td.n{color:#555;font-size:12px}.s{color:#555}@media print{button{display:none}}</style><h1>🎉 ' + esc(ev.name || 'Soirée') + ' — déroulé</h1><div class=s>Début ' + esc(x.startAt) + ':00 · fin prévue ' + fmtS(p.endPlanned) + ' · durée totale ' + dS(p.items.reduce((a, i) => a + i.mins, 0)) + '</div><button onclick="print()" style="margin-top:10px;padding:8px 14px">🖨 Imprimer / Enregistrer en PDF</button><table><tr><th>Début</th><th>Fin</th><th>Durée</th><th>Élément</th><th>Type</th><th>Détail</th></tr>' + rows + '</table><p class=s>Horaires calculés par Animo (durée des questions + pauses). Document généré le ' + new Date().toLocaleString('fr-FR') + '.</p>'); w.document.close();
+  }
+  const dur2 = (m) => { const s = Math.round(m * 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function planEditor() {
     const p0 = planCalc(); const x = X(), box = el('div'), st = input('pst', '', { type: 'time', v: x.startAt || '' });
     st.onchange = () => H('plan.set', { startAt: st.value });
-    box.appendChild(row(field('Heure de début de la soirée (enregistrée dès que tu la changes)', st), btn('💾 Enregistrer', () => H('plan.set', { startAt: st.value })), btn('⏱ Démarrer maintenant', () => { if (confirm('Caler le planning pour que le prochain jeu démarre à ' + fmt(nowMin()) + ' (heure de ton appareil) ?')) H('plan.rebase', { nowMin: nowMin() }); }, 'ghost sm')));
-    if (!x.startAt) box.appendChild(el('div', 'small muted', 'Aucune heure de début : renseigne-la pour voir les horaires prévus.'));
-    else box.appendChild(el('div', 'small muted', 'Début enregistré : ' + x.startAt + ' · fin prévue ' + (p0 ? fmt(p0.endPlanned) : '')));
-    const p = planCalc(); const list = el('div');
-    (SNAP().host.program || []).forEach((it) => { const mins = (x.mins || {})[it.id] || 8, pi = p && p.items.find((i) => i.id === it.id); const m = el('input'); m.type = 'number'; m.min = 1; m.max = 180; m.value = mins; m.style.width = '5em'; m.onchange = () => H('plan.mins', { id: it.id, mins: +m.value });
-      list.appendChild(row(el('span', null, (pi ? fmt(pi.at) : '--:--') + '  ' + it.title + (it.on ? '' : ' (désactivé)')), m, el('span', 'small muted', 'min'))); });
-    box.appendChild(list); return sect('⏰ Planning de la soirée', box, el('div', 'small muted', 'Donne une durée à chaque jeu : l\'heure prévue et le retard s\'affichent en direct et dans l\'onglet Jour J.'));
+    box.appendChild(row(field('Heure de début de la soirée (enregistrée dès que tu la changes)', st), btn('💾 Enregistrer', () => H('plan.set', { startAt: st.value })), btn('📄 Exporter le déroulé (PDF)', exportPlan, 'ghost sm'), btn('⏱ Démarrer maintenant', () => { if (confirm('Caler le planning pour que le prochain jeu démarre à ' + fmt(nowMin()) + ' (heure de ton appareil) ?')) H('plan.rebase', { nowMin: nowMin() }); }, 'ghost sm')));
+    const totalMin = p0 ? p0.items.reduce((a, i) => a + i.mins, 0) : 0, hm = dS;
+    if (!x.startAt) box.appendChild(el('div', 'small muted', 'Renseigne l\'heure de début pour voir les horaires prévus.'));
+    else { const sm = el('div', 'card'); sm.style.cssText = 'margin:.5em 0;font-size:1.05em'; sm.innerHTML = ''; sm.append(el('b', null, '🕖 Début ' + x.startAt + ':00  →  🏁 Fin prévue ' + (p0 ? fmtS(p0.endPlanned) : '')), el('span', 'small muted', '   (' + hm(totalMin) + ' au total · le calcul tient compte du temps de chaque question et des pauses)')); box.appendChild(sm); }
+    const list = el('div'), prog = SNAP().host.program || [];
+    prog.forEach((it) => { const mins = (x.mins || {})[it.id] || 8, pi = p0 && p0.items.find((i) => i.id === it.id), txt = ((x.minsTxt || {})[it.id] || ''); const m = el('input'); m.value = dur2(mins); m.title = 'minutes:secondes (ex. 7:46) ou minutes (ex. 8)'; m.style.width = '6em'; m.onchange = () => { const v = String(m.value).trim().replace(',', '.'); let sc; if (/^\d+:\d{1,2}$/.test(v)) { const [a, b] = v.split(':'); sc = +a * 60 + +b; } else if (/^\d+(\.\d+)?$/.test(v)) sc = Math.round(+v * 60); else { A.toast('Format : 7:46 (min:sec) ou 8 (minutes)'); return; } H('plan.mins', { id: it.id, secs: sc }); };
+      const line = row(el('span', null, (pi ? fmtS(pi.at) + ' → ' + fmtS(pi.at + pi.mins) : '--:--') + '  ' + (it.emoji || '') + ' ' + it.title + (it.on ? '' : ' (désactivé)')), m, el('span', 'small muted', 'min:sec'), btn('↺', () => H('plan.mins', { id: it.id, mins: 0 }), 'ghost sm')); line.lastChild.title = 'Recalculer automatiquement'; list.appendChild(line);
+      if (txt) { const t = el('div', 'small muted', '   ↳ ' + txt); t.style.marginTop = '-.3em'; list.appendChild(t); } });
+    box.appendChild(list);
+    // moments libres
+    const nm = input('slnm', 'Ex. : Place au DJ !', { v: '' }), mn = input('slmn', 'min', { type: 'number', min: 1, max: 240, v: 20 }), em = select('slem', [['🎧', '🎧 DJ'], ['💃', '💃 Danse'], ['🎤', '🎤 Discours'], ['🍽️', '🍽️ Repas'], ['🍹', '🍹 Bar'], ['📸', '📸 Photos'], ['😴', '😴 Pause'], ['🎉', '🎉 Fête']], { v: '🎧' }); mn.style.width = '5em';
+    const add = el('div', 'edit'); add.append(el('h3', null, '➕ Ajouter un moment libre (DJ, danse, discours…)'), row(em, nm, mn, el('span', 'small', 'min'), btn('➕ Ajouter au planning', async () => { const E = window._H.EVD; const name = nm.value.trim() || 'Moment libre'; E.program.push({ id: Math.random().toString(36).slice(2, 6), kind: 'anim', key: 'slot', title: name, cfg: { minutes: +mn.value || 20, text: name, sub: '', emoji: em.value }, rounds: [], on: true, auto: true, done: false }); await A.api('/api/event', { e: window._H.CODE, patch: { program: E.program } }); nm.value = ''; A.toast('Moment libre ajouté'); window._H.paint(true); }, 'ok')), el('div', 'small muted', 'L\'écran affiche ton message avec un décompte ; en soirée automatique, la suite démarre toute seule à la fin du créneau. Tu peux le déplacer dans l\'onglet Programme.'));
+    box.appendChild(add);
+    return sect('⏰ Planning de la soirée', box, el('div', 'small muted', 'Les durées sont calculées toutes seules (questions × temps + pauses). Tu peux les forcer à la main (format 7:46 = minutes:secondes) ; ↺ remet le calcul automatique. L\'heure prévue et le retard s\'affichent en direct et dans l\'onglet Jour J.'));
   }
 
   /* ---------- stockage ---------- */
@@ -127,6 +152,10 @@
     res0(root); const s = X().stats; if (!s) return; const t = el('div');
     t.append(el('div', 'big', '👥 ' + s.players + ' joueurs · 🎮 ' + s.games + ' jeux joués · participation moyenne ' + s.avgPart + '%'), el('div', 'small muted', (s.best ? 'Jeu le plus suivi : ' + s.best + ' · ' : '') + (s.longest ? 'plus long : ' + s.longest + ' · ' : '') + s.reacts + ' réactions · ' + s.photos + ' photos' + (s.bar ? ' · buvette ' + s.bar.sales + ' ventes (' + s.bar.total.toFixed(2) + ')' : '')));
     s.rows.forEach((r) => { const bar = el('div'); bar.style.cssText = 'height:.5em;border-radius:1em;background:linear-gradient(90deg,var(--ac) ' + r.part + '%,var(--line) ' + r.part + '%)'; t.appendChild(el('div', null, [el('div', 'row sb', [el('span', null, r.emoji + ' ' + r.title), el('span', 'small muted', r.part + '% (' + r.actors + '/' + r.online + ') · ' + Math.round(r.secs / 60) + ' min')]), bar])); });
+    { const g = el('div', 'small'); g.style.marginTop = '.6em'; g.append(el('div', null, '🕒 Temps de jeu total : ' + Math.floor((s.totalSecs || 0) / 60) + ' min · ⭐ ' + (s.pts || 0) + ' points distribués (moyenne ' + (s.avgScore || 0) + ' par joueur)'), el('div', null, '📥 Envois des invités : ' + ((s.sends || {}).wall || 0) + ' photos du mur · ' + ((s.sends || {}).gb || 0) + ' messages du livre d\'or · ' + ((s.sends || {}).gallery || 0) + ' dessins/photos de jeux')); t.appendChild(g);
+      if ((s.top || []).length) t.appendChild(el('div', 'small', '🏆 Top 5 : ' + s.top.map((p, i) => ['🥇', '🥈', '🥉', '4.', '5.'][i] + ' ' + p.av + ' ' + p.name + ' (' + p.score + ')').join(' · ')));
+      (s.teams || []).forEach((q) => t.appendChild(el('div', 'small', '👥 ' + q.name + ' : ' + q.pts + ' pts · ' + q.members + ' joueur(s) · moyenne ' + q.avg + ' · participation ' + q.part + '%')));
+      t.appendChild(row(btn('⬇ Exporter les statistiques (CSV)', () => { const q = (v) => '"' + String(v).replace(/"/g, '""') + '"', L = [['Jeu', 'Durée (s)', 'Participants', 'En ligne', 'Participation %']].concat(s.rows.map((r) => [r.title, r.secs, r.actors, r.online, r.part])).concat([[], ['Top joueurs', 'Points']], (s.top || []).map((p) => [p.name, p.score]), [[], ['Équipe', 'Points', 'Joueurs', 'Moyenne', 'Participation %']], (s.teams || []).map((q) => [q.name, q.pts, q.members, q.avg, q.part])); const b = new Blob(['\uFEFF' + L.map((r) => r.map(q).join(';')).join('\n')], { type: 'text/csv' }), a = el('a'); a.href = URL.createObjectURL(b); a.download = 'statistiques-soiree.csv'; a.click(); }, 'ghost sm'))); }
     const bd = X().badges || {}, pl = SNAP().host.players, bl = el('div'); pl.forEach((p) => { if (bd[p.id]) bl.appendChild(el('div', null, p.av + ' ' + p.name + ' : ' + bd[p.id].join(' · '))); });
     root.appendChild(sect('📈 Statistiques de la soirée', t)); if (bl.childNodes.length) root.appendChild(sect('🏅 Badges', bl));
   };

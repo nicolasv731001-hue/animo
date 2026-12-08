@@ -13,6 +13,15 @@
     return e;
   }
   A.$ = $; A.el = el;
+
+  /* Mode secours : écran « on revient » plein écran (téléphones + écran), musique douce sur l'écran */
+  A.rescue = (s, isScreen) => {
+    let o = document.getElementById('rescue'); const on = s && s.rescue;
+    if (!on) { if (o) { o.remove(); } if (A._rm) { A._rm(); A._rm = null; } return; }
+    if (!o) { o = el('div'); o.id = 'rescue'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;text-align:center;padding:6vmin;background:radial-gradient(circle at 50% 40%,#1e1b4b,#020617);color:#fff;font-family:inherit'; o.innerHTML = '<div id="rse" style="font-size:' + (isScreen ? '18vmin' : '22vw') + ';animation:rsp 2.4s ease-in-out infinite">🎶</div><div id="rst" style="font-weight:800;font-size:' + (isScreen ? '6vmin' : '7vw') + ';line-height:1.2"></div><div style="opacity:.6;font-size:' + (isScreen ? '2.6vmin' : '4vw') + '">Le jeu reprendra exactement là où il s\'est arrêté</div><style>@keyframes rsp{50%{transform:scale(1.12) rotate(6deg)}}</style>'; document.body.appendChild(o); }
+    o.querySelector('#rst').textContent = s.rescue.msg;
+    if (isScreen && !A._rm) { try { const url = s.rescue.music; if (url) { const a = new Audio(url); a.loop = true; a.volume = .6; a.play().catch(() => {}); A._rm = () => a.pause(); } else { const C = new (window.AudioContext || window.webkitAudioContext)(), g = C.createGain(); g.gain.value = .05; g.connect(C.destination); const ch = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]]; let i = 0; const play = () => { ch[i++ % 4].forEach((f) => { const os = C.createOscillator(); os.type = 'sine'; os.frequency.value = f; const gg = C.createGain(); gg.gain.setValueAtTime(0, C.currentTime); gg.gain.linearRampToValueAtTime(1, C.currentTime + 1); gg.gain.linearRampToValueAtTime(0, C.currentTime + 3.8); os.connect(gg); gg.connect(g); os.start(); os.stop(C.currentTime + 4); }); }; play(); const iv = setInterval(play, 4000); A._rm = () => { clearInterval(iv); C.close(); }; } } catch (e) { A._rm = () => {}; } }
+  };
   A.toast = (msg) => { const t = el('div', 'toast', msg); document.body.appendChild(t); setTimeout(() => t.remove(), 3200); };
   A.fmt = (ms, tenth) => { ms = Math.max(0, ms); const s = Math.floor(ms / 1000), m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0') + (tenth ? '.' + Math.floor((ms % 1000) / 100) : ''); };
   A.q = (k) => new URLSearchParams(location.search).get(k);

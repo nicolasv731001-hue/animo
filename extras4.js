@@ -164,6 +164,10 @@ function host(ev, a, d) {
   if (a.startsWith('req.')) return reqHost(ev, a, d);
   if (a.startsWith('booth.')) return boothHost(ev, a, d);
   if (a.startsWith('msgq.')) return msgHost(ev, a, d);
+  if (a === 'tpl.lsave') { const ls = DB.layouts || (DB.layouts = []), name = clean(d.name, 40) || 'Ma mise en page'; if (!ev.layout) return { err: 'Aucune mise en page personnalisée à enregistrer : déplace ou règle d\'abord un bloc' }; const old = ls.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (old) { old.layout = JSON.parse(JSON.stringify(ev.layout)); old.t = Date.now(); } else ls.push({ id: rid(4), name, layout: JSON.parse(JSON.stringify(ev.layout)), t: Date.now() }); return { ok: true }; }
+  if (a === 'tpl.lapply') { const x = (DB.layouts || []).find((l) => l.id === d.id); if (!x) return { err: 'Mise en page introuvable' }; ev.layout = JSON.parse(JSON.stringify(x.layout)); return { ok: true }; }
+  if (a === 'tpl.ldel') { DB.layouts = (DB.layouts || []).filter((l) => l.id !== d.id); if (DB.defaultLayout === d.id) DB.defaultLayout = ''; return { ok: true }; }
+  if (a === 'tpl.ldef') { DB.defaultLayout = d.id && (DB.layouts || []).some((l) => l.id === d.id) ? d.id : ''; return { ok: true }; }
   if (a === 'tpl.save') return tplSave(ev, d.name);
   if (a === 'tpl.del') return tplDel(d.id);
   return { err: 'Action inconnue' };
@@ -172,7 +176,7 @@ const player = (ev, p, a, d) => { d = d || {}; return msgPlayer(ev, p, a, d) || 
 const tick = (ev, t) => boothTick(ev, t);
 function hostData(ev) {
   const K = ev.kar, D = door(ev), R = reqs(ev), B = booth(ev);
-  return { door: { key: D.key, stats: doorStats(ev), guests: D.guests.slice(0, 400) }, kar: K ? { songs: K.songs, queue: K.queue, cur: K.cur ? { title: K.cur.title, name: K.cur.name, claps: K.cur.claps, running: K.cur.running } : null, open: K.open, speed: K.speed } : { songs: [], queue: [], cur: null, open: true, speed: 30 }, req: { open: R.open, list: R.list.map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, state: x.state })).sort((a, b) => b.n - a.n) }, booth: { state: B.state, photographer: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '', n: B.n || 0, left: B.left }, msgQ: (ev.msgQ || []).slice(-30), audit: audit(ev), tpls: tplList() };
+  return { lays: (DB.layouts || []).map((l) => ({ id: l.id, name: l.name, def: DB.defaultLayout === l.id })), door: { key: D.key, stats: doorStats(ev), guests: D.guests.slice(0, 400) }, kar: K ? { songs: K.songs, queue: K.queue, cur: K.cur ? { title: K.cur.title, name: K.cur.name, claps: K.cur.claps, running: K.cur.running } : null, open: K.open, speed: K.speed } : { songs: [], queue: [], cur: null, open: true, speed: 30 }, req: { open: R.open, list: R.list.map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, state: x.state })).sort((a, b) => b.n - a.n) }, booth: { state: B.state, photographer: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '', n: B.n || 0, left: B.left }, msgQ: (ev.msgQ || []).slice(-30), audit: audit(ev), tpls: tplList() };
 }
 function screenData(ev) {
   const m = ev.live.lobby, out = {};

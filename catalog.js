@@ -454,12 +454,13 @@
 
   // ---------- Animations à côté ----------
   const ANIMS = [
-    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: '🎡 Contenu de la roue : une case par ligne, écrite « texte|points » (ex : Un verre offert 🍹|0). Mets autant de cases que tu veux.', t: 'list' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
-    { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: 'Lots (un par ligne, dans l\'ordre des tirages)', t: 'list' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
+    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: '🎡 Les cases de la roue', t: 'list', help: 'Une case par ligne, écrite « texte ; points ». Exemple : Un verre offert 🍹 ; 0 — ou : +20 points ; 20. Mets autant de cases que tu veux ; elles ont toutes la même chance.' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
+    { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: '🎟️ Les lots à gagner', t: 'list', help: 'Un lot par ligne, dans l\'ordre des tirages (le 1er clic sur « Tirer » donne le 1er lot…). Pour mettre une photo ou un remerciement, utilise la carte « Lots » du programme.' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
     { key: 'tournament', name: 'Tournoi (écran)', emoji: '🏆', desc: 'Affiche le tournoi en direct : classements, tableau, matchs et résultats.', cfgf: [], cfg: {} },
     { key: 'scoreboard', name: 'Tableau de marque', emoji: '📟', desc: 'Score, chrono, périodes et exclusions en grand sur l\'écran.', cfgf: [], cfg: {} },
     { key: 'predictions', name: 'Pronostics', emoji: '🔮', desc: 'Les invités parient sur un résultat à venir (ex. qui gagnera le quiz ?). Tu valides plus tard.', cfgf: [], cfg: {} },
     { key: 'finale', name: 'Finale & diaporama', emoji: '🏆', desc: 'Podium final puis diaporama des photos de la soirée.', cfgf: [{ k: 'secs', l: 'Secondes par photo', t: 'num', d: 6 }], cfg: { secs: 6 } },
+    { key: 'slot', name: 'Moment libre (DJ, danse, discours…)', emoji: '🎧', desc: 'Un créneau sans jeu : l\'écran affiche ton message avec un décompte, puis la soirée automatique enchaîne toute seule.', cfgf: [{ k: 'text', l: 'Message affiché sur l\'écran', t: 'text', ph: 'Place au DJ !' }, { k: 'sub', l: 'Sous-titre (facultatif)', t: 'text', ph: 'Tous sur la piste 💃' }, { k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 20 }, { k: 'alertMin', l: 'Me prévenir (minutes avant, 0 = jamais)', t: 'num', d: 2 }], cfg: { minutes: 20, text: 'Place au DJ !', sub: '', alertMin: 2 } },
     { key: 'break', name: 'Pause buffet', emoji: '🍽️', desc: 'Décompte de pause affiché sur tous les écrans.', cfgf: [{ k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 15 }, { k: 'text', l: 'Message', t: 'text', d: 'Pause buffet — bon appétit !' }], cfg: { minutes: 15, text: 'Pause buffet — bon appétit !' } },
     { key: 'daily', name: 'Défi du jour', emoji: '🌟', desc: 'Un défi pour toute la soirée, les invités déclarent l\'avoir relevé.', cfgf: [{ k: 'text', l: 'Le défi', t: 'text', d: 'Fais rire 3 personnes que tu ne connais pas encore' }, PTS(20)], cfg: { text: 'Fais rire 3 personnes que tu ne connais pas encore', pts: 20 } },
     { key: 'survey', name: 'Enquête de satisfaction', emoji: '📝', desc: 'Les invités notent la soirée, tu récupères les résultats.', cfgf: [], cfg: {}, schema: 'survey', sample: [{ q: 'Que pensez-vous de la soirée ?', kind: 'stars' }, { q: 'Le jeu que vous avez préféré ?', kind: 'text' }, { q: 'Reviendriez-vous à une prochaine soirée ?', kind: 'yesno' }] },
@@ -537,6 +538,36 @@
   FAMILIES.forEach((f) => f.v.forEach(([k, l]) => { const x = G.find((y) => y.key === k); if (x) { x.fam = f.key; x.vlabel = l; } }));
   const famOf = (x) => FAMILIES.find((f) => f.key === x.fam);
 
+
+  /* « Comment ça marche » : affiché en haut de la fenêtre de réglage de chaque animation */
+  const HOW = {
+    wheel: 'Tu écris les cases de la roue (une par ligne : texte ; points). En direct, tu cliques sur « Lancer » : la roue tourne sur l\'écran géant et s\'arrête sur une case, tirée au hasard — toutes les cases ont la même chance. Un invité (tiré au hasard ou non) reçoit le résultat ; les points s\'ajoutent à son score. Les points peuvent être négatifs, et 0 = juste un défi ou un cadeau.',
+    raffle: 'Tombola : chaque invité connecté a un numéro de billet. Tu écris la liste des lots dans l\'ordre ; à chaque clic sur « Tirer », un gagnant est tiré au hasard (jamais deux fois le même) et son nom s\'affiche avec le lot sur l\'écran géant. Les lots avec photo se règlent dans la carte « Lots ».',
+    tournament: 'Tournoi : crée des équipes ou des joueurs, Animo fabrique les matchs (poules ou élimination directe). Tu saisis les scores, le tableau et le classement se mettent à jour sur l\'écran géant.',
+    scoreboard: 'Tableau de marque : un grand panneau de score (deux équipes) projeté sur l\'écran, que tu fais évoluer avec les boutons + / − pendant un match.',
+    predictions: 'Pronostics : les invités parient sur un résultat (ex. le vainqueur du quiz). Tu valides la bonne réponse à la fin et les bons pronostiqueurs gagnent des points.',
+    finale: 'Finale : compte à rebours, puis podium avec le classement final et des confettis. À mettre en dernier dans le programme.',
+    slot: 'Moment libre : l\'écran affiche ton message avec un décompte pendant que le DJ, un discours ou la danse prend la place d\'un jeu. En soirée automatique, la suite démarre toute seule à la fin du temps. Tu peux ajouter 5 minutes en direct.',
+    break: 'Pause : décompte affiché sur tous les écrans (buffet, bar…). En soirée automatique, la suite démarre à la fin du décompte.',
+    daily: 'Défi du jour : un défi affiché à tous (« fais un selfie avec un inconnu »). Chaque invité clique « J\'ai relevé le défi », tu valides et les points tombent.',
+    survey: 'Sondage : une ou plusieurs questions, chacun vote sur son téléphone, tu montres les résultats en barres quand tu veux.',
+    sponsors: 'Sponsors : affiche les logos et les messages de tes sponsors en plein écran.',
+    'casino-roulette': 'Roulette : chacun mise des jetons (couleur, pair/impair, numéro) pendant le temps des mises, puis tu lances. Les gains sont payés tout de suite en jetons (jamais convertibles en argent).',
+    'casino-blackjack': 'Blackjack : chaque joueur joue contre la banque (tirer / rester). 21 pour gagner, blackjack payé 3 pour 2.',
+    'casino-coin': 'Pile ou face : mise sur pile ou face, résultat immédiat, gain = la mise.',
+    'casino-hilo': 'Plus ou moins : une carte est tirée, on parie que la suivante sera plus haute ou plus basse.',
+    'casino-dice': 'Dés : deux dés, on parie moins de 7, 7 pile ou plus de 7.',
+    'casino-auction': 'Enchères : les invités enchérissent avec leurs jetons sur des lots ; le plus offrant remporte le lot quand le temps est écoulé.',
+    'casino-rich': 'Classement des fortunes : affiche les portefeuilles de jetons les mieux garnis.',
+    custom: 'Animation sur mesure : tu choisis la consigne, le type de réponse (écrire, choisir ou envoyer une photo) et comment les réponses s\'affichent en direct (post-its, liste, diaporama, histoire). Tu peux enchaîner plusieurs questions (import Excel/CSV possible).',
+    predfree: 'Prédictions libres : chaque invité écrit ses prédictions sur son téléphone ; elles apparaissent en direct sur l\'écran comme des post-its.',
+    story: 'Histoire collective : chacun ajoute un mot ou une phrase à son tour, et l\'histoire se construit en direct sur l\'écran.',
+    wordwall: 'Mur de messages modéré : les invités écrivent un message sur leur téléphone. Rien ne s\'affiche avant que tu l\'aies validé (boutons ✅ dans les contrôles, ou « Tout valider »). Tu peux effacer un message ou tout vider, et changer l\'affichage (post-its, liste, diaporama).',
+    photovote: 'Chasse photo avec votes : tu donnes un thème, chacun envoie une photo, tu ouvres le vote (photos numérotées, vote anonyme, pas pour sa propre photo), puis le podium s\'affiche et les 3 meilleures photos gagnent des points.',
+    openq: 'Question ouverte : tu poses une question (« Je n\'ai jamais… »), les réponses défilent avec le prénom de l\'auteur.',
+    photochal: 'Défi photo : tu lances un défi, chacun envoie une photo depuis son téléphone, elles apparaissent sur l\'écran.'
+  };
+  ANIMS.forEach((a) => { if (HOW[a.key]) a.how = HOW[a.key]; });
   const C = { FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();
@@ -544,6 +575,7 @@
 
 /* Animations « les invités répondent » : un seul formulaire clair, des modèles prêts à l'emploi. */
 function guestAnims() {
+  const PV = { key: 'photovote', name: 'Chasse photo avec votes', emoji: '📸', desc: 'Un thème, chacun envoie sa photo, puis tout le monde vote (anonymement) : podium et points pour les meilleures photos.', how: 'Tu donnes un thème (« la photo la plus drôle de la soirée »). Chacun envoie une photo depuis son téléphone. Quand tu cliques « Ouvrir le vote », les photos s\'affichent numérotées sur l\'écran et chacun vote pour une photo (pas la sienne). « Voir les résultats » affiche le podium et donne des points aux 3 premières (le 1er reçoit la valeur indiquée, le 2e la moitié, le 3e le tiers).', cfgf: [{ k: 'prompt', l: 'Le thème / défi photo', t: 'text', ph: 'La photo la plus drôle de la soirée' }, { k: 'pts', l: 'Points pour la photo gagnante', t: 'num', d: 30 }], cfg: { prompt: 'La photo la plus drôle de la soirée', pts: 30 } };
   const form = (o) => {
     const f = [];
     if (o.pickKind) f.push({ k: 'kind', l: '1. Que font les invités ?', t: 'chips', v: ['text', 'choice', 'photo'], o: ['✍️ Écrire', '🗳 Choisir', '📸 Photo'], ds: ['Un mot, une phrase…', 'Parmi tes propositions', 'Envoyer une photo'] });
@@ -564,8 +596,9 @@ function guestAnims() {
     mk('custom', 'Animation sur mesure', '🧩', 'Invente ton propre jeu : les invités écrivent, choisissent ou envoient une photo, et tout s\'affiche en direct.', { pickKind: true, layouts: NP.concat([['story', '📖 Histoire', 'Les textes s\'enchaînent']]), max: 3, ph: 'Ex. : Ton souhait pour 2027' }),
     mk('predfree', 'Prédictions libres', '🔮', 'Les invités écrivent leur prédiction (« Prédiction de Léa : … ») : elle apparaît en direct comme un post-it.', { layouts: NP, max: 3, ph: 'Ta prédiction pour l\'année qui vient' }),
     mk('story', 'Histoire collective', '📖', 'Chacun ajoute un mot ou une phrase : l\'histoire se construit en direct sur l\'écran.', { max: 1, chars: 60, ph: 'Ajoute la suite de l\'histoire', lab: '{nom} : la suite…', maxl: 'Combien d\'ajouts par invité ?' }, { layout: 'story' }),
-    mk('wordwall', 'Mur de mots', '💬', 'Les invités envoient un mot ou un message : mur de post-its en direct.', { layouts: NP, max: 3, chars: 40, ph: 'Un mot pour décrire la soirée', lab: '{nom} : …' }),
+    mk('wordwall', 'Mur de messages (modéré)', '💬', 'Les invités envoient un message : tu le valides (✅) avant qu\'il apparaisse en direct sur l\'écran, en post-its.', { layouts: NP, max: 3, chars: 120, ph: 'Laisse un message pour la soirée !', lab: '{nom} : …' }, { mod: true }),
     mk('openq', 'Question ouverte', '❓', 'Pose une question (« Je n\'ai jamais… », « Ton meilleur souvenir… ») : les réponses défilent avec leur auteur.', { layouts: NP, max: 2, chars: 120, ph: 'Je n\'ai jamais…', lab: '{nom} : je n\'ai jamais…' }, { layout: 'slide' }),
+    PV,
     mk('photochal', 'Défi photo libre', '📸', 'Les invités envoient une photo en réponse à ton défi : elles apparaissent en direct.', { layouts: [NP[0], NP[2]], max: 1, ph: 'Photo de ton plus beau sourire', maxl: 'Combien de photos par invité ?' }, { kind: 'photo' }),
   ];
 }

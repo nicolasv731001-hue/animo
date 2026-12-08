@@ -186,7 +186,8 @@
       ['🏆 Page publique (tournoi)', '/t.html' + E, 'Classements, matchs et résultats en lecture seule, sans connexion.'],
       ['🎟 Billetterie / rejoindre avec un ticket', '/ticket.html' + E, 'Pour récupérer son billet ou se réinscrire.'],
       ['📝 Inscriptions des équipes', '/reg.html' + E, 'Les équipes s\'inscrivent elles-mêmes.'],
-      ['📸 Récap de la soirée', '/recap.html' + E, 'Classement, photos, livre d\'or et chiffres.']];
+      ['📸 Récap de la soirée', '/recap.html' + E, 'Classement, photos, livre d\'or et chiffres.'],
+      ['🎞️ Souvenir + vidéo (général)', '/souvenir.html' + E, 'Podium, photos et vidéo-souvenir de la soirée (après la fin). Chaque invité a aussi son lien personnel dans son téléphone.']];
     window._H.modal('📱 Liens & QR codes', (b) => {
       b.append(el('div', 'small muted', 'Scanne le QR code avec l\'autre appareil : plus besoin de recopier une adresse. Les accès personnels (buvette, arbitres, co-animateurs) ont leur QR dans leur section.'));
       const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.7em;margin-top:.6em';

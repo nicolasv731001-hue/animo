@@ -103,10 +103,40 @@ function storage() {
 }
 
 /* ---------- Planning de soirée ---------- */
-const defMins = (it) => { if (it.mins > 0) return +it.mins; if (it.kind === 'anim') return it.key === 'break' ? (+(it.cfg && it.cfg.minutes) || 15) : it.key === 'finale' ? 5 : 4; const g = C.GAMES.find((x) => x.key === it.key); return g ? 6 + (g.lvl || 1) * 2 : 8; };
+const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return (m ? m + ' min' : '') + (m && r ? ' ' : '') + (r || !m ? r + ' s' : ''); };
+/* durée estimée d'un élément du programme : { secs, txt } (txt explique le calcul) */
+function durInfo(it) {
+  if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
+  const g = C.GAMES.find((x) => x.key === it.key), rs = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg);
+  if (g && rs.length && g.schema) {
+    const n = rs.length, tf = +cfg.timeForce > 0 ? +cfg.timeForce : 0, pause = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6, ser = Math.round(+cfg.series || 0), bsec = cfg.breakSecs != null ? +cfg.breakSecs : 12;
+    let tot = 3.5 + 12, play = 0; rs.forEach((r) => { play += tf || (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20)); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
+    const per = tf || (rs[0] && rs[0].time != null ? +rs[0].time : (cfg.time != null ? +cfg.time : 20));
+    return { secs: tot, txt: n + ' manche(s) × ' + per + ' s + ' + n + ' pause(s) de ' + pause + ' s' + (nb ? ' + ' + nb + ' pause(s) score' : '') + ' + intro/fin ≈ ' + fmtDur(tot) };
+  }
+  return { secs: (g ? 6 + (g.lvl || 1) * 2 : 8) * 60, txt: 'estimation (réglable)' };
+}
+const defMins = (it) => { if (it.mins > 0) return +it.mins; return Math.max(1 / 60, Math.round(durInfo(it).secs) / 60); };
+
+/* rattrapage d'un retard : on retire des secondes de façon ÉQUILIBRÉE (au prorata de la durée de chacun) sur les pauses et moments libres à venir,
+   sans jamais descendre sous 40 % de la durée prévue ; s'il en manque, on raccourcit aussi, au prorata, les pauses entre deux manches des jeux à venir (3 s minimum). */
+function catchup(ev, secs) {
+  let need = Math.round(+secs); if (!(need > 0)) return { err: 'Aucun retard à rattraper' };
+  const cur = ev.live.cur, ups = ev.program.filter((x) => x.on && !x.done && !(cur && cur.itemId === x.id)), lines = []; const total0 = need;
+  const slots = ups.filter((x) => x.kind === 'anim' && (x.key === 'break' || x.key === 'slot')).map((x) => { const d = Math.round(defMins(x) * 60), o = Math.round((+(x.cfg && x.cfg.minutes0) || defMins(x)) * 60); return { x, d, o, cut: 0, floor: Math.min(d, Math.max(60, Math.round(o * 0.4))) }; });
+  for (let k = 0; k < 8 && need > 0.5; k++) { const open = slots.filter((s) => s.d - s.cut > s.floor); if (!open.length) break; const W = open.reduce((a, s) => a + s.d, 0); let used = 0; open.forEach((s) => { const c = Math.min(need * s.d / W, s.d - s.cut - s.floor); s.cut += c; used += c; }); need -= used; if (used < 0.01) break; }
+  slots.forEach((s) => { const c = Math.round(s.cut); if (c <= 0) return; const nd = s.d - c; s.x.cfg = s.x.cfg || {}; if (!s.x.cfg.minutes0) s.x.cfg.minutes0 = s.o / 60; s.x.cfg.minutes = nd / 60; s.x.mins = nd / 60; lines.push({ id: s.x.id, title: s.x.title, cut: c, from: s.d, to: nd }); });
+  if (need > 0.5) {
+    const gs = ups.filter((x) => x.kind === 'game').map((x) => { const g = C.GAMES.find((y) => y.key === x.key), rs = (x.rounds && x.rounds.length) ? x.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, x.cfg), p = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6; return g && g.schema && rs.length && !(x.mins > 0) ? { x, n: rs.length, p, cap: rs.length * Math.max(0, p - 3) } : null; }).filter((s) => s && s.cap > 0);
+    const W = gs.reduce((a, s) => a + s.cap, 0);
+    if (W > 0) { const take = Math.min(need, W); gs.forEach((s) => { const c = take * s.cap / W, np = Math.round((s.p - c / s.n) * 10) / 10; s.x.cfg = s.x.cfg || {}; s.x.cfg.pause = np; lines.push({ id: s.x.id, title: s.x.title + ' (pauses entre manches)', cut: Math.round(c), from: s.p, to: np, pause: true }); }); need -= take; }
+  }
+  return { ok: true, saved: Math.round(total0 - Math.max(0, need)), left: Math.max(0, Math.round(need)), lines };
+}
 function planHost(ev, a, d) {
+  if (a === 'plan.catchup') return catchup(ev, d.secs);
   if (a === 'plan.set') { if (/^\d{1,2}:\d{2}$/.test(String(d.startAt || ''))) ev.settings.startAt = d.startAt; else if (d.startAt === '') ev.settings.startAt = ''; return { ok: true }; }
-  if (a === 'plan.mins') { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Introuvable' }; it.mins = Math.max(1, Math.min(180, +d.mins || 8)); return { ok: true }; }
+  if (a === 'plan.mins') { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Introuvable' }; if (!(+d.mins > 0) && !(+d.secs > 0)) { delete it.mins; return { ok: true }; } { const sc = d.secs != null ? Math.round(+d.secs) : Math.round((+d.mins || 8) * 60); it.mins = Math.max(1, Math.min(14400, sc)) / 60; } return { ok: true }; }
   if (a === 'plan.rebase') { // le prochain jeu non joué (ou en cours) démarre maintenant : startAt est recalculé
     const nm = Math.round(+d.nowMin); if (!(nm >= 0 && nm < 1440)) return { err: 'Heure invalide' };
     let acc = 0; const first = ev.program.findIndex((x) => x.on && !x.done || (ev.live.cur && ev.live.cur.itemId === x.id));
@@ -192,7 +222,11 @@ function partyStats(ev) {
   const gamesOnly = rows.filter((r) => r.actors > 0); const avgPart = gamesOnly.length ? Math.round(gamesOnly.reduce((a, r) => a + r.part, 0) / gamesOnly.length) : 0;
   const best = gamesOnly.slice().sort((a, b) => b.part - a.part)[0], longest = rows.slice().sort((a, b) => b.secs - a.secs)[0];
   const gains = {}; (ev.log || []).forEach((l) => { if (l.g) gains[l.g] = (gains[l.g] || 0) + Math.max(0, l.pts); });
-  return { players: tot, games: rows.length, avgPart, best: best && best.title, longest: longest && longest.title, rows, reacts: Object.values(ev.players).reduce((a, p) => a + (p.nReact || 0), 0), photos: (ev.photos || []).length, bar: ev.bar ? { sales: ev.bar.sales.reduce((a, s) => a + s.qty, 0), total: ev.bar.sales.filter((s) => s.pay === 'cash').reduce((a, s) => a + s.qty * s.price, 0) } : null };
+  const ps = allPlayers(ev), top = ps.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5).map((p) => ({ name: p.name, av: p.av, score: p.score || 0 }));
+  const tm = {}; ps.forEach((p) => { if (p.team != null) { const t = tm[p.team] || (tm[p.team] = { team: +p.team, n: 0, pts: 0, active: 0 }); t.n++; t.pts += p.score || 0; if ((p.score || 0) > 0 || p.nReact) t.active++; } });
+  const teams = Object.values(tm).map((t) => ({ name: ((ev.teamCustom || {})[t.team] || {}).name || (C.TEAMS[t.team] || {}).name || 'Équipe ' + (t.team + 1), members: t.n, pts: t.pts, avg: t.n ? Math.round(t.pts / t.n) : 0, part: t.n ? Math.round(t.active / t.n * 100) : 0 })).sort((a, b) => b.pts - a.pts);
+  const sends = { wall: (ev.wall || []).length, gb: (ev.gb || []).length, gallery: (ev.gallery || []).length, ded: (ev.ded || []).length }, totalSecs = rows.reduce((a, r) => a + (r.secs || 0), 0), pts = ps.reduce((a, p) => a + (p.score || 0), 0);
+  return { top, teams, sends, totalSecs, pts, avgScore: tot ? Math.round(pts / tot) : 0, players: tot, games: rows.length, avgPart, best: best && best.title, longest: longest && longest.title, rows, reacts: Object.values(ev.players).reduce((a, p) => a + (p.nReact || 0), 0), photos: (ev.photos || []).length, bar: ev.bar ? { sales: ev.bar.sales.reduce((a, s) => a + s.qty, 0), total: ev.bar.sales.filter((s) => s.pay === 'cash').reduce((a, s) => a + s.qty * s.price, 0) } : null };
 }
 
 /* ---------- Routage des actions animateur ---------- */
@@ -211,8 +245,8 @@ function host(ev, a, d, sess) {
 function hostData(ev) {
   return {
     bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
-    mins: Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    mins: Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)])), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
     stats: partyStats(ev), badges: badges(ev)
   };
 }
-module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, badges, partyStats };
+module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };

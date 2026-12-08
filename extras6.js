@@ -58,6 +58,14 @@ function voteHost(ev, a, d) {
   if (a === 'vote.fromPlayers') { PL(ev).filter((p) => !p.bot).forEach((p) => { if (V.cands.length < 40 && !V.cands.find((c) => c.pid === p.id)) V.cands.push({ id: rid(3), name: p.name, pid: p.id }); }); return { ok: true }; }
   return { err: 'Action inconnue' };
 }
+function fundPlayer(ev, p, a, d) {
+  if (a !== 'fund.give') return null; const F = fund(ev), W = require('./wallet');
+  if (!F.on || !F.jt) return { err: 'Les dons en jetons ne sont pas ouverts' };
+  const n = Math.max(1, Math.min(500, Math.round(+d.n || 0))); const r = W.credit(ev, p, -n, 'Don : ' + F.label, 'don'); if (r.err) return r;
+  const amt = Math.round(n * (F.rate || 1) * 100) / 100, before = fundSum(F); F.entries.push({ id: rid(3), amt, note: p.name + ' · ' + n + ' 🪙', jt: n, pid: p.id, t: now() }); if (F.entries.length > 1000) F.entries.shift();
+  const after = fundSum(F); if (before < F.goal && after >= F.goal) say(ev, '🎉 Objectif atteint : ' + F.goal + ' € ! Merci à tous !', 'party', 20); else say(ev, '💝 ' + p.name + ' donne ' + n + ' jeton(s) pour ' + F.label + ' ! Total : ' + after + ' €', 'info', 6);
+  return { msg: 'Merci ! ' + n + ' jeton(s) donné(s) 💝' };
+}
 function votePlayer(ev, p, a, d) {
   const V = vote(ev);
   if (a === 'vote.cast') { if (!V.on) return true; const c = V.cands.find((x) => x.id === d.id); if (!c || (c.pid && c.pid === p.id)) return true; V.votes[p.id] = c.id; return true; }
@@ -133,7 +141,7 @@ const fund = (ev) => X(ev).fund || (X(ev).fund = { on: false, goal: 1000, label:
 const fundSum = (F) => F.entries.reduce((a, e) => a + e.amt, 0);
 function fundHost(ev, a, d) {
   const F = fund(ev);
-  if (a === 'fund.set') { F.goal = Math.max(1, +d.goal || 1000); F.label = clean(d.label, 60) || 'Notre objectif'; F.on = d.on !== false; F.band = d.band !== false; return { ok: true }; }
+  if (a === 'fund.set') { F.goal = Math.max(1, +d.goal || 1000); F.label = clean(d.label, 60) || 'Notre objectif'; F.on = d.on !== false; F.band = d.band !== false; F.jt = !!d.jt; F.rate = Math.max(0.01, +d.rate || 1); return { ok: true }; }
   if (a === 'fund.add') { const amt = Math.round((+d.amt || 0) * 100) / 100; if (!amt) return { err: 'Montant requis' }; const before = fundSum(F); F.entries.push({ id: rid(3), amt, note: clean(d.note, 40), t: now() }); if (F.entries.length > 1000) F.entries.shift(); const after = fundSum(F); if (before < F.goal && after >= F.goal) say(ev, '🎉 Objectif atteint : ' + F.goal + ' € ! Merci à tous !', 'party', 20); else if (d.announce) say(ev, '💶 +' + amt + ' € pour ' + F.label + ' ! Total : ' + after + ' €', 'info', 8); return { ok: true }; }
   if (a === 'fund.del') { F.entries = F.entries.filter((e) => e.id !== d.id); return { ok: true }; }
   if (a === 'fund.show') { F.on = true; lobby(ev, 'fund'); return { ok: true }; }
@@ -279,26 +287,30 @@ function mgBoard(ev) {
 }
 
 /* ---------- Bataille navale par équipes ---------- */
-const NS = 8, FLEET = [4, 3, 3, 2, 2];
+let NS = 8; const FLEET = [4, 3, 3, 2, 2], useN = (N) => { NS = (N && N.size) || 8; };
 const navy = (ev) => X(ev).navy || null;
-function placeFleet() {
+function placeFleet(fleet) {
   const g = Array.from({ length: NS * NS }, () => 0), ships = [];
-  FLEET.forEach((len, k) => { for (let tries = 0; tries < 200; tries++) { const h = Math.random() < 0.5, x = Math.floor(Math.random() * (h ? NS - len + 1 : NS)), y = Math.floor(Math.random() * (h ? NS : NS - len + 1)), cells = []; for (let i = 0; i < len; i++) cells.push((h ? y : y + i) * NS + (h ? x + i : x)); if (cells.some((c) => g[c])) continue; cells.forEach((c) => { g[c] = k + 1; }); ships.push({ k, cells, hit: [] }); break; } });
+  (fleet || FLEET).forEach((len, k) => { for (let tries = 0; tries < 200; tries++) { const h = Math.random() < 0.5, x = Math.floor(Math.random() * (h ? NS - len + 1 : NS)), y = Math.floor(Math.random() * (h ? NS : NS - len + 1)), cells = []; for (let i = 0; i < len; i++) cells.push((h ? y : y + i) * NS + (h ? x + i : x)); if (cells.some((c) => g[c])) continue; cells.forEach((c) => { g[c] = k + 1; }); ships.push({ k, cells, hit: [] }); break; } });
   return { g, ships, shots: {}, };
 }
 function navyHost(ev, a, d) {
   if (a === 'navy.start') {
     const ts = [...new Set(PL(ev).filter((p) => p.team != null).map((p) => p.team))].slice(0, 8); let A = d.a != null && d.a !== '' ? +d.a : ts[0], B = d.b != null && d.b !== '' ? +d.b : ts[1];
     if (A == null || B == null || A === B) return { err: "Il faut au moins 2 équipes avec des joueurs (active d'abord les équipes)" };
-    X(ev).navy = { a: A, b: B, f: { [A]: placeFleet(), [B]: placeFleet() }, turn: A, votes: {}, secs: Math.max(8, Math.min(90, +d.secs || 20)), endAt: now() + (Math.max(8, Math.min(90, +d.secs || 20))) * 1000, state: 'run', winner: null, pts: Math.max(0, Math.min(500, +d.pts || 30)), last: '' }; mt(ev).log.push({ a: A, b: B, g: 'Bataille navale', t: now() }); lobby(ev, 'navy'); return { ok: true, warn: matchWarn(ev, A, B).slice(0, 3) };
+    const size = Math.max(4, Math.min(10, Math.round(+d.size) || 8)), fleet = String(d.fleet || '').split(/[^0-9]+/).filter(Boolean).map(Number).filter((x) => x >= 2 && x <= 5).slice(0, 8), fl0 = fleet.length ? fleet : FLEET.slice();
+    if (fl0.reduce((a, b) => a + b, 0) > size * size * 0.45) return { err: 'Trop de bateaux pour cette grille (max 45 % de cases occupées)' }; NS = size;
+    X(ev).navy = { size, fleet: fl0, a: A, b: B, f: { [A]: placeFleet(fl0), [B]: placeFleet(fl0) }, turn: A, votes: {}, secs: Math.max(8, Math.min(90, +d.secs || 20)), endAt: 0, state: 'place', ready: { [A]: false, [B]: false }, winner: null, pts: Math.max(0, Math.min(500, +d.pts || 30)), last: '' }; mt(ev).log.push({ a: A, b: B, g: 'Bataille navale', t: now() }); lobby(ev, 'navy'); say(ev, '⚓ Bataille navale : placez vos bateaux sur votre téléphone, puis validez !', 'party', 8); return { ok: true, warn: matchWarn(ev, A, B).slice(0, 3) };
   }
-  const N = navy(ev); if (!N) return { err: 'Aucune bataille' };
+  if (a === 'navy.go') { const N0 = navy(ev); if (!N0 || N0.state !== 'place') return { err: 'Pas de phase de placement en cours' }; navyLaunch(ev, N0); return { ok: true }; }
+  const N = navy(ev); if (!N) return { err: 'Aucune bataille' }; useN(N);
   if (a === 'navy.fire') { navyResolve(ev, N); return { ok: true }; }
   if (a === 'navy.stop') { X(ev).navy = null; lobby(ev, 'join'); return { ok: true }; }
   return { err: 'Action inconnue' };
 }
 const other = (N, t) => (t === N.a ? N.b : N.a);
 function navyResolve(ev, N) {
+  useN(N);
   if (N.state !== 'run') return; const tgt = N.f[other(N, N.turn)], c = {}; Object.values(N.votes).forEach((x) => { c[x] = (c[x] || 0) + 1; });
   let cell; const arr = Object.entries(c).filter(([k]) => !tgt.shots[k]).sort((a, b) => b[1] - a[1]); if (arr.length) cell = +arr[0][0]; else { const free = []; for (let i = 0; i < NS * NS; i++) if (!tgt.shots[i]) free.push(i); cell = free[Math.floor(Math.random() * free.length)]; }
   const hit = tgt.g[cell] > 0; tgt.shots[cell] = hit ? 2 : 1; let txt = 'Raté…'; if (hit) { const sh = tgt.ships.find((s) => s.cells.includes(cell)); sh.hit.push(cell); txt = sh.hit.length === sh.cells.length ? '💥 Touché-coulé !' : '🔥 Touché !'; }
@@ -307,13 +319,29 @@ function navyResolve(ev, N) {
   N.votes = {}; if (!hit) N.turn = other(N, N.turn); N.endAt = now() + N.secs * 1000;
 }
 function navyTeamName(ev, t) { try { return require('./extras3').teamName(ev, t); } catch (e) { return 'Équipe ' + t; } }
+
+/* ---- phase de placement : chaque équipe pose ses bateaux (modifiables jusqu'à validation), la partie démarre quand les deux sont prêtes ---- */
+function navyLaunch(ev, N) { N.state = 'run'; N.turn = N.a; N.votes = {}; N.endAt = now() + N.secs * 1000; say(ev, '⚓ C\'est parti ! ' + navyTeamName(ev, N.a) + ' tire en premier.', 'party', 8); }
+const shipH = (s) => s.cells.length < 2 || s.cells[1] - s.cells[0] === 1;
+function navyRebuild(fl) { fl.g = Array.from({ length: NS * NS }, () => 0); fl.ships.forEach((s) => s.cells.forEach((c) => { fl.g[c] = s.k + 1; })); }
+function navyMove(fl, k, x, y, h) {
+  const s = fl.ships.find((q) => q.k === k); if (!s) return false; const len = s.cells.length; x = Math.max(0, Math.min(h ? NS - len : NS - 1, x)); y = Math.max(0, Math.min(h ? NS - 1 : NS - len, y));
+  const cells = []; for (let i = 0; i < len; i++) cells.push((h ? y : y + i) * NS + (h ? x + i : x));
+  if (fl.ships.some((o) => o.k !== k && o.cells.some((c) => cells.includes(c)))) return false; s.cells = cells; navyRebuild(fl); return true;
+}
 function navyPlayer(ev, p, a, d) {
-  if (a !== 'navy.vote') return false; const N = navy(ev); if (!N || N.state !== 'run' || p.team !== N.turn) return true; const c = Math.round(+d.c); if (!(c >= 0 && c < NS * NS) || N.f[other(N, N.turn)].shots[c]) return true; N.votes[p.id] = c; return true;
+  if (/^navy\.(place|rot|rand|ready)$/.test(a)) { const N0 = navy(ev); useN(N0); if (!N0 || N0.state !== 'place' || (p.team !== N0.a && p.team !== N0.b) || N0.ready[p.team]) return true; const fl = N0.f[p.team];
+    if (a === 'navy.place') { const c = Math.round(+d.c), k = Math.round(+d.k), s = fl.ships.find((q) => q.k === k); if (s && c >= 0 && c < NS * NS) navyMove(fl, k, c % NS, Math.floor(c / NS), shipH(s)); }
+    else if (a === 'navy.rot') { const k = Math.round(+d.k), s = fl.ships.find((q) => q.k === k); if (s) navyMove(fl, k, s.cells[0] % NS, Math.floor(s.cells[0] / NS), !shipH(s)); }
+    else if (a === 'navy.rand') { N0.f[p.team] = placeFleet(N0.fleet); }
+    else if (a === 'navy.ready') { N0.ready[p.team] = true; if (N0.ready[N0.a] && N0.ready[N0.b]) navyLaunch(ev, N0); else say(ev, '✅ ' + navyTeamName(ev, p.team) + ' a placé ses bateaux', 'info', 4); }
+    return true; }
+  if (a !== 'navy.vote') return false; const N = navy(ev); useN(N); if (!N || N.state !== 'run' || p.team !== N.turn) return true; const c = Math.round(+d.c); if (!(c >= 0 && c < NS * NS) || N.f[other(N, N.turn)].shots[c]) return true; N.votes[p.id] = c; return true;
 }
 function navyView(ev, p, full) {
-  const N = navy(ev); if (!N) return null; const mk = (t, own) => ({ t, n: navyTeamName(ev, t), cells: N.f[t].g.map((v, i) => { const s = N.f[t].shots[i]; return s === 2 ? 2 : s === 1 ? 1 : (own && v ? 3 : 0); }), left: N.f[t].ships.filter((s) => s.hit.length < s.cells.length).length });
+  const N = navy(ev); if (!N) return null; useN(N); const mk = (t, own) => ({ t, n: navyTeamName(ev, t), cells: N.f[t].g.map((v, i) => { const s = N.f[t].shots[i]; return s === 2 ? 2 : s === 1 ? 1 : (own && v ? 3 : 0); }), left: N.f[t].ships.filter((s) => s.hit.length < s.cells.length).length });
   const myT = p ? p.team : null;
-  return { turn: N.turn, turnName: navyTeamName(ev, N.turn), state: N.state, winner: N.winner, last: N.lastTxt || '', left: Math.max(0, N.endAt - now()), size: NS, A: mk(N.a, full || myT === N.a), B: mk(N.b, full || myT === N.b), my: myT, myVote: p ? N.votes[p.id] : null, votes: Object.values(N.votes).reduce((o, c) => { o[c] = (o[c] || 0) + 1; return o; }, {}) };
+  return { turn: N.turn, turnName: navyTeamName(ev, N.turn), state: N.state, winner: N.winner, last: N.lastTxt || '', left: Math.max(0, N.endAt - now()), size: NS, A: mk(N.a, full || myT === N.a), B: mk(N.b, full || myT === N.b), my: myT, myVote: p ? N.votes[p.id] : null, ready: { A: !!N.ready && !!N.ready[N.a], B: !!N.ready && !!N.ready[N.b] }, ships: (myT === N.a || myT === N.b) && N.state === 'place' && p ? N.f[myT].ships.map((s) => ({ k: s.k, cells: s.cells })) : undefined, myReady: p && N.ready ? !!N.ready[myT] : false, votes: Object.values(N.votes).reduce((o, c) => { o[c] = (o[c] || 0) + 1; return o; }, {}) };
 }
 
 /* ---------- Équipes manuelles & rotation des affrontements ---------- */
@@ -415,10 +443,12 @@ function host(ev, a, d) {
   if (a.startsWith('mg.')) return mgHost(ev, a, d); if (a.startsWith('navy.')) return navyHost(ev, a, d);
   if (a === 'scr.layout') { const ids = ['jb', 'sp', 'tick', 'tband', 'fband', 'wclock', 'wrank', 'resband'], out = {}; ids.forEach((id) => { const c = (d.layout || {})[id]; if (c && typeof c === 'object') out[id] = { on: c.on !== false, x: Math.max(0, Math.min(100, +c.x || 0)), y: Math.max(0, Math.min(100, +c.y || 0)), s: Math.max(0.4, Math.min(4, +c.s || 1)) }; }); ev.layout = Object.keys(out).length ? out : null; return { ok: true }; }
   if (a === 'ha.clear') { al(ev).list = []; return { ok: true }; }
+  if (a === 'rescue.on') { const L0 = ev.live; if (L0.rescue && L0.rescue.on) { L0.rescue.msg = String(d.msg || L0.rescue.msg).slice(0, 140); return { ok: true }; } L0.rescue = { on: true, msg: String(d.msg || 'On revient très vite ! 🎶').slice(0, 140), music: /^\/media\/[\w.-]+$/.test(String(d.music || '')) ? d.music : '', at: Date.now() }; return { ok: true }; }
+  if (a === 'rescue.off') { const L0 = ev.live, r0 = L0.rescue; if (!r0 || !r0.on) return { ok: true }; const dt = Date.now() - r0.at; r0.on = false; const c0 = L0.cur; if (c0 && dt > 0) { c0.startedAt += dt; const s0 = c0.st; if (s0) ['startedAt', 'phaseAt', 'endsAt'].forEach((k) => { if (s0[k]) s0[k] += dt; }); } if (L0.autoNextAt) L0.autoNextAt += dt; return { ok: true, paused: Math.round(dt / 1000) }; }
   if (a === 'kids.set') { ev.settings.kids = !!d.on; return { ok: true }; }
   return { err: 'Action inconnue' };
 }
-const player = (ev, p, a, d) => { d = d || {}; return huntPlayer(ev, p, a, d) || votePlayer(ev, p, a, d) || qnaPlayer(ev, p, a, d) || menuPlayer(ev, p, a, d) || mgPlayer(ev, p, a, d) || navyPlayer(ev, p, a, d) || teamPlayer(ev, p, a, d); };
+const player = (ev, p, a, d) => { d = d || {}; return huntPlayer(ev, p, a, d) || fundPlayer(ev, p, a, d) || votePlayer(ev, p, a, d) || qnaPlayer(ev, p, a, d) || menuPlayer(ev, p, a, d) || mgPlayer(ev, p, a, d) || navyPlayer(ev, p, a, d) || teamPlayer(ev, p, a, d); };
 function tick(ev, t) {
   let ch = mgTick(ev, t); const N = navy(ev); if (N && N.state === 'run' && t >= N.endAt) { navyResolve(ev, N); ch = true; }
   const M = X(ev).mid; if (M && M.at && !M.said && t >= M.at) { M.said = true; ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name: 'tada' }; say(ev, '🎆 ' + M.label, 'party', 20); ch = true; }
@@ -433,7 +463,7 @@ function hostData(ev) {
     vote: { on: V.on, closed: V.closed, title: V.title, live: V.live, self: V.self, cands: V.cands, board: voteBoard(ev, true), total: Object.keys(V.votes).length },
     qna: { open: Q.open, mod: Q.mod, shown: Q.shown, items: Q.items.filter((i) => i.state === 'ok').slice(-60).map((i) => ({ id: i.id, name: i.name, text: i.text, v: Object.keys(i.votes).length, answered: i.answered })).sort((a, b) => b.v - a.v) },
     tables: tbl(ev).list, menu: Object.assign({ allergens: ALLERGENS, diets: DIETS, totals: menuTotals(ev) }, menu(ev)),
-    fund: { on: F.on, goal: F.goal, label: F.label, band: F.band, sum: fundSum(F), entries: F.entries.slice(-30).reverse() },
+    fund: { jt: !!F.jt, rate: F.rate || 1, jtSum: F.entries.reduce((a, x) => a + (x.jt || 0), 0), on: F.on, goal: F.goal, label: F.label, band: F.band, sum: fundSum(F), entries: F.entries.slice(-30).reverse() },
     tix: Object.assign({ totals: tixTotals(ev), key: (ev.door || {}).key || '' }, T), scripts: x.scripts || {}, alerts: A.list, hostPush: A.push.length, mid: x.mid || { at: 0, label: 'Bonne année !' },
     mg: mg(ev) ? Object.assign({ type: mg(ev).type, state: mg(ev).state, n: Object.keys(mg(ev).subs).length, stmts: (mg(ev).stmts || []).length, shown: mg(ev).shown, hints: (mg(ev).hints || []).length, opts: mg(ev).opts }, {}) : null, types: MG_TYPES,
     navy: navy(ev) ? navyView(ev, null, true) : null, match: Object.assign(matchStats(ev), { suggest: matchSuggest(ev), log: mt(ev).log.slice(-12).reverse().map((m) => ({ a: navyTeamName(ev, m.a), b: navyTeamName(ev, m.b), g: m.g })) }), teamMode: ev.settings.teamMode || 'random', teamGirls: ev.settings.teamGirls == null ? Math.floor((ev.settings.teams || 0) / 2) : ev.settings.teamGirls, ageCut: ev.settings.ageCut == null ? 1 : ev.settings.ageCut, kids: !!ev.settings.kids };
@@ -463,7 +493,7 @@ function playerView(ev, p) {
   const nv = navyView(ev, p, false); if (nv && nv.my != null && nv.state === 'run') { out.navy = nv; if (nv.turn === nv.my) out.alert = out.alert || '⚓ Ton équipe tire ! Choisis une case'; } else if (nv) out.navy = nv;
   if (X(ev).hunt && H.on && !out.alert) out.alert = '';
   if (ev.settings.teamMode === 'free' && (ev.settings.teams || 0) >= 0) { const X3 = require('./extras3'), C = require('./catalog'), cnt = {}; PL(ev).forEach((q) => { if (q.team != null) cnt[q.team] = (cnt[q.team] || 0) + 1; }); out.teams = { free: true, lock: !!ev.settings.teamLock, canCreate: ev.settings.teamCreate !== false && (ev.settings.teams || 0) < 12, my: p.team, list: Array.from({ length: ev.settings.teams || 0 }, (_, i) => ({ i, n: X3.teamName(ev, i), e: (C.TEAMS[i] || {}).e, c: (C.TEAMS[i] || {}).c, k: cnt[i] || 0 })) }; }
-  const F = fund(ev); if (F.on) out.fund = { goal: F.goal, sum: fundSum(F), label: F.label };
+  const F = fund(ev); if (F.on) out.fund = { goal: F.goal, sum: fundSum(F), label: F.label, jt: !!F.jt, rate: F.rate || 1, bal: p.jt || 0, wOn: !!p.wOpen };
   return out;
 }
 function addHostPush(ev, sub) { const A = al(ev); A.push = A.push.filter((x) => x.endpoint !== sub.endpoint).concat([{ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }]).slice(-5); }

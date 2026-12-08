@@ -79,7 +79,7 @@
     const mark = (s) => { let ok = false; s = s.trim(); if (/^[*✓✔]/.test(s)) { ok = true; s = s.replace(/^[*✓✔]\s*/, ''); } if (/[*✓✔]$/.test(s)) { ok = true; s = s.replace(/\s*[*✓✔]$/, ''); } return [s, ok]; };
     blocks.forEach((b) => {
       const lines = b.split('\n').map((x) => x.trim()).filter(Boolean); if (!lines.length) return;
-      if (lines.length === 1 && lines[0].includes('|')) { const p = lines[0].split('|').map((x) => x.trim()); if (p.length >= 3) { let ans = null; const last = p[p.length - 1]; let opts = p.slice(1); if (/^[1-9]$|^[a-h]$/i.test(last) && opts.length >= 3) { ans = /\d/.test(last) ? +last - 1 : LET.indexOf(last.toLowerCase()); opts = opts.slice(0, -1); } const mk = opts.map(mark); opts = mk.map((x) => x[0]); const mi = mk.findIndex((x) => x[1]); if (mi >= 0) ans = mi; if (ans != null && ans >= 0 && ans < opts.length) out.push({ q: stripNum(p[0]), opts, correct: ans }); } return; }
+      if (lines.length === 1 && /[|;]/.test(lines[0])) { const p = lines[0].split(/[|;]/).map((x) => x.trim()); if (p.length >= 3) { let ans = null; const last = p[p.length - 1]; let opts = p.slice(1); if (/^[1-9]$|^[a-h]$/i.test(last) && opts.length >= 3) { ans = /\d/.test(last) ? +last - 1 : LET.indexOf(last.toLowerCase()); opts = opts.slice(0, -1); } const mk = opts.map(mark); opts = mk.map((x) => x[0]); const mi = mk.findIndex((x) => x[1]); if (mi >= 0) ans = mi; if (ans != null && ans >= 0 && ans < opts.length) out.push({ q: stripNum(p[0]), opts, correct: ans }); } return; }
       const q = stripNum(lines[0]); let opts = [], ans = -1, ansTxt = null;
       lines.slice(1).forEach((l) => { const r = /^(?:bonne\s+)?(?:r[ée]ponse|reponse|solution|correct)\s*[:=\-]\s*(.+)$/i.exec(l); if (r) { ansTxt = r[1].trim(); return; } const m = /^[(\[]?([a-hA-H1-8])[)\].:\-–]\s+(.+)$/.exec(l) || /^[-•·]\s*(.+)$/.exec(l); const raw = m ? m[m.length - 1] : l; const [t, ok] = mark(raw); if (ok) ans = opts.length; opts.push(t); });
       if (ansTxt != null) { const a = ansTxt.replace(/^[(\[]|[)\]]$/g, '').trim(); if (/^[a-h]$/i.test(a)) ans = LET.indexOf(a.toLowerCase()); else if (/^[1-8]$/.test(a)) ans = +a - 1; else { const i = opts.findIndex((o) => o.toLowerCase() === a.toLowerCase()); if (i >= 0) ans = i; } }
@@ -94,7 +94,7 @@
     const gs = select('qg', keys.map((g) => [g.key, g.emoji + ' ' + g.name]), { v: 'quiz' }), info = el('div', 'small muted'), ttl = input('qt', 'Titre au programme', { v: 'Quiz' });
     const upd = () => { const r = parseQuiz(ta.value); info.textContent = r.length ? '✅ ' + r.length + ' question(s) reconnue(s)' : 'Rien de reconnu pour l\'instant'; return r; }; ta.oninput = upd;
     body.append(
-      el('div', 'small muted', 'Formats acceptés : blocs « Question / A) … B) … / Réponse : B », ou une ligne « Question | a | b | c | d | 2 », ou bonne réponse marquée d\'une *.'),
+      el('div', 'small muted', 'Formats acceptés : blocs « Question / A) … B) … / Réponse : B », ou une ligne « Question ; a ; b ; c ; d ; 2 », ou bonne réponse marquée d\'une *.'),
       ta, info, row(gs, ttl), el('hr'),
       el('div', 'small muted', 'Animo n\'a pas d\'IA intégrée. Pour générer des questions sur un thème : copie la consigne, colle-la dans Claude (ou un autre assistant), puis colle sa réponse ci-dessus.'),
       row(th, nn, btn('📋 Copier la consigne', async () => { const t = PROMPT(th.value || 'culture générale', nn.value || 10); try { await navigator.clipboard.writeText(t); A.toast('Consigne copiée ✔'); } catch (e) { ta.value = t; } }, 'ghost sm')),
@@ -108,7 +108,7 @@
     return sect('☕ Pauses intelligentes', row(el('span', null, 'Une pause après'), n, el('span', null, 'jeux')), row(mi, tx), mu, row(btn('Insérer les pauses', () => go(false)), btn('Retirer les pauses auto', () => go(true), 'ghost sm')), el('div', 'small muted', 'Un décompte s\'affiche sur tous les écrans, avec la musique choisie.'));
   }
   const prog0 = V.prog;
-  V.prog = (root) => { prog0(root); if (window._H.ME && window._H.ME.role !== 'host') return; root.insertBefore(sect('🧠 Quiz express', row(btn('📥 Coller une liste de questions / générer sur un thème', quizModal)), el('div', 'small muted', 'Plus rapide que le tableur : colle tes questions, Animo les range.')), root.firstChild.nextSibling || null); root.appendChild(pauseBox()); };
+  V.prog = (root) => { prog0(root); if (window._H.ME && window._H.ME.role !== 'host') return; root.appendChild(pauseBox()); };
 
   /* ---------- Lots (tombola & loto) ---------- */
   function prizesCard() {

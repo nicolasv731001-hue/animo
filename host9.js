@@ -43,7 +43,7 @@
     return sect('🛡 Accès modérateur', box);
   }
   function recapCard() {
-    const box = el('div'), url = lnk('/recap.html?e=' + CODE()); box.append(tog('recapOpen', 'Ouvrir le récap dès maintenant (sinon : à la fin de la soirée)'), el('div', 'small muted', 'Page à partager : classement, photos, livre d\'or et chiffres de la soirée. Les invités reçoivent le lien par notification à la clôture.'), qrBox(url), row(el('code', null, url.replace(location.origin, '')), btn('📋 Copier', () => { navigator.clipboard && navigator.clipboard.writeText(url); A.toast('Lien copié'); }, 'ghost sm')));
+    const box = el('div'), url = lnk('/recap.html?e=' + CODE()); box.append(tog('recapOpen', 'Ouvrir le récap dès maintenant (sinon : à la fin de la soirée)'), el('div', 'small muted', 'Page à partager : classement, photos, livre d\'or et chiffres de la soirée. Les invités reçoivent le lien par notification à la clôture.'), qrBox(url), row(el('code', null, url.replace(location.origin, '')), btn('📋 Copier', () => { navigator.clipboard && navigator.clipboard.writeText(url); A.toast('Lien copié'); }, 'ghost sm')), el('hr'), el('div', 'small muted', '🎞️ Chaque invité reçoit un lien souvenir personnel (stats, ses photos, vidéo-souvenir) dans son téléphone et par notification. Pour les envoyer toi-même (WhatsApp, e-mail) :'), btn('📋 Copier tous les liens souvenir (nom ; lien)', async () => { try { const r = await A.api('/api/souvenir/list?e=' + CODE()); const t = r.list.map((x) => x.name + ' ; ' + location.origin + x.url).join('\n'); navigator.clipboard && navigator.clipboard.writeText(t); A.toast(r.list.length + ' liens copiés'); } catch (x) { A.toast(x.message); } }, 'ghost sm'));
     return sect('📸 Récap de la soirée', box);
   }
   function inviteCard() {

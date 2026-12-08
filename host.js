@@ -90,7 +90,7 @@
 
   /* ---------- une soirée ---------- */
   const GROUPS = [
-    { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'jj', l: '🎛 Jour J' }] },
+    { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'live', c: 'send', l: '📣 Envois & outils' }, { t: 'jj', l: '🎛 Jour J' }] },
     { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'setup', c: 'eq', l: '👥 Équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils', host: 1 }, { t: 'setup', c: 'sec', l: '🛟 Sécurité', host: 1 }] },
     { id: 'anim', l: '🎪 Animations', subs: [{ t: 'setup', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'setup', c: 'pub', l: '🗳 Public', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'setup', c: 'rep', l: '🍽 Accueil', host: 1 }, { t: 'setup', c: 'med', l: '🗂 Médias du PC', host: 1 }] },
     { id: 'sport', l: '🏆 Sport', subs: [{ t: 'sport', c: 'tour', l: '🏆 Tournoi' }, { t: 'sport', c: 'boards', l: '📟 Tableaux de marque' }, { t: 'sport', c: 'poll', l: '📊 Sondages' }, { t: 'sport', c: 'rank', l: '🏅 Classements' }, { t: 'sport', c: 'acces', l: '🔑 Inscriptions' }] },
@@ -123,8 +123,10 @@
     const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
     if (!force && (key === lastKey || window._holdPaint)) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
+    const sameTab = paint._tab === TAB, sy = sameTab ? (window.scrollY || document.documentElement.scrollTop || 0) : 0; paint._tab = TAB;
     lastKey = key; BODY.textContent = ''; BODY.classList.add('livemode');
     window._V[TAB](BODY); fitSoon(true);
+    if (sameTab && sy) { const back = () => window.scrollTo(0, sy); back(); requestAnimationFrame(back); setTimeout(back, 80); setTimeout(back, 250); }
   }
   /* ---------- Ajustement automatique : tuiles en colonnes + zoom, sans défilement ---------- */
   let fitT = 0, lastFit = null; const fitSoon = (force) => { clearTimeout(fitT); fitT = setTimeout(() => fitHost(force !== false), 60); };
