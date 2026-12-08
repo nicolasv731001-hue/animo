@@ -312,3 +312,4 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 - **Barre du haut** : boutons **🤖 Auto : OUI/NON** (soirée automatique, un clic pour basculer) et **🔓 Tuiles** (déverrouiller le déplacement) à côté de « Écran ». Le panneau de contrôle du jeu affiche aussi « Automatique : OUI/Manuel ».
 - **Mini-jeux express** : phrase d'explication en haut de la carte et courte description de chaque type de mini-jeu sous le choix.
 - **Mini-jeux express** : si un jeu est en cours (il masquerait le mini-jeu), on te propose de l'arrêter ; un message confirme le lancement.
+- **😈 Action ou vérité** : bouton rapide dans « Animations rapides » (tirage d'un invité, il choisit Action ou Vérité sur son téléphone, la carte du bon type s'affiche sur l'écran géant).
