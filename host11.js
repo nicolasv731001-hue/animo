@@ -76,5 +76,91 @@
 
   (window._cards = window._cards || []).push(copyCard, libCard);
   /* le filtre de catégorie (host10) classe ces cartes dans « Outils & sécurité » : on garde les titres reconnus */
+
+  /* ================= Lot 1 : pratique ================= */
+  /* --- voyant santé --- */
+  const HL = { lag: 0, clients: 0, ok: true, batt: null, at: 0 };
+  async function pollHealth() { try { const t0 = Date.now(), r = await fetch('/api/health', { cache: 'no-store' }); const j = await r.json(); HL.ok = r.ok; HL.lag = Date.now() - t0; HL.srvLag = j.lagMs; HL.clients = j.clients; HL.rss = j.rssMB; } catch (e) { HL.ok = false; } HL.at = Date.now(); healthChip(); }
+  if (navigator.getBattery) navigator.getBattery().then((b) => { const u = () => { HL.batt = { lvl: Math.round(b.level * 100), chg: b.charging }; }; u(); b.onlevelchange = u; b.onchargingchange = u; }).catch(() => {});
+  function healthList() {
+    const L = [], live = (HS().status === 'live'), on = HS().online || 0;
+    L.push(!navigator.onLine || !HL.ok ? ['ko', '🌐 Réseau', 'Le serveur ne répond pas. Vérifie le Wi-Fi.'] : HL.lag > 1500 ? ['warn', '🌐 Réseau', 'Lent (' + HL.lag + ' ms)'] : ['ok', '🌐 Réseau', 'OK (' + HL.lag + ' ms)']);
+    L.push(on === 0 && live ? ['warn', '📱 Téléphones', 'Aucun téléphone connecté'] : ['ok', '📱 Téléphones', on + ' connecté(s) · ' + (HS().players || []).length + ' inscrit(s)']);
+    if (sto && sto.gh) L.push(sto.ghPct >= 90 ? ['ko', '☁️ GitHub', sto.ghPct + ' % plein : sauvegarde sur PC !'] : sto.ghPct >= 75 ? ['warn', '☁️ GitHub', sto.ghPct + ' % utilisé'] : ['ok', '☁️ GitHub', sto.ghPct + ' % utilisé']);
+    else if (sto && sto.warn) L.push(['warn', '☁️ Stockage', 'Non permanent (voir Outils)']);
+    L.push(P.state === 'perm' ? ['ko', '💻 Copie PC', 'Dossier à réactiver (clique sur la pastille PC)'] : P.state === 'none' ? ['warn', '💻 Copie PC', 'Aucun dossier choisi'] : P.state === 'unsupported' ? ['warn', '💻 Copie PC', 'Navigateur non compatible'] : P.pend > 15 ? ['warn', '💻 Copie PC', P.pend + ' fichier(s) en attente'] : ['ok', '💻 Copie PC', 'OK']);
+    if (HL.batt) L.push(!HL.batt.chg && HL.batt.lvl < 20 ? ['ko', '🔋 Batterie du PC', HL.batt.lvl + ' % : branche le chargeur !'] : !HL.batt.chg && HL.batt.lvl < 40 ? ['warn', '🔋 Batterie du PC', HL.batt.lvl + ' %'] : ['ok', '🔋 Batterie du PC', HL.batt.lvl + ' %' + (HL.batt.chg ? ' (en charge)' : '')]);
+    if (HL.srvLag > 400) L.push(['warn', '🖥 Serveur', 'Chargé (retard ' + HL.srvLag + ' ms)']);
+    return L;
+  }
+  function healthChip() {
+    const b = document.querySelector('.hostpage .host>.hbar'); if (!b || !isHost()) return; let c = b.querySelector('.hlchip');
+    if (!c) { c = el('span', 'chip hlchip'); c.style.cssText = 'font-size:.8em;cursor:pointer;font-weight:700'; c.onclick = () => { const L = healthList(), bx = el('div'); L.forEach(([s, t, m]) => bx.appendChild(el('div', null, (s === 'ok' ? '🟢 ' : s === 'warn' ? '🟠 ' : '🔴 ') + t + ' — ' + m))); window._H.modal('Santé de la soirée', (box, close) => { box.appendChild(bx); box.appendChild(btn('Fermer', close, 'ghost')); }); }; b.insertBefore(c, b.querySelector('.pcchip') || b.querySelector('.stochip') || b.querySelector('.chip') || null); }
+    const L = healthList(), worst = L.some((x) => x[0] === 'ko') ? 'ko' : L.some((x) => x[0] === 'warn') ? 'warn' : 'ok';
+    c.textContent = (worst === 'ok' ? '🟢 Tout va bien' : worst === 'warn' ? '🟠 À surveiller' : '🔴 Problème'); c.style.background = worst === 'ko' ? 'rgba(239,68,68,.45)' : worst === 'warn' ? 'rgba(245,158,11,.4)' : 'rgba(34,197,94,.3)'; c.title = L.filter((x) => x[0] !== 'ok').map((x) => x[1] + ' : ' + x[2]).join('\n') || 'Cliquer pour le détail';
+  }
+  /* --- annuler --- */
+  async function undo() { try { const r = await H('undo'); if (r && r.err) A.toast(r.err); else { A.toast('↩ ' + ((r && r.msg) || 'Annulé')); window._H.paint(true); } } catch (e) { A.toast(e.message || 'Annulation impossible'); } }
+  function undoBtn() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || !isHost() || b.querySelector('.undobtn')) return; const u = btn('↩ Annuler', undo, 'ghost sm'); u.classList.add('undobtn'); u.title = "Annule la dernière action de l'animateur (Ctrl+Z)"; b.insertBefore(u, b.querySelector('.hlchip') || b.querySelector('.chip') || null); }
+  /* --- raccourcis clavier --- */
+  const typing = (t) => t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable);
+  document.addEventListener('keydown', (e) => {
+    if (!isHost() || typing(e.target) || e.metaKey || e.altKey || document.querySelector('.modal')) return;
+    if ((e.ctrlKey && e.key.toLowerCase() === 'z')) { e.preventDefault(); undo(); return; }
+    if (e.ctrlKey) return;
+    if (e.code === 'Space') { e.preventDefault(); const c = (HS().controls || []).find((x) => x.primary) || (HS().controls || [])[0]; if (c) H('g', { a: c.a, d: c.d }); else H('next'); A.toast('⏭ ' + (c ? c.l : 'Jeu suivant')); }
+    else if (e.key.toLowerCase() === 'p') { H('launchAdhoc', { kind: 'anim', key: 'break' }); A.toast('☕ Pause lancée'); }
+    else if (e.key.toLowerCase() === 'n') { H('next'); A.toast('⏭ Jeu suivant'); }
+    else if (e.key.toLowerCase() === 's') { if (confirm('Arrêter le jeu en cours ?')) H('stop'); }
+    else if (e.key === '?') { A.toast('⌨ Espace = suivant · N = jeu suivant · P = pause · S = stop · Ctrl+Z = annuler'); }
+  });
+  /* --- messages rapides --- */
+  const MSGK = 'animo.quickmsg';
+  const MSG0 = ['🍹 Le bar ferme dans 15 minutes !', '📸 Photo de groupe : tout le monde devant l\'écran !', '🎤 Karaoké dans 5 minutes', '🍕 Le buffet est ouvert', '🔔 Le jeu reprend dans 2 minutes', '🚗 Pensez à ne pas conduire si vous avez bu', '💃 Tout le monde sur la piste !'];
+  const loadMsgs = () => { try { const a = JSON.parse(localStorage.getItem(MSGK)); return Array.isArray(a) && a.length ? a : MSG0.slice(); } catch (e) { return MSG0.slice(); } };
+  function quickMsgCard() {
+    const box = el('div'), L = loadMsgs(); box.appendChild(el('div', 'small muted', 'Un clic = message affiché sur l\'écran et les téléphones (8 s).'));
+    L.forEach((m, i) => { const r = el('div', 'row'); r.style.cssText = 'gap:.3em;align-items:center'; const b = btn(m, () => { H('bcast', { kind: 'message', text: m, style: 'info', to: 'all', secs: 8 }); A.toast('Message envoyé'); }, 'ghost sm'); b.style.cssText = 'flex:1;text-align:left'; r.appendChild(b); r.appendChild(btn('✕', () => { L.splice(i, 1); try { localStorage.setItem(MSGK, JSON.stringify(L)); } catch (e) { /* */ } window._H.paint(true); }, 'ghost sm')); box.appendChild(r); });
+    const inp = el('input'); inp.placeholder = 'Ajouter un message rapide…'; inp.onkeydown = (e) => { if (e.key === 'Enter' && inp.value.trim()) { L.push(inp.value.trim()); try { localStorage.setItem(MSGK, JSON.stringify(L)); } catch (er) { /* */ } window._H.paint(true); } }; box.appendChild(inp);
+    return sect('⚡ Messages rapides', box);
+  }
+  (window._liveCards = window._liveCards || []).push(quickMsgCard);
+  /* --- checklist --- */
+  const CKK = () => 'animo.ck.' + CODE();
+  function checkCard() {
+    let done = {}; try { done = JSON.parse(localStorage.getItem(CKK())) || {}; } catch (e) { /* */ }
+    const W = HS().wallet, items = [
+      ['prog', '📋 Programme prêt (au moins un jeu)', () => (HS().program || []).length > 0],
+      ['bar', '🍹 Buvette configurée (articles créés)', () => !!(((HS().x || {}).bar || {}).items || []).length || !!(W && W.on)],
+      ['pc', '💻 Dossier PC choisi pour la copie des photos', () => P.state === 'ok'],
+      ['bk', '💾 Une sauvegarde a été faite', () => (X6().bk || []).length > 0],
+      ['batt', '🔋 PC branché au secteur', () => !!(HL.batt && HL.batt.chg)],
+      ['screen', '📺 Écran projeté branché et ouvert (/screen.html)'], ['sound', '🔊 Son de la salle testé'], ['music', '🎵 Musique / VirtualDJ testés'], ['qr', '🖨 QR code imprimé ou affiché à l\'entrée'], ['wifi', '📶 Wi-Fi testé (téléphone en 4G + téléphone en Wi-Fi)'], ['teams', '👥 Équipes réglées'], ['rep', '🧪 Mode répétition lancé une fois'], ['bar2', '🧾 Accès buvette distribués (QR des barmans)']];
+    const box = el('div'); let n = 0; items.forEach(([k, l, auto]) => { const a = auto && auto(); const on = a || done[k]; if (on) n++; const lb = el('label'); lb.style.cssText = 'display:flex;gap:.5em;align-items:center;padding:.15em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.checked = !!on; cb.disabled = !!a; cb.onchange = () => { done[k] = cb.checked; try { localStorage.setItem(CKK(), JSON.stringify(done)); } catch (e) { /* */ } window._H.paint(true); }; lb.append(cb, el('span', null, l + (a ? '  (automatique)' : ''))); box.appendChild(lb); });
+    box.insertBefore(el('div', 'small', n + ' / ' + items.length + ' points validés'), box.firstChild);
+    return sect('✅ Checklist avant la soirée', box);
+  }
+  (window._cards = window._cards || []).push(checkCard);
+  setInterval(() => { pollHealth(); undoBtn(); healthChip(); }, 5000); setTimeout(() => { pollHealth(); undoBtn(); }, 1500);
+
+  /* --- apparence : clair / sombre, gros boutons tablette --- */
+  const ap = (n) => { try { return localStorage.getItem('animo.' + n) === '1'; } catch (e) { return false; } };
+  const applyAp = () => { document.documentElement.classList.toggle('hlight', ap('hlight')); document.documentElement.classList.toggle('htablet', ap('htablet')); };
+  applyAp();
+  function apBtns() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || b.querySelector('.apbtn')) return; const mk = (id, lab, tip) => { const x = btn(lab, () => { try { localStorage.setItem('animo.' + id, ap(id) ? '0' : '1'); } catch (e) { /* */ } applyAp(); }, 'ghost sm'); x.classList.add('apbtn'); x.title = tip; return x; }; const a = mk('hlight', '☀/🌙', 'Mode clair / sombre'), t = mk('htablet', '📱', 'Gros boutons (tablette)'); const ref = b.querySelector('.undobtn') || b.querySelector('.chip'); b.insertBefore(a, ref || null); b.insertBefore(t, ref || null); }
+  setInterval(apBtns, 3000); setTimeout(apBtns, 1600);
+
+  /* ================= Lot 3 : buvette ================= */
+  function happyCard() {
+    const box = el('div'), h = ST().happy || {}, W = HS().wallet; box.appendChild(el('div', 'small muted', "Réduction automatique des jetons entre deux heures (arrondie à l'entier, 1 jeton minimum). Tu peux fixer un prix précis ou exclure un article ci-dessous."));
+    const fr = el('input'), to = el('input'), pc = el('input'); fr.type = to.type = 'time'; fr.value = h.from || '18:00'; to.value = h.to || '19:30'; pc.type = 'number'; pc.min = 0; pc.max = 90; pc.value = h.pct == null ? 30 : h.pct; pc.style.width = '5em';
+    const save = (on) => act('happy.set', { on, from: fr.value, to: to.value, pct: +pc.value, tz: new Date().getTimezoneOffset() });
+    box.appendChild(row(check('Happy hour activée', !!h.on, (v) => save(v)), el('span', 'small', 'de'), fr, el('span', 'small', 'à'), to, el('span', 'small', '−'), pc, el('span', 'small', '%'), btn('💾 Enregistrer', () => save(!!h.on), 'ghost sm')));
+    const bi = ((HS().x || {}).bar || {}).items || [];
+    if (bi.length) { box.appendChild(el('div', 'small', 'Prix happy hour par article (laisser vide = réduction %) :')); bi.forEach((it) => { const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.placeholder = '🪙'; inp.style.width = '4.5em'; inp.value = it.hjt == null ? '' : it.hjt; box.appendChild(row(el('span', null, (it.emoji || '🍹') + ' ' + it.name + ' (' + (it.jt == null ? 1 : it.jt) + ' 🪙)'), inp, check('Exclu', !!it.noHappy, (v) => act('happy.item', { id: it.id, hjt: inp.value, noHappy: v })), btn('OK', () => act('happy.item', { id: it.id, hjt: inp.value, noHappy: !!it.noHappy }), 'ghost sm'))); }); }
+    box.appendChild(check('📺 Afficher le menu de la buvette (avec les stocks) sur l\'écran projeté', !!ST().barBoard, (v) => act('happy.board', { on: v })));
+    return sect('🎉 Happy hour & menu à l\'écran', box);
+  }
+  (window._barCards = window._barCards || []).push(happyCard);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();

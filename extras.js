@@ -125,8 +125,10 @@ const TPL = [
   { id: 'sport', name: 'Tournoi sportif', emoji: '🏆', theme: 'foot', teams: 0, desc: 'Tournoi + tableaux de marque + pronostics, avec jeux entre les matchs.', items: [['anim', 'predictions', 4], ['anim', 'tournament', 30], ['anim', 'scoreboard', 30], ['game', 'quiz', 8], ['anim', 'break', 15], ['anim', 'finale', 5]] },
   { id: 'soiree-jeux', name: 'Grande soirée jeux', emoji: '🎲', theme: 'neon', teams: 3, desc: 'Un mélange de tout : votes, musique, défis et duels.', items: [['game', 'quiz', 10], ['game', 'bluff', 8], ['game', 'blindtest', 10], ['game', 'imposteur', 8], ['game', 'dessine', 10], ['anim', 'break', 15], ['game', 'loup', 15], ['game', 'bombe', 6], ['anim', 'daily', 2], ['anim', 'finale', 5]] }
 ];
-function templates() { return TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) })); }
+const RICH = require('./soirees');
+function templates() { return RICH.list().concat(TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) }))); }
 function fromTemplate(id, name) {
+  if (/^rich-/.test(String(id))) return RICH.build(X, id, name);
   const t = TPL.find((x) => x.id === id); if (!t) return null;
   const ev = X.newEvent(name || t.name, t.theme);
   ev.program = t.items.map(([kind, key, mins]) => { const it = X.mkItem(kind, key); if (it) it.mins = mins; return it; }).filter(Boolean);

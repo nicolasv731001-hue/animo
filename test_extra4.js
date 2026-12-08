@@ -50,7 +50,6 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
 { const e2 = S.newEvent('Q'); const it = S.mkItem('game', 'quiz'); it.cfg = Object.assign({}, it.cfg, { fTheme: 'cinéma', order: 'level' }); it.rounds = [{ q: 'a', opts: ['1', '2'], correct: 0, theme: 'Cinéma', level: 'difficile' }, { q: 'b', opts: ['1', '2'], correct: 0, theme: 'Sport', level: 'facile' }, { q: 'c', opts: ['1', '2'], correct: 0, theme: 'cinema', level: 'facile' }, { q: 'd', opts: ['1', '2'], correct: 0, theme: 'Cinéma', level: 'facile' }]; e2.program = [it]; S.startCur(e2, it); const rs = e2.live.cur.st.rs; assert(rs.length === 3 && rs.map((r) => r.q).join('') === 'cda', 'filtre thème + tri niveau ' + JSON.stringify(rs.map((r) => r.q))); }
 { const e3 = S.newEvent('T'); const a = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() }, b2 = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() }; e3.players.a1 = a; e3.players.b1 = b2; e3.settings.invite = true; const it = S.mkItem('game', 'quiz'); it.rounds = [{ q: 'q', opts: ['1', '2'], correct: 0 }]; e3.program = [it]; S.startCur(e3, it); S.playerAction(e3, a, 'optin', { ok: true }); S.playerAction(e3, b2, 'optin', { ok: false });
   const sn = S.snapFor(e3, { role: 'host', perm: 'host', last: '' }); assert(sn.host.live.optin.yes.length === 1 && sn.host.live.optin.no[0].includes('Bob'), 'optin ' + JSON.stringify(sn.host.live.optin)); ok(S.hostAction(e3, 'settime', { secs: 33 }, H), 'settime'); S.hostAction(e3, 'g', { a: 'start' }, H); const st3 = e3.live.cur.st; assert(Math.round((st3.endsAt - Date.now()) / 1000) >= 32 && st3.total === 33, 'temps imposé ' + st3.total); assert(e3.program[0].cfg.timeForce === 33); }
-console.log('test_extra4 OK'); process.exit(0);
 { const S2 = S, e7 = S2.newEvent('W7'), H7 = { role: 'host' }; const mk7 = (id, team) => { const p = { id, token: 't' + id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now(), team }; e7.players[id] = p; return p; };
   const a7 = mk7('a7', 0), b7 = mk7('b7', 0), c7 = mk7('c7', 1); e7.settings.teams = 2;
   assert(S2.hostAction(e7, 'wallet.set', { manual: true, start: 3 }, H7).ok); const d7 = mk7('d7', 1);
@@ -104,3 +103,64 @@ console.log('test_extra4 OK'); process.exit(0);
   assert(S.hostAction(ep, 'pcm.shuffle', { k: 'image', sec: 5 }, G).ok && ep.pcm.shuffle === 'image' && ep.pcm.seq === 2, 'pcm.shuffle');
   assert(S.hostAction(ep, 'pcm.stop', {}, G).ok && ep.pcm.stop && ep.pcm.seq === 3, 'pcm.stop');
   assert(S.hostAction(ep, 'pcm.play', {}, G).err, 'fichier manquant'); }
+
+/* ---- soirées à thème prêtes à l'emploi ---- */
+{ const XT2 = require('./extras'), RICH = require('./soirees'), G = { role: 'host', perm: 'host' };
+  assert(XT2.templates().filter((t) => t.rich).length === RICH.T.length && RICH.T.length >= 10, 'liste des soirées');
+  RICH.T.forEach((t) => { const e = XT2.fromTemplate(t.id, 'T ' + t.id); assert(e && e.program.length === t.items.length, 'programme ' + t.id); assert(e.bar.items.length >= 4, 'buvette ' + t.id);
+    e.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now(), team: 0 }; e.players.b1 = { id: 'b1', token: 'y', name: 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now(), team: 1 };
+    e.program.forEach((it) => { if (it.kind === 'game') { assert(it.rounds.length > 0 || ['quizcine'].includes(it.key) === false, 'manches ' + t.id + '/' + it.key); S.startCur(e, it); assert(e.live.cur, 'démarre ' + t.id + '/' + it.key); let n = 0; const st = e.live.cur.st; while (st.phase !== 'play' && st.phase !== 'end' && n++ < 6) S.hostAction(e, 'g', { a: st.phase === 'intro' ? 'start' : 'next' }, G); e.live.cur = null; } else { S.startCur(e, it); e.live.cur = null; } }); }); }
+
+/* ---- annuler la dernière action ---- */
+{ const eu = S.newEvent('UN'), G = { role: 'host', perm: 'host' }; eu.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 5, conn: 1, seen: Date.now() };
+  const it = S.mkItem('game', 'quiz'); eu.program = [it, S.mkItem('game', 'vraifaux')];
+  S.hostAction(eu, 'next', {}, G); assert(eu.live.cur && eu.live.cur.itemId === it.id, 'jeu 1 lancé');
+  S.hostAction(eu, 'score', { pid: 'a1', delta: 50 }, G); assert(eu.players.a1.score === 55, 'points ajoutés');
+  const r = S.hostAction(eu, 'undo', {}, G); assert(r.ok && eu.players.a1.score === 5, 'points annulés ' + JSON.stringify(r)); assert(eu.live.cur && eu.live.cur.itemId === it.id, 'jeu en cours conservé');
+  S.hostAction(eu, 'undo', {}, G); assert(!eu.live.cur || eu.live.cur.itemId !== it.id, 'lancement annulé'); assert(S.hostAction(eu, 'undo', {}, G).err, 'rien de plus à annuler');
+  assert(eu.clients instanceof Set, 'clients SSE conservés'); }
+
+/* ---- buvette : commandes depuis le téléphone + happy hour ---- */
+{ const eo = S.newEvent('ORD'), G = { role: 'host', perm: 'host' }, WAL = require('./wallet'); eo.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now(), n: 7 };
+  ok(S.hostAction(eo, 'wallet.set', { on: true, start: 10 }, G), 'wallet on'); ok(S.hostAction(eo, 'bar.item', { name: 'Bière', price: 3, jt: 4, stock: 5, emoji: '🍺' }, G), 'item'); ok(S.hostAction(eo, 'wallet.staffAdd', { name: 'Marie', topup: true }, G), 'staff');
+  const key = eo.wallet.staff[0].key, it = eo.bar.items[0]; WAL.ensure(eo, eo.players.a1); assert(eo.players.a1.jt === 10, 'solde départ ' + eo.players.a1.jt);
+  let r = S.playerAction(eo, eo.players.a1, 'ord.add', { items: [{ id: it.id, qty: 2 }] }); assert(r && r.ok, 'commande ' + JSON.stringify(r)); assert(WAL.playerView(eo, eo.players.a1).orders.length === 1, 'commande visible');
+  r = S.playerAction(eo, eo.players.a1, 'ord.add', { items: [{ id: it.id, qty: 2 }] }); assert(r && r.err, 'solde réservé : 2e commande refusée'); 
+  const oid = WAL.barSnap(eo, key).orders[0].id; assert(WAL.barAct(eo, key, 'ordState', { id: oid, state: 'ready' }).ok, 'prête');
+  r = WAL.barAct(eo, key, 'ordState', { id: oid, state: 'served' }); assert(r.ok && eo.players.a1.jt === 2 && it.stock === 3, 'servie : débit 8, stock ' + it.stock + ' solde ' + eo.players.a1.jt);
+  assert(WAL.barSnap(eo, key).orders.length === 0, 'file vide');
+  // happy hour (toute la journée −50 %)
+  ok(S.hostAction(eo, 'happy.set', { on: true, from: '00:00', to: '23:59', pct: 50, tz: 0 }, G), 'happy'); assert(WAL.happyPct(eo) === 50, 'happy actif'); const v = WAL.barSnap(eo, key).items[0]; assert(v.jt === 2 && v.base === 4, 'prix happy ' + v.jt);
+  ok(S.hostAction(eo, 'happy.item', { id: it.id, hjt: 1 }, G), 'prix fixe'); assert(WAL.barSnap(eo, key).items[0].jt === 1, 'prix fixe 1');
+  ok(S.hostAction(eo, 'happy.board', { on: true }, G), 'board'); assert(S.snapFor(eo, 'screen').ev.barBoard.items[0].jt === 1, 'menu écran'); }
+
+/* ---- casino : roulette, blackjack, paris rapides, enchères, fortunes ---- */
+{ const ec = S.newEvent('CAS'), G = { role: 'host', perm: 'host' }; const WAL = require('./wallet');
+  ['a1', 'b1'].forEach((id) => { ec.players[id] = { id, token: id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now() }; });
+  ok(S.hostAction(ec, 'wallet.set', { on: true, start: 100 }, G), 'wallet'); const A = ec.players.a1, B = ec.players.b1; WAL.ensure(ec, A); WAL.ensure(ec, B);
+  const run = (key) => { const it = S.mkItem('anim', key); assert(it, 'item ' + key); ec.program = [it]; S.startCur(ec, it); return ec.live.cur; };
+  const tick = (cur) => S.ENG[cur.mode].tick(ec, cur.st, Date.now() + 20000);
+  // roulette
+  let cur = run('casino-roulette'); assert(cur.mode === 'anim:casino-roulette', 'mode');
+  S.playerAction(ec, A, 'stake', { id: 10 }); S.playerAction(ec, A, 'rbet', { id: 'R' }); S.playerAction(ec, A, 'rnum', { text: '17' }); assert(A.jt === 80, 'mises débitées ' + A.jt);
+  S.playerAction(ec, B, 'stake', { id: 5 }); S.playerAction(ec, B, 'rbet', { id: 'N' });
+  S.hostAction(ec, 'g', { a: 'spin' }, G); assert(cur.st.rp === 'spin', 'spin'); S.playerAction(ec, B, 'rbet', { id: 'R' }); assert(B.jt === 95, 'mise refusée pendant le tour');
+  cur.st.spin.idx = require('./casino').EU.indexOf(17); tick(cur); assert(cur.st.rp === 'shown', 'résultat'); assert(A.jt === 440 && B.jt === 105, 'gain numéro 17 (noir) ' + A.jt + '/' + B.jt);
+  assert(S.snapFor(ec, 'screen').view, 'vue écran roulette'); S.hostAction(ec, 'g', { a: 'again' }, G); assert(cur.st.rp === 'bet');
+  // blackjack
+  cur = run('casino-blackjack'); A.jt = 100; S.playerAction(ec, A, 'stake', { id: 10 }); S.playerAction(ec, A, 'bjdeal', {}); const h = cur.st.bj.a1; assert(h && A.jt === 90, 'donne');
+  if (!h.done) S.playerAction(ec, A, 'bjstand', {}); assert(cur.st.bj.a1.done && [90, 100, 110, 115].includes(A.jt), 'fin de donne ' + A.jt); S.snapFor(ec, 'screen'); S.playerAction(ec, A, 'bjnew', {}); assert(!cur.st.bj.a1, 'nouvelle donne');
+  for (let k = 0; k < 40; k++) { A.jt = 100; S.playerAction(ec, A, 'bjdeal', {}); const hh = cur.st.bj.a1; if (hh && !hh.done) S.playerAction(ec, A, k % 2 ? 'bjdouble' : 'bjhit', {}); if (cur.st.bj.a1 && !cur.st.bj.a1.done) S.playerAction(ec, A, 'bjstand', {}); assert(cur.st.bj.a1.done, 'main finie'); S.playerAction(ec, A, 'bjnew', {}); }
+  // paris rapides
+  ['casino-coin', 'casino-hilo', 'casino-dice'].forEach((k) => { cur = run(k); A.jt = 100; B.jt = 100; S.playerAction(ec, A, 'stake', { id: 10 }); S.playerAction(ec, A, 'qbet', { id: 0 }); S.playerAction(ec, B, 'qbet', { id: 1 }); assert(A.jt === 90, 'pari ' + k);
+    S.hostAction(ec, 'g', { a: 'reveal' }, G); assert(cur.st.q.state === 'done', 'révélé ' + k); assert(A.jt + B.jt >= 170 && A.jt + B.jt <= 290, 'gains cohérents ' + k + ' ' + A.jt + '/' + B.jt); S.snapFor(ec, 'screen'); S.hostAction(ec, 'g', { a: 'again' }, G); assert(cur.st.q.state === 'open'); });
+  // enchères
+  cur = run('casino-auction'); cur.st.cfg.lots = ['Champagne|5', 'Peluche|3']; A.jt = 30; B.jt = 40; S.hostAction(ec, 'g', { a: 'go' }, G); assert(cur.st.au.state === 'bid', 'enchère ouverte');
+  S.playerAction(ec, A, 'abid', { id: 5 }); S.playerAction(ec, B, 'abid', { id: 12 }); S.playerAction(ec, A, 'abid', { id: 11 }); assert(cur.st.au.top.pid === 'b1' && cur.st.au.top.amt === 12, 'meilleure enchère'); S.playerAction(ec, A, 'abid', { id: 99 }); assert(cur.st.au.top.amt === 12, 'solde insuffisant refusé');
+  S.hostAction(ec, 'g', { a: 'sold' }, G); assert(cur.st.au.state === 'sold' && B.jt === 28 && cur.st.won[0].name === 'Champagne', 'adjugé et débité ' + B.jt); S.snapFor(ec, 'screen'); S.hostAction(ec, 'g', { a: 'skip' }, G); assert(cur.st.i === 1);
+  // fortunes
+  cur = run('casino-rich'); assert(S.snapFor(ec, 'screen').view, 'fortunes'); tick(cur);
+  // soirée casino
+  const ce = require('./extras').fromTemplate('rich-casino', 'Casino'); assert(ce && ce.wallet.start === 30 && ce.program.length >= 10 && ce.bar.items.length > 5, 'soirée casino'); ce.players.z = { id: 'z', token: 'z', name: 'Z', av: '😀', score: 0, conn: 1, seen: Date.now() }; ce.program.forEach((it) => { S.startCur(ce, it); S.snapFor(ce, 'screen'); S.snapFor(ce, 'host'); });
+  console.log('casino OK'); }
+console.log('test_extra4 OK'); process.exit(0);

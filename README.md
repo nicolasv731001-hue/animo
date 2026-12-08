@@ -195,3 +195,33 @@ Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, 
 ## Catalogue regroupé
 Les jeux proches sont regroupés en une seule carte avec choix de la variante (Quiz : 8 thèmes + intrus + avant/après ; Petit bac ; Dessin ; Mime ; Mot interdit ; Karaoké ; Ordre ; Devinette de nombre ; Photos ; Deviner qui ; Réflexes ; Memory ; Duel) : 69 jeux → 43 cartes. Les clés d'origine restent valables (programmes et sauvegardes existants inchangés).
 Sous-onglets : Préparer (Programme, Réglages, Équipes, Outils, Sécurité) · Animations (Jeux, Public, Musique, Accueil, Médias du PC) · Sport (Tournoi, Tableaux, Sondages, Classements, Inscriptions) · Buvette (Caisse, Carte, Clients, Personnel, Jetons, Clôture).
+
+## Soirées à thème prêtes à l'emploi
+À la création d'une soirée, choisis un modèle : Anniversaire adultes, Anniversaire enfants (sans alcool), Mariage, Entreprise / team-building, Années 80-90, Foot / match, Réveillon du Nouvel An, Halloween, Karaoké & blind test, Quiz de bar. Chacun apporte un programme chronométré, des questions et contenus déjà écrits (à adapter), l'heure de début, les équipes, le thème visuel et une carte de buvette avec prix, jetons et stocks. Fichier : `soirees.js`.
+
+## Outils pratiques (lot 1)
+- **Voyant santé** dans le bandeau (🟢/🟠/🔴 : réseau, téléphones, GitHub, copie PC, batterie du PC) ; clic = détail.
+- **↩ Annuler** (bouton ou Ctrl+Z) : annule les 8 dernières actions de l'animateur (jeu suivant, arrêt, points, exclusion…).
+- **Raccourcis** : Espace = étape suivante du jeu · N = jeu suivant · P = pause · S = stop · Ctrl+Z = annuler · ? = aide.
+- **⚡ Messages rapides** (onglet Direct) : un clic envoie « Le bar ferme dans 15 min », « Photo de groupe »… ; liste modifiable.
+- **✅ Checklist avant la soirée** (Préparer › Sécurité) : cases manuelles + vérifications automatiques.
+
+## Lot 2 – Esthétique & ambiance
+Effets d'écran (confettis, feux d'artifice, montée de classement), écran d'attente du lobby, tableau de carte de buvette projeté, sauvegardes automatiques et restauration, copie PC, médiathèque du PC, thèmes visuels.
+
+## Lot 3 – Buvette
+- **Commandes depuis le téléphone** : l'invité commande, le personnel voit le panneau (nouvelle → en préparation → prête → servie ; servie = débit des jetons ; annulation possible).
+- **Happy hour** (Buvette › Carte) : plage horaire, réduction en %, prix spécial par article ou exclusion ; bandeau côté bar et tableau de carte sur l'écran.
+- Carte projetée sur l'écran avec prix et prix happy hour.
+
+## Soirée casino (lot 4a)
+Jeux pilotés par l'animateur (aucune table à gérer), joués avec les **jetons du portefeuille** — jamais convertibles en argent : uniquement contre des lots ou des consommations.
+- **🎰 Roulette** : tu lances la roue sur l'écran (37 cases, rouge/noir/vert) ; les invités misent sur rouge/noir, pair/impair, manque/passe (×2), douzaines (×3) ou un numéro plein (×36). « Rien ne va plus » ferme les mises.
+- **🃏 Blackjack** : chaque invité joue contre la banque sur son téléphone (carte, rester, doubler ; blackjack payé 3 pour 2).
+- **🪙 Pile ou face · 🔼 Plus ou moins · 🎲 Dés** : paris rapides entre deux jeux (tu lances, l'écran montre les mises et le résultat).
+- **🔨 Enchères** : sur les lots de la tombola ou une liste « nom|mise de départ » ; une surenchère de dernière seconde prolonge le chrono ; « Adjugé ! » débite le gagnant.
+- **💰 Classement des fortunes** : les portefeuilles les mieux garnis en direct.
+- **Roue de la fortune** : l'animation « Roue de la chance » existante (cases libres).
+- **Soirée prête à l'emploi « Soirée casino »** (Création d'une soirée) : programme, 30 jetons offerts à l'arrivée, carte de la buvette en jetons, billets de tombola.
+- La mise maximale par pari se règle sur chaque jeu. Caisse : crédite les jetons depuis Buvette › Jetons (ou « crédit pour tous »).
+- Correctif : la sauvegarde manuelle (Préparer › Sécurité) échouait sur un identifiant manquant ; et `test_extra4.js` exécute désormais tous ses blocs.

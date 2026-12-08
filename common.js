@@ -167,7 +167,7 @@
   const send = (a, d) => CTX.send && CTX.send(a, d || {});
 
   function img(src) { const i = el('img'); i.src = src; i.alt = ''; i.loading = 'lazy'; return i; }
-  function playerLine(r, you) { const d = el('div', 'rr r' + r.rank + (you ? ' you' : '')); d.append(el('span', 'n', r.rank), el('span', 'av', r.av || ''), el('span', 'nm', r.name)); const v = el('span', 'v', r.val); if (r.gain) v.appendChild(el('span', 'g', '+' + r.gain)); d.appendChild(v); return d; }
+  function playerLine(r, you) { const rk = A._rk || (A._rk = {}), pv = r.id != null ? rk[r.id] : null; if (r.id != null) rk[r.id] = r.rank; const d = el('div', 'rr r' + r.rank + (you ? ' you' : '') + (pv != null && r.rank < pv ? ' up' : '')); d.append(el('span', 'n', r.rank), el('span', 'av', r.av || ''), el('span', 'nm', r.name)); const v = el('span', 'v', r.val); if (r.gain) v.appendChild(el('span', 'g', '+' + r.gain)); d.appendChild(v); return d; }
   const sendBtn = (label, fn, cls) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = fn; return b; };
 
   const B = {
@@ -340,7 +340,7 @@
     wheel(b) {
       return use('wheel', () => {
         const segs = b.segs, n = segs.length, w = el('div', 'wheelbox'), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-105 -105 210 210'); const g = document.createElementNS(NS, 'g'); svg.appendChild(g);
-        segs.forEach((s, i) => { const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M0 0L' + 100 * Math.cos(a0) + ' ' + 100 * Math.sin(a0) + 'A100 100 0 ' + (n < 3 ? 1 : 0) + ' 1 ' + 100 * Math.cos(a1) + ' ' + 100 * Math.sin(a1) + 'Z'); p.setAttribute('fill', 'hsl(' + (i * 360 / n) + ',75%,52%)'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '1'); g.appendChild(p); const am = (a0 + a1) / 2, t = document.createElementNS(NS, 'text'); t.setAttribute('transform', 'rotate(' + am * 180 / Math.PI + ') translate(62 0)'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'middle'); t.setAttribute('fill', '#fff'); t.setAttribute('font-size', n > 12 ? 6 : 8); t.setAttribute('font-weight', '800'); t.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; g.appendChild(t); });
+        segs.forEach((s, i) => { const a0 = i / n * 2 * Math.PI - Math.PI / 2, a1 = (i + 1) / n * 2 * Math.PI - Math.PI / 2, p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M0 0L' + 100 * Math.cos(a0) + ' ' + 100 * Math.sin(a0) + 'A100 100 0 ' + (n < 3 ? 1 : 0) + ' 1 ' + 100 * Math.cos(a1) + ' ' + 100 * Math.sin(a1) + 'Z'); p.setAttribute('fill', b.colors && b.colors[i] ? b.colors[i] : 'hsl(' + (i * 360 / n) + ',75%,52%)'); p.setAttribute('stroke', '#fff'); p.setAttribute('stroke-width', '1'); g.appendChild(p); const am = (a0 + a1) / 2, t = document.createElementNS(NS, 'text'); t.setAttribute('transform', 'rotate(' + am * 180 / Math.PI + ') translate(62 0)'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'middle'); t.setAttribute('fill', '#fff'); t.setAttribute('font-size', n > 12 ? 6 : 8); t.setAttribute('font-weight', '800'); t.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; g.appendChild(t); });
         w.append(el('div', 'ptr', '▼'), svg); w._rot = 0; w._id = null;
         A.tick(w, () => {
           const sp = w._spin; if (!sp) return;
@@ -409,11 +409,25 @@
     if (fk != null) { const t = [...root.querySelectorAll('[data-keep]')].find((x) => x.dataset.keep === fk && (x.dataset.f || null) === (fs || null)); if (t) { t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) { /* */ } } }
   };
 
+
+  /* ---------- effets visuels : confettis et feu d'artifice ---------- */
+  function fxCanvas() { let cv = document.getElementById('fxcv'); if (!cv) { cv = document.createElement('canvas'); cv.id = 'fxcv'; cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:190'; document.body.appendChild(cv); } cv.width = innerWidth; cv.height = innerHeight; return cv; }
+  let fxP = [], fxRun = 0;
+  function fxLoop() {
+    const cv = document.getElementById('fxcv'); if (!cv) { fxRun = 0; return; } const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    fxP = fxP.filter((p) => p.life > 0 && p.y < cv.height + 40);
+    fxP.forEach((p) => { p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= p.drag; p.life -= 1; p.rot += p.vr; g.save(); g.globalAlpha = Math.max(0, Math.min(1, p.life / 40)); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; if (p.spark) { g.beginPath(); g.arc(0, 0, p.s, 0, 7); g.fill(); } else g.fillRect(-p.s, -p.s / 2, p.s * 2, p.s); g.restore(); });
+    if (fxP.length) fxRun = requestAnimationFrame(fxLoop); else { fxRun = 0; cv.remove(); }
+  }
+  const COLS = ['#ff3cac', '#ffd23f', '#22c55e', '#38bdf8', '#a78bfa', '#fb923c', '#fff'];
+  A.confetti = (n) => { if (localStorage.getItem('animo.nofx') === '1') return; fxCanvas(); n = n || 140; for (let i = 0; i < n; i++) { const left = i % 2; fxP.push({ x: left ? 0 : innerWidth, y: innerHeight * 0.75, vx: (left ? 1 : -1) * (4 + Math.random() * 9), vy: -(8 + Math.random() * 12), g: 0.32, drag: 0.992, s: 4 + Math.random() * 5, c: COLS[i % COLS.length], rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, life: 140 + Math.random() * 60 }); } if (!fxRun) fxRun = requestAnimationFrame(fxLoop); };
+  A.fireworks = () => { if (localStorage.getItem('animo.nofx') === '1') return; fxCanvas(); for (let b = 0; b < 6; b++) setTimeout(() => { const cx = innerWidth * (0.15 + Math.random() * 0.7), cy = innerHeight * (0.15 + Math.random() * 0.4), col = COLS[b % COLS.length]; for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 7; fxP.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.07, drag: 0.975, s: 2 + Math.random() * 2, c: i % 5 === 0 ? '#fff' : col, rot: 0, vr: 0, life: 60 + Math.random() * 30, spark: true }); } if (!fxRun) fxRun = requestAnimationFrame(fxLoop); }, b * 380); };
+
   /* ---------- surcouches : messages, images, sons, réactions ---------- */
   const seen = {};
   A.overlays = (s, o) => {
     o = o || {}; const first = !seen.init; seen.init = 1;
-    if (s.fx && s.fx.seq !== seen.fx) { if (!first && o.sound !== false && s.ev.soundOn) A.sound(s.fx.name); seen.fx = s.fx.seq; }
+    if (s.fx && s.fx.seq !== seen.fx) { if (!first && o.sound !== false && s.ev.soundOn) A.sound(s.fx.name); if (!first && o.visual !== false) { const n = s.fx.name; if (/fireworks|newyear|champagne|fanfare/.test(n)) A.fireworks(); else if (/applause|cheer|goal|levelup|sparkle|correc/.test(n)) A.confetti(); } seen.fx = s.fx.seq; }
     if (s.snd && s.snd.id !== seen.snd) { if (!first && o.snd !== false) { if (s.snd.sound) A.sound(s.snd.sound); else if (s.snd.src) A.playSrc(s.snd.src); } seen.snd = s.snd.id; }
     let m = $('#ov-msg'); const showM = s.msg && A.now() < s.msg.until && !s.msg.gone;
     if (showM) { if (!m) { m = el('div', 'overlay'); m.id = 'ov-msg'; document.body.appendChild(m); } if (m._id !== s.msg.id) { m._id = s.msg.id; m.textContent = ''; m.appendChild(el('div', 'msgov ' + (s.msg.style || ''), s.msg.text)); } m._until = s.msg.until; } else if (m) m.remove();

@@ -360,20 +360,33 @@ function teamMgmt(ev, a, d) {
 
 /* ---------- Sauvegardes de la soirée (avant / après) ---------- */
 const zlib = require('zlib');
+const unset = (k, v) => (v && typeof v === 'object' && Array.isArray(v.__set) ? new Set(v.__set) : v);
+const snapOf = (ev) => { const x = X(ev), keep = x.bk || []; x.bk = []; try { return JSON.stringify(ev, (k, v) => (k[0] === '_' || k === 'clients' || k === 'duels' || k === 'invites' ? undefined : v instanceof Set ? { __set: [...v] } : v)); } finally { x.bk = keep; } };
+function applySnap(ev, snap, keepLive) {
+  const cur = { clients: ev.clients, duels: ev.duels, invites: ev.invites, live: ev.live, players: ev.players, bk: X(ev).bk, undo: ev._undo }, under = {}; Object.keys(ev).forEach((k) => { if (k[0] === '_') under[k] = ev[k]; });
+  Object.keys(ev).forEach((k) => { if (k[0] !== '_' && k !== 'code') delete ev[k]; }); Object.assign(ev, snap); Object.assign(ev, under);
+  ev.clients = cur.clients; ev.duels = cur.duels || {}; ev.invites = cur.invites || {}; ev.x6 = ev.x6 || {}; ev.x6.bk = cur.bk || [];
+  if (keepLive === false || !ev.live) ev.live = cur.live; // sauvegarde complète : l'état du jeu en cours reste celui d'aujourd'hui
+  Object.values(ev.players || {}).forEach((p) => { const o = cur.players && cur.players[p.id]; p.conn = o ? o.conn : 0; p.seen = o ? o.seen : 0; });
+  ev._dirty = true;
+}
 function bkSave(ev, label, auto) {
-  const x = X(ev), keep = x.bk || []; x.bk = []; let snap; try { snap = JSON.stringify(ev, (k, v) => (k[0] === '_' ? undefined : v)); } finally { x.bk = keep; }
-  const z = zlib.gzipSync(snap).toString('base64'); keep.push({ id: rid(), at: now(), label: clean(label, 40) || (auto ? 'Sauvegarde automatique' : 'Sauvegarde'), auto: !!auto, kb: Math.round(z.length / 1024), z });
+  const x = X(ev), keep = x.bk || [], snap = snapOf(ev);
+  const z = zlib.gzipSync(snap).toString('base64'); keep.push({ id: rid(4), at: now(), label: clean(label, 40) || (auto ? 'Sauvegarde automatique' : 'Sauvegarde'), auto: !!auto, kb: Math.round(z.length / 1024), z });
   const autos = keep.filter((b) => b.auto); while (autos.length > 4) { keep.splice(keep.indexOf(autos.shift()), 1); }
   const man = keep.filter((b) => !b.auto); while (man.length > 8) { keep.splice(keep.indexOf(man.shift()), 1); }
   x.bk = keep; return keep[keep.length - 1];
 }
 function bkRestore(ev, id) {
   const x = X(ev), keep = x.bk || [], b = keep.find((e) => e.id === id); if (!b) return { err: 'Sauvegarde introuvable' };
-  let snap; try { snap = JSON.parse(zlib.gunzipSync(Buffer.from(b.z, 'base64')).toString('utf8')); } catch (e) { return { err: 'Sauvegarde illisible' }; }
+  let snap; try { snap = JSON.parse(zlib.gunzipSync(Buffer.from(b.z, 'base64')).toString('utf8'), unset); } catch (e) { return { err: 'Sauvegarde illisible' }; }
   bkSave(ev, 'Avant restauration (' + new Date().toLocaleTimeString('fr-FR') + ')', false);
-  const kept = X(ev).bk; Object.keys(ev).forEach((k) => { if (k[0] !== '_' && k !== 'code') delete ev[k]; }); Object.assign(ev, snap); ev.x6 = ev.x6 || {}; ev.x6.bk = kept;
+  applySnap(ev, snap, false);
   return { ok: true, msg: 'Soirée restaurée : « ' + b.label + ' »' };
 }
+/* ----- annuler la dernière action de l'animateur (8 niveaux, en mémoire) ----- */
+function undoPush(ev, label) { const u = ev._undo || (ev._undo = []); try { u.push({ at: now(), label, snap: snapOf(ev) }); } catch (e) { return; } while (u.length > 8) u.shift(); }
+function undo(ev) { const u = ev._undo || []; const e = u.pop(); if (!e) return { err: 'Rien à annuler' }; let snap; try { snap = JSON.parse(e.snap, unset); } catch (er) { return { err: 'Annulation impossible' }; } applySnap(ev, snap, true); return { ok: true, msg: 'Annulé : ' + e.label }; }
 function bkHost(ev, a, d) {
   if (a === 'bk.save') { const b = bkSave(ev, d.label, false); return { ok: true, id: b.id, msg: 'Sauvegarde faite' }; }
   if (a === 'bk.restore') return bkRestore(ev, d.id);
@@ -383,6 +396,12 @@ function bkHost(ev, a, d) {
 function host(ev, a, d) {
   d = d || {};
   if (a.startsWith('bk.')) return bkHost(ev, a, d);
+  if (a.startsWith('happy.')) {
+    if (a === 'happy.set') { const h = ev.settings.happy = ev.settings.happy || {}; if ('on' in d) h.on = !!d.on; if (/^\d{1,2}:\d{2}$/.test(String(d.from || ''))) h.from = d.from; if (/^\d{1,2}:\d{2}$/.test(String(d.to || ''))) h.to = d.to; if ('pct' in d) h.pct = Math.max(0, Math.min(90, Math.round(+d.pct || 0))); if ('tz' in d) h.tz = Math.max(-840, Math.min(840, Math.round(+d.tz || 0))); return { ok: true }; }
+    if (a === 'happy.board') { ev.settings.barBoard = !!d.on; return { ok: true }; }
+    if (a === 'happy.item') { const it = ((ev.bar && ev.bar.items) || []).find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' }; it.hjt = d.hjt === '' || d.hjt == null ? null : Math.max(0, Math.round(+d.hjt || 0)); it.noHappy = !!d.noHappy; return { ok: true }; }
+    return { err: 'Action inconnue' };
+  }
   if (a.startsWith('pcm.')) { // diffusion d'un fichier du PC sur l'écran projeté (le fichier reste sur le PC de l'écran)
     if (a === 'pcm.stop') { ev.pcm = { stop: true, seq: ((ev.pcm && ev.pcm.seq) || 0) + 1, at: now() }; return { ok: true }; }
     if (a === 'pcm.play') { const f = String(d.n || '').slice(0, 120); if (!f) return { err: 'Fichier manquant' }; ev.pcm = { n: f, k: ['image', 'audio', 'video'].includes(d.k) ? d.k : 'image', sec: Math.max(2, Math.min(300, +d.sec || 8)), loop: !!d.loop, seq: ((ev.pcm && ev.pcm.seq) || 0) + 1, at: now() }; return { ok: true }; }
@@ -448,4 +467,4 @@ function playerView(ev, p) {
   return out;
 }
 function addHostPush(ev, sub) { const A = al(ev); A.push = A.push.filter((x) => x.endpoint !== sub.endpoint).concat([{ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }]).slice(-5); }
-module.exports = { init, host, player, tick, hostData, screenData, playerView, pending, tixRegister, addHostPush, huntSpots: (ev) => hunt(ev).spots, MG_TYPES };
+module.exports = { undoPush, undo, init, host, player, tick, hostData, screenData, playerView, pending, tixRegister, addHostPush, huntSpots: (ev) => hunt(ev).spots, MG_TYPES };

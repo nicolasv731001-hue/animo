@@ -10,7 +10,7 @@
   <div><label class="f">Tu es…</label><div class="row" id="jsex" style="display:flex;gap:.4em"></div></div>
   <div><label class="f">Âge</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
   <div id="jbandw" class="hidden"><label class="f">Ta tranche d'âge (pour les équipes)</label><div class="row" id="jband" style="display:flex;gap:.4em;flex-wrap:wrap"></div></div>
-  <div><label class="f">Ton avatar</label><div class="avgrid" id="jav"></div></div>
+  <div><label class="f">Ton avatar</label><div class="avgrid" id="jav"></div><div class="avgrid" id="jacc" style="margin-top:.3em"></div></div>
   <div><label class="f">Tu reviens ? Ton n° de ticket (facultatif)</label><input id="jtk" inputmode="numeric" maxlength="4" placeholder="Ex : 12"></div>
   <div class="fb ko hidden" id="jerr"></div>
   <button class="btn block" id="jgo">Rejoindre la soirée</button>
@@ -60,6 +60,7 @@
     applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jband',[['-18','-18'],['18-30','18-30'],['30-45','30-45'],['45-60','45-60'],['60+','60+']],v=>{band=v}); $('#jbandw').classList.toggle('hidden',!(info&&info.askBand)); pickRow('#jage',[['major','🍷 Majeur(e) (18 ans ou +)'],['minor','🧒 Mineur(e)']],v=>{age=v});
     $('#app').classList.add('hidden'); $('#join').classList.remove('hidden');
     if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Choisis ton pseudo et ton avatar'):tr('Les inscriptions sont closes.')}
+    let acc=''; const ga=$('#jacc'); if(ga&&!ga.children.length){ ['','🎩','👑','🕶️','🎀','🧢','🎧','🌸','🎓'].forEach(a=>{const b=el('button',a===''?'on':'',a||'∅');b.type='button';b.title=a?'Accessoire':'Sans accessoire';b.onclick=()=>{acc=a;window._acc=a;ga.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};ga.appendChild(b)}) }
     const g=$('#jav'); g.textContent=''; window.CATALOG.AVATARS.forEach(a=>{const b=el('button',a===av?'on':'',a);b.type='button';b.onclick=()=>{av=a;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};g.appendChild(b)});
   }
   let sex='', age='', band='';
@@ -69,7 +70,7 @@
     if(!sex||!age){err.textContent='Indique si tu es une fille / un garçon et si tu es majeur(e) ou mineur(e)';err.classList.remove('hidden');return}
     if(name.length<2){err.textContent='Choisis un pseudo (2 lettres minimum)';err.classList.remove('hidden');return}
     $('#jgo').disabled=true;
-    try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av,sex,age,band,n:(document.getElementById('jtk')||{}).value||''})}); const j=await r.json();
+    try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av:(window._acc||'')+av,sex,age,band,n:(document.getElementById('jtk')||{}).value||''})}); const j=await r.json();
       if(!r.ok){err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}
       sess={pid:j.pid,token:j.token,name:j.name}; A.store.set(K,JSON.stringify(sess)); start();
     }catch(e){err.textContent='Connexion impossible, réessaie.';err.classList.remove('hidden')} finally{$('#jgo').disabled=false}
@@ -162,6 +163,13 @@
     if(s.wallet&&s.wallet.open===false){ const c=card('🪙 Mon portefeuille'); c.appendChild(el('div','muted','Ton portefeuille n\'est pas encore créé. Demande à l\'animateur ou à la buvette : ils le créent pour toi (n° de ticket : '+(s.me&&s.me.n!=null?s.me.n:'')+').')); }
     else if(s.wallet){ const c=card('🪙 Mon portefeuille'); const b=el('div','wbal',s.wallet.bal+' jeton'+(s.wallet.bal>1?'s':'')); b.style.cssText='font-size:2.4em;font-weight:900;text-align:center;color:var(--ac2)'; const q=el('div'); q.style.cssText='width:min(70vw,260px);margin:.4em auto;background:#fff;padding:8px;border-radius:.6em'; A.qr(q,'W:'+s.wallet.wid); const t=el('div','small muted','Montre ce QR à la buvette (ou dis ton n° de ticket : '+(s.me&&s.me.n!=null?s.me.n:'')+'). Code : '+s.wallet.wid); t.style.textAlign='center'; c.append(b,q,t);
       (s.wallet.hist||[]).slice(0,5).forEach(x=>c.appendChild(el('div','small',new Date(x.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' · '+(x.d>0?'+':'')+x.d+' · '+x.why))); }
+    if(s.wallet&&s.wallet.open&&(s.wallet.menu||[]).length){ const oc=card('🍹 Commander au bar'); const W=s.wallet, cart=(window._cart=window._cart||{}); const ST={new:'🆕 Envoyée',prep:'👨‍🍳 En préparation',ready:'🔔 PRÊTE : viens la chercher !',served:'✅ Servie',cancel:'❌ Annulée'};
+      const prev=window._ordSt||(window._ordSt={}); (W.orders||[]).forEach(o=>{ if(prev[o.id]&&prev[o.id]!==o.state&&o.state==='ready'){ try{A.sound('bell');navigator.vibrate&&navigator.vibrate([200,100,200,100,200])}catch(e){} A.toast('🔔 Ta commande est prête !') } prev[o.id]=o.state });
+      const render=()=>{ oc.querySelectorAll('.ordbody').forEach(x=>x.remove()); const body=el('div','ordbody'); if(W.happy)body.appendChild(el('div','small','🎉 Happy hour : −'+W.happy+' % !')); if(W.barClosed)body.appendChild(el('div','muted','🔒 Le bar est fermé.'));
+        let tot=0; W.menu.forEach(m=>{ const q=cart[m.id]||0; tot+=q*m.jt; const r=el('div','row'); r.style.cssText='display:flex;align-items:center;gap:.5em;margin:.25em 0'; const nm=el('span',null,m.emoji+' '+m.name+(m.left!=null&&!m.out?' (plus que '+m.left+')':'')+(m.out?' — épuisé':'')); nm.style.flex='1'; const pr=el('span','small',m.base!==m.jt?'🪙 '+m.jt+' (au lieu de '+m.base+')':'🪙 '+m.jt); const mi=el('button','btn sm ghost','−'),pl=el('button','btn sm','+'); mi.type=pl.type='button'; mi.onclick=()=>{ if(q>0){cart[m.id]=q-1;render()} }; pl.onclick=()=>{ if(!m.out&&q<10){cart[m.id]=q+1;render()} }; r.append(nm,pr,mi,el('b',null,String(q)),pl); body.appendChild(r) });
+        const go=el('button','btn block','Commander'+(tot?' — 🪙 '+tot:'')); go.disabled=!tot||W.barClosed; go.onclick=async()=>{ go.disabled=true; try{ const r=await A.api('/api/act',{e:code,pid:sess.pid,token:sess.token,a:'ord.add',d:{items:Object.keys(cart).filter(k=>cart[k]>0).map(k=>({id:k,qty:cart[k]}))}}); if(r&&r.err){A.toast(r.err)} else { A.toast('Commande envoyée 🍹'); window._cart={} } }catch(e){A.toast(e.message||'Erreur')} };
+        body.appendChild(go); (W.orders||[]).forEach(o=>{ const r=el('div','small'); r.style.cssText='margin-top:.4em;padding:.3em .5em;border-radius:.5em;background:rgba(127,127,127,.15)'; r.textContent=ST[o.state]+' — '+o.lines.map(l=>l.qty+'×'+l.name).join(', ')+' — 🪙 '+o.total; if(o.state==='new'){ const x=el('button','btn sm ghost','Annuler'); x.style.marginLeft='.5em'; x.onclick=()=>A.api('/api/act',{e:code,pid:sess.pid,token:sess.token,a:'ord.cancel',d:{id:o.id}}); r.appendChild(x) } body.appendChild(r) }); oc.appendChild(body) };
+      render() }
   }
   function drawMe3(s,box){
     const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};

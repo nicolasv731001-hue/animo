@@ -7,6 +7,7 @@ const C = require('./catalog');
 const L = require('./lib');
 const E1 = require('./engines');
 const E2 = require('./engines2');
+const CAS = require('./casino');
 const D = require('./duels');
 const SP = require('./sport');
 const XT = require('./extras');
@@ -27,7 +28,7 @@ fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 // ---------- Moteurs ----------
 const LOTO = require('./loto'), WAL = require('./wallet');
-const ENG = Object.assign({}, E1, E2.R, LOTO.R, { duel: D.engine }, SP.R);
+const ENG = Object.assign({}, E1, E2.R, CAS.R, LOTO.R, { duel: D.engine }, SP.R);
 const GAME = Object.fromEntries(C.GAMES.map((g) => [g.key, g]));
 const ANIM = Object.fromEntries(C.ANIMS.map((a) => [a.key, a]));
 
@@ -144,7 +145,7 @@ function tickerText(ev) {
 }
 function pubEv(ev, role) {
   const t = ev.live.ticker, tt = t.on && (t.to === 'all' || (t.to === 'screen') === (role === 'screen' || role === 'host')) ? tickerText(ev) : '';
-  return { code: ev.code, pcm: ev.pcm || null, np: (ev.np && ev.np.show !== false && ev.np.title && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
+  return { barBoard: ev.settings.barBoard && ev.bar ? { happy: WAL.happyPct(ev), items: (ev.bar.items || []).map((x) => ({ e: x.emoji || '🍹', n: x.name, jt: WAL.itemJt(x, ev), base: WAL.baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })) } : null, code: ev.code, startAt: ev.settings.startAt || '', pcm: ev.pcm || null, np: (ev.np && ev.np.show !== false && ev.np.title && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
 }
 function targetOk(to, role) { return to === 'all' || (to === 'screen' ? role === 'screen' || role === 'host' : role === 'player' || role === 'host'); }
 function lobbyBlocks(ev, role, pid) {
@@ -194,7 +195,7 @@ function snapFor(ev, cl) {
   } else if (role === 'player') s.view = lobbyBlocks(ev, role, pid);
   if (role === 'screen' || role === 'host') {
     s.extra = SP.extra(ev, role, null);
-    s.lobby = { mode: live.lobby, qrSp: live.qrSp || 'none', players: allPlayers(ev).filter(L.isOnline).slice(-120).map((p) => ({ name: p.name, av: p.av })), n: allPlayers(ev).length };
+    s.lobby = { mode: live.lobby, qrSp: live.qrSp || 'none', players: allPlayers(ev).filter(L.isOnline).slice(-120).map((p) => ({ name: p.name, av: p.av, ph: p.photo || '' })), n: allPlayers(ev).length };
     s.rank = ranking(ev).slice(0, 5).map((p) => ({ name: p.name, av: p.av, val: p.score || 0 }));
     const rs = ev.settings.reactSecs || 5; s.reactSecs = rs; s.reacts = live.reacts.filter((r) => now0 - r.t < ((r.secs || rs) + 1) * 1000); s.chat = ev.settings.messages ? live.chat.slice(-6) : [];
     if (!cur && live.lobby === 'ranking' && ranking(ev).some((p) => p.score)) s.view = lbBlocks(ev, null, 'Classement', null, 10);
@@ -255,7 +256,7 @@ setInterval(() => {
         if (live.auto) {
           if (AUTO_ACT[cur.mode] && !cur.autoActed && t - cur.startedAt > 3000) { cur.autoActed = true; eng.host(ev, cur.st, AUTO_ACT[cur.mode]); dirty(ev); }
           if (cur.mode === 'bingo' && t - (cur.lastAuto || cur.startedAt) > 20000 && cur.st.phase === 'play') { cur.lastAuto = t; const left = cur.st.songs.map((s, i) => i).filter((i) => !cur.st.played.includes(i)); if (left.length) eng.host(ev, cur.st, 'play', pick(left)); dirty(ev); }
-          if (cur.kind === 'anim' && cur.mode !== 'anim:tournament' && cur.mode !== 'anim:scoreboard' && cur.st.phase === 'play' && !cur.st.endsAt && t - cur.startedAt > (cur.mode === 'anim:wheel' || cur.mode === 'anim:raffle' ? 14000 : 25000)) { eng.host(ev, cur.st, 'finish'); dirty(ev); }
+          if (cur.kind === 'anim' && cur.mode !== 'anim:tournament' && cur.mode !== 'anim:scoreboard' && !cur.mode.startsWith('anim:casino') && cur.st.phase === 'play' && !cur.st.endsAt && t - cur.startedAt > (cur.mode === 'anim:wheel' || cur.mode === 'anim:raffle' ? 14000 : 25000)) { eng.host(ev, cur.st, 'finish'); dirty(ev); }
           if (cur.mode === 'karaoke' && cur.st.phase === 'play' && t - cur.st.startedAt > (String((cur.st.rs[0] || {}).lyrics || '').split('\n').length * 3 + 20) * 1000) { eng.host(ev, cur.st, 'finish'); dirty(ev); }
           if (cur.mode === 'bingo' && cur.st.phase === 'play' && cur.st.played.length >= cur.st.songs.length) { eng.host(ev, cur.st, 'finish'); dirty(ev); }
           if (cur.kind === 'game' && !cur.st.rs && cur.st.phase === 'play' && t - cur.startedAt > 15 * 60000) { eng.host(ev, cur.st, 'finish'); dirty(ev); }
@@ -308,14 +309,18 @@ function closeAudience(ev) {
   allPlayers(ev).forEach((p) => { p.conn = 0; });
 }
 // ---------- Actions animateur ----------
+const ACCS = ['🎩', '👑', '🕶️', '🎀', '🧢', '🎧', '🌸', '🎓'];
+const okAv = (s) => typeof s === 'string' && (C.AVATARS.includes(s) || ACCS.some((a) => s.startsWith(a) && C.AVATARS.includes(s.slice(a.length))));
 function hostAction(ev, a, d, sess) {
   const live = ev.live, cur = live.cur, isHost = sess.role === 'host';
   if (/^(bots|plan|bar|trk|rehearsal)[.]/.test(a)) { const r = XT.host(ev, a, d || {}, sess); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (!isHost && !COHOST_OK.has(a) && !/^(board|poll|rank)\./.test(a)) return { err: 'Droit insuffisant (animateur uniquement)' };
   d = d || {};
+  if (a === 'undo') { const r = X6.undo(ev); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (['launch', 'launchAdhoc', 'stop', 'next', 'score', 'teamScore', 'kick', 'unkick'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'score' || a === 'teamScore' ? 'points' : a);
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (/^(pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(happy|pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(wall|gb|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^goal\./.test(a)) { const r = X2.goalHost(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -388,7 +393,9 @@ function playerAction(ev, p, a, d) {
   else if (a === 'say') { if (!ev.settings.messages || now() - (p._lastSay || 0) < 4000) return; const text = String(d.text || '').replace(/[<>]/g, '').trim().slice(0, 100); if (!text) return; p._lastSay = now(); ev.live.chat.push({ id: ++ev.live.seq, name: p.name, av: p.av, text, t: now() }); if (ev.live.chat.length > 60) ev.live.chat.shift(); }
   else if (a === 'poll.vote') SP.pollVote(ev, p, d);
   else if (a === 'optin') { if (cur) cur.optin[p.id] = !!d.ok; }
-  else if (a === 'profile') { if (d.av && C.AVATARS.includes(d.av)) p.av = d.av; }
+  else if (a === 'ord.add') { const r = WAL.orderAdd(ev, p, d || {}); dirty(ev); return r; }
+  else if (a === 'ord.cancel') { const r = WAL.orderCancel(ev, p, d || {}); dirty(ev); return r; }
+  else if (a === 'profile') { if (d.av && okAv(d.av)) p.av = d.av; }
   else if (a === 'pred.vote') { const pr = ev.preds.find((x) => x.id === d.id); if (pr && pr.state === 'open' && pr.opts[+d.i] != null) pr.votes[p.id] = +d.i; }
   else if (a.startsWith('duel.')) { if (a === 'duel.act') D.cornerAct(ev, p.id, d); else D.corner(ev, p.id, a.slice(5), d); }
   else if (cur) {
@@ -440,7 +447,7 @@ const server = http.createServer(async (req, res) => {
       let name = cleanName(b.name); if (name.length < 2) return json(res, 400, { err: 'Choisis un pseudo (2 lettres minimum)' });
       { const ex = Object.values(ev.players).find((p) => p.name.toLowerCase() === name.toLowerCase()); if (ex && b.n != null && String(b.n).trim() !== '' && String(ex.n) === String(b.n).trim() && !ex.kicked) { ex.seen = Date.now(); return json(res, 200, { pid: ex.id, token: ex.token, name: ex.name, back: true }); } if (ex) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Si c\'est toi qui reviens, indique ton n° de ticket ci-dessous pour retrouver ta place.', ticket: true }); } const nm = name;
       if (allPlayers(ev).length >= 400) return json(res, 403, { err: 'Soirée complète' });
-      const p = { id: rid(3), token: rid(10), name: nm, av: C.AVATARS.includes(b.av) ? b.av : pick(C.AVATARS), team: ev.settings.teamMode === 'free' ? null : smallestTeam(ev, { sex: b.sex, band: BANDS.includes(b.band) ? b.band : '' }), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor', band: BANDS.includes(b.band) ? b.band : '' }; ev.players[p.id] = p; dirty(ev); saveLater();
+      const p = { id: rid(3), token: rid(10), name: nm, av: okAv(b.av) ? b.av : pick(C.AVATARS), team: ev.settings.teamMode === 'free' ? null : smallestTeam(ev, { sex: b.sex, band: BANDS.includes(b.band) ? b.band : '' }), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor', band: BANDS.includes(b.band) ? b.band : '' }; ev.players[p.id] = p; dirty(ev); saveLater();
       return json(res, 200, { pid: p.id, token: p.token, name: p.name });
     }
     if (pn === '/api/mod/snap') { const ev = byCode(url.searchParams.get('e')), s = ev && X5.modSnap(ev, url.searchParams.get('k')); return json(res, s ? 200 : 403, s || { err: 'Accès invalide' }); }
@@ -470,7 +477,7 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/rejoin' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e), p = ev && playerAuth(ev, b.pid, b.token); return json(res, p ? 200 : 404, p ? { ok: true, name: p.name } : { err: 'Session perdue' }); }
     if (pn === '/api/act' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e), p = ev && playerAuth(ev, b.pid, b.token); if (!p) return json(res, 403, { err: 'Session invalide' });
-      playerAction(ev, p, String(b.a || ''), b.d); return json(res, 200, { ok: true });
+      const pr = playerAction(ev, p, String(b.a || ''), b.d); return json(res, 200, pr && (pr.err || pr.msg) ? { ok: !pr.err, err: pr.err, msg: pr.msg } : { ok: true });
     }
     if (pn === '/api/media' && req.method === 'POST') {
       const kind = String(url.searchParams.get('kind') || 'photo'), ev = byCode(url.searchParams.get('e')), sess = session(req, url);
