@@ -34,6 +34,7 @@
 <div class="bye hidden" id="bye"></div>
 <div class="reacts" id="reacts"></div>
 <div class="toast hidden" id="offline">Reconnexion…</div>
+<script>if(/[?&]pv=/.test(location.search)){HTMLMediaElement.prototype.play=function(){return Promise.resolve()};window.AudioContext=window.webkitAudioContext=undefined;try{window.Notification={permission:'denied',requestPermission:()=>Promise.resolve('denied')}}catch(e){}try{Object.defineProperty(navigator,'serviceWorker',{get:()=>({register:()=>Promise.reject(new Error('pv')),getRegistration:()=>Promise.resolve(undefined),ready:new Promise(()=>{}),addEventListener(){}})})}catch(e){}try{window.speechSynthesis.speak=function(){}}catch(e){}}</script>
 <script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script>
 <script>
 (function(){
@@ -50,6 +51,7 @@
   function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
     const m=[['#jt+div+div label.f','Ton pseudo'],['#jav',null]]; const ls=document.querySelectorAll('#join label.f'); if(ls[0])ls[0].textContent=tr('Ton pseudo'); if(ls[1])ls[1].textContent=tr('Ton avatar'); $('#jgo').textContent=tr('Rejoindre la soirée'); }
   let sess=null; try{sess=JSON.parse(A.store.get(K)||'null')}catch(e){}
+  if(A.q('pv')){ sess={pid:A.q('pv'),token:A.q('pt'),name:''}; A.store.set=function(){}; document.documentElement.classList.add('pvmode') }
   let av=window.CATALOG.AVATARS[Math.floor(Math.random()*window.CATALOG.AVATARS.length)], tab='game', snap=null, EMO=['👏','❤️','😂','🔥','🎉','😮','👍','🥳'];
   const ctx={role:'player',send:(a,d)=>act(a,d),upload:(kind,blob)=>A.upload(blob,{kind,e:code,pid:sess.pid,t:sess.token})};
   function act(a,d){ const go=()=>fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,d:d||{}})}); return go().then(r=>{ if(r&&r.status>=500) A.queue(go); return r }).catch(()=>{ if(a!=='react') A.queue(go); A.toast&&A.toast('Connexion instable — ton action sera renvoyée') }) }

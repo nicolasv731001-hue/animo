@@ -305,7 +305,7 @@ E.submitvote = makeRounds({
         const txt = String(d.text || '').trim().slice(0, 120); if (!txt) return;
         if (rd.truth && same(txt, rd.truth)) { st.fb[pid] = { ok: false, text: 'Trop proche de la vraie réponse ! Invente autre chose 😉' }; return; }
         st.subs[pid] = { text: txt };
-      } else { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.subs[pid] = { src: '/m/' + id }; ev.gallery.push({ id, pid, kind: rd.kind === 'draw' ? 'dessin' : 'photo' }); }
+      } else { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.subs[pid] = { src: '/m/' + id }; ev.gallery.push({ id, pid, kind: rd.kind === 'draw' ? 'dessin' : 'photo', t: now() }); }
     } else if (a === 'vote' && st.sub === 'vote') {
       const o = svOptions(st).find((x) => x.k === d.k); if (o && o.pid !== pid) st.votes[pid] = { k: o.k, t: now() };
     }

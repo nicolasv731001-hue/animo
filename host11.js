@@ -61,10 +61,17 @@
   }
 
   /* ----- médiathèque du PC pour l'écran projeté ----- */
+  async function libScan(toast) {
+    if (P.state !== 'ok' || !P.dir || !CODE() || P.scanning) return; P.scanning = true;
+    try { const Lf = await PCFS.list(P.dir, 3), out = []; Lf.forEach((f) => { const k = PCFS.kind(f.n); if (k) out.push({ n: f.n, k }); }); const sig = JSON.stringify(out); if (toast || sig !== P.libSig) { P.libSig = sig; await A.api('/api/pclib', { e: CODE(), files: out }); if (toast) { A.toast(out.length + ' fichier(s) du dossier prêts à être diffusés'); window._H.paint(true); } } } catch (e) { /* */ }
+    P.scanning = false;
+  }
+  setInterval(() => libScan(false), 20000); setTimeout(() => libScan(false), 4000);
   function libCard() {
     const box = el('div'), L = HS().pcl, files = (L && L.files) || [], pcm = (SNAP().ev || {}).pcm;
-    box.appendChild(el('div', 'small muted', "Sur la page Écran (celle du vidéoprojecteur), clique « 📁 Dossier du PC » en bas à gauche et choisis ton dossier de musiques / photos / vidéos. La liste apparaît ici : clique pour diffuser. Les fichiers ne quittent jamais ton PC (ils ne passent pas sur les téléphones)."));
-    if (!files.length) { box.appendChild(el('div', 'muted', 'Aucun dossier choisi sur la page Écran pour le moment.')); return sect('🗂 Médiathèque du PC (écran projeté)', box); }
+    box.appendChild(el('div', 'small muted', "C'est le même dossier que « Copie sur mon PC » (Préparer › Sécurité) : tout ce que les invités envoient (photos, musiques…) est enregistré automatiquement dedans, et tout ce qu'il contient (tes propres musiques, photos, vidéos aussi) peut être diffusé sur l'écran. Les fichiers ne repassent jamais par le serveur pour la diffusion. Garde la page Écran ouverte dans le même navigateur (un autre onglet du PC du vidéoprojecteur)."));
+    box.appendChild(row(P.state === 'unsupported' ? el('div', 'muted', 'Ce navigateur ne permet pas de choisir un dossier : utilise Chrome ou Edge sur le PC.') : btn(P.dir ? '📁 Changer de dossier' : '📁 Choisir le dossier du PC', choose), P.state === 'perm' ? btn('🔓 Réactiver', reauth, 'ok') : '', P.dir ? btn('🔄 Relire le dossier', () => libScan(true), 'ghost sm') : ''));
+    if (!files.length) { box.appendChild(el('div', 'muted', P.dir ? 'Aucun fichier (photo, musique, vidéo) dans le dossier pour le moment.' : 'Aucun dossier choisi pour le moment.')); return sect('🗂 Médiathèque du PC (écran projeté)', box); }
     box.appendChild(el('div', 'small', files.length + ' fichier(s)' + (L.at ? ' — mis à jour à ' + new Date(L.at).toLocaleTimeString('fr-FR') : '') + (pcm && pcm.n ? ' · en cours : ' + pcm.n : '')));
     const sec = el('input'); sec.type = 'number'; sec.min = 2; sec.max = 300; sec.value = 8; sec.style.width = '4.5em';
     box.appendChild(row(btn('🔀 Musique aléatoire', () => H('pcm.shuffle', { k: 'audio' })), btn('🖼 Diaporama photos', () => H('pcm.shuffle', { k: 'image', sec: +sec.value || 8 }), 'ghost'), el('span', 'small', 'image :'), sec, el('span', 'small', 's'), btn('⏹ Arrêter', () => H('pcm.stop'), 'warn')));
@@ -197,15 +204,38 @@
     });
   }
   setInterval(() => { qrHeaderBtn(); inlineQr(); }, 1500);
+  /* ----- 📥 Envois des invités : tout ce que les invités envoient passe par la même chaîne ----- */
+  const ENV = { f: 'all' };
+  function envCard() {
+    const X3 = (HS().x3) || {}, list = X3.env || [], SR = X3.envSrcs || {}, sl = X3.gbSlide, box = el('div');
+    box.appendChild(el('div', 'small muted', "Tout ce que les invités envoient (livre d'or, photos du mur et du photomaton, dessins et photos de jeux, dédicaces) suit le même chemin : tu le **valides ou le refuses** (il est alors enregistré dans le dossier du PC), puis tu décides de l'**afficher sur l'écran ou non**, et tu peux lancer un **diaporama** où l'on voit qui a envoyé quoi.".replace(/\*\*/g, '')));
+    const chips = el('div', 'btnrow'); [['all', 'Tout']].concat(Object.keys(SR).map((k) => [k, SR[k]])).forEach(([k, l]) => chips.appendChild(btn(l + ' (' + (k === 'all' ? list.length : list.filter((i) => i.s === k).length) + ')', () => { ENV.f = k; window._H.paint(true); }, ENV.f === k ? 'ok sm' : 'ghost sm')));
+    box.appendChild(chips);
+    const secs = el('input'); secs.type = 'number'; secs.min = 3; secs.max = 60; secs.value = (sl && sl.secs) || 8; secs.style.width = '4.5em';
+    box.appendChild(row(el('b', null, '🎞 Diaporama :'), el('span', 'small', ENV.f === 'all' ? 'tout ce qui est validé et affiché' : SR[ENV.f]), secs, el('span', 'small', 's'), btn(sl && sl.on ? '🔁 Relancer' : '▶ Lancer', () => { H('gb.slide', { on: true, secs: +secs.value || 8, src: ENV.f }); H('lobby', { mode: 'gb' }); }, 'ok'), btn('◀', () => H('gb.nav', { d: -1 }), 'ghost sm'), btn('▶', () => H('gb.nav', { d: 1 }), 'ghost sm'), sl && sl.on ? btn('⏹ Arrêter', () => { H('gb.slide', { on: false }); H('lobby', { mode: 'join' }); }, 'ghost sm') : ''));
+    const items = list.filter((i) => ENV.f === 'all' || i.s === ENV.f).slice(0, 60); if (!items.length) box.appendChild(el('div', 'muted', 'Rien reçu pour le moment.'));
+    const acts = { gb: ['gb.ok', 'gb.no'], wall: ['wall.ok', 'wall.no'], ded: ['ded.ok', 'ded.no'], gal: ['env.ok', 'env.no'] };
+    items.forEach((x) => { const c = el('div', 'card'); c.style.margin = '.3em 0';
+      c.append(el('div', 'small', ({ ok: '✅', pending: '⏳', no: '🚫' }[x.state] || '') + ' ' + (SR[x.s] || '') + ' — ' + (x.av || '') + ' ' + x.name + (x.text ? ' : ' + x.text : '')));
+      if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-height:6em;max-width:100%;border-radius:.4em;background:#fff'; c.appendChild(im); }
+      const a = acts[x.s]; const b = [];
+      if (x.state !== 'ok') b.push(btn('✔ Valider', () => H(a[0], { id: x.id, s: x.s }), 'ok sm'));
+      if (x.state !== 'no') b.push(btn('✖ Refuser', () => H(a[1], { id: x.id, s: x.s }), 'ghost sm'));
+      if (x.state === 'ok') b.push(btn(x.show ? '🙈 Masquer de l\'écran' : '📺 Afficher sur l\'écran', () => H('env.show', { s: x.s, id: x.id, v: !x.show }), x.show ? 'ok sm' : 'ghost sm'));
+      c.appendChild(row(...b)); box.appendChild(c); });
+    return sect('📥 Envois des invités', box);
+  }
+  (window._cards = window._cards || []).push(envCard);
+
   /* ----- 👁 Aperçu en direct : l'écran géant + l'écran d'un téléphone (panneau flottant, sans clignotement) ----- */
-  const PV = { box: null, ph: null, ifr: null, last: '', code: '' };
+  const PV = { box: null, ph: null, ifr: null, last: '', code: '', auto: true, sel: [], sig: '' };
   const pvOpen = () => { try { return A.store.get('hpv') !== '0'; } catch (e) { return false; } };
   function pvBuild() {
     if (PV.box) return; const b = el('div'); b.id = 'pvbox';
     b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:120;background:#0b0f2aee;border:2px solid var(--line,#667);border-radius:1em;padding:.4em;box-shadow:0 8px 30px #0008;backdrop-filter:blur(8px);max-width:96vw';
     const head = el('div', 'row sb'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:.5em;margin-bottom:.3em;font-weight:800;font-size:.85em;cursor:move';
     const x = btn('✕', () => { A.store.set('hpv', '0'); b.style.display = 'none'; }, 'ghost sm'), big = btn('⛶', () => { b.classList.toggle('pvbig'); pvSize(); }, 'ghost sm'); big.title = 'Agrandir / réduire';
-    head.append(el('span', null, '👁 Aperçu en direct'), el('span', null, [big, x]));
+    const pick = btn('📱 Choisir les téléphones', pvPick, 'ghost sm'); head.append(el('span', null, '👁 Aperçu en direct'), el('span', null, [pick, big, x]));
     const body = el('div'); body.style.cssText = 'display:flex;gap:.5em;align-items:flex-start';
     const sc = el('div'); sc.style.cssText = 'position:relative;overflow:hidden;border-radius:.5em;background:#000'; sc.id = 'pvsc';
     const ifr = document.createElement('iframe'); ifr.style.cssText = 'width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;position:absolute;left:0;top:0'; ifr.setAttribute('tabindex', '-1'); sc.appendChild(ifr);
@@ -213,7 +243,8 @@
     const phw = el('div'); phw.style.cssText = 'position:relative;overflow:hidden;border:3px solid #999;border-radius:1.2em;background:var(--bg,#1b2150)'; phw.id = 'pvph';
     const ph = el('div', 'blocks'); ph.style.cssText = 'width:340px;transform-origin:0 0;position:absolute;left:0;top:0;padding:.6em;pointer-events:none'; phw.appendChild(ph);
     const lab2 = el('div', 'small muted center', '📱 Téléphone des invités'); const c2 = el('div'); c2.append(phw, lab2);
-    body.append(c1, c2); b.append(head, body); document.body.appendChild(b); Object.assign(PV, { box: b, ph, ifr, sc, phw });
+    const real = el('div'); real.style.cssText = 'display:flex;gap:.4em;align-items:flex-start'; PV.real = real; PV.c2 = c2;
+    body.append(c1, c2, real); b.append(head, body); document.body.appendChild(b); Object.assign(PV, { box: b, ph, ifr, sc, phw });
     let dx = 0, dy = 0, drag = false; head.onpointerdown = (e) => { if (e.target.closest('button')) return; drag = true; const r = b.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top; head.setPointerCapture(e.pointerId); }; head.onpointermove = (e) => { if (!drag) return; b.style.left = Math.max(0, e.clientX - dx) + 'px'; b.style.top = Math.max(0, e.clientY - dy) + 'px'; b.style.right = 'auto'; b.style.bottom = 'auto'; }; head.onpointerup = () => { drag = false; };
     pvSize();
   }
@@ -221,11 +252,23 @@
     const big = PV.box.classList.contains('pvbig'), w = Math.min(big ? 760 : 400, window.innerWidth - 220), h = Math.round(w * 9 / 16), ph = Math.min(h + 60, 420), pw = Math.round(ph * 0.5);
     PV.sc.style.width = w + 'px'; PV.sc.style.height = h + 'px'; PV.ifr.style.transform = 'scale(' + (w / 1280) + ')';
     PV.phw.style.width = pw + 'px'; PV.phw.style.height = ph + 'px'; PV.ph.style.transform = 'scale(' + (pw / 340) + ')';
+    const n = Math.max(1, (PV.pids || []).length), rw = Math.max(110, Math.round((big ? 330 : 190) / (n > 2 ? 1.5 : 1))), rh = Math.round(rw * 2);
+    PV.real.querySelectorAll('.pvph').forEach((d) => { d.style.width = rw + 'px'; d.style.height = rh + 'px'; const f = d.querySelector('iframe'); f.style.transform = 'scale(' + (rw / 380) + ')'; });
+  }
+  function pvPick() {
+    window._H.modal('📱 Téléphones à afficher dans l\'aperçu', (b, close) => {
+      const auto = check('pvauto', 'Automatique : montrer les téléphones des joueurs en action (duel, dessinateur, joueur dont c\'est le tour)', { v: PV.auto, on: (v) => { PV.auto = v; } }); auto.querySelector('input').checked = PV.auto; b.appendChild(auto);
+      b.appendChild(el('div', 'small muted', 'Ou choisis jusqu\'à 4 invités (ça remplace l\'automatique) :')); const sel = new Set(PV.sel), list = el('div'); list.style.cssText = 'max-height:50vh;overflow:auto';
+      (HS().players || []).forEach((p) => { const r = check('pvp' + p.id, (p.av || '') + ' ' + p.name + (p.on ? '' : ' (hors ligne)'), { v: sel.has(p.id), on: (v) => { if (v) { if (sel.size >= 4) { A.toast('4 téléphones maximum'); return; } sel.add(p.id); } else sel.delete(p.id); } }); r.querySelector('input').checked = sel.has(p.id); list.appendChild(r); }); b.appendChild(list);
+      b.appendChild(row(btn('✔ Appliquer', () => { PV.sel = [...sel]; PV.sig = ''; close(); pvTick(); }, 'ok'), btn('Aucun (téléphone type)', () => { PV.sel = []; PV.auto = false; PV.sig = ''; close(); pvTick(); }, 'ghost sm')));
+    });
   }
   function pvTick() {
     if (!pvOpen() || !CODE() || !document.querySelector('.hostpage .host')) { if (PV.box) PV.box.style.display = 'none'; return; }
     pvBuild(); PV.box.style.display = '';
     if (PV.code !== CODE()) { PV.code = CODE(); PV.ifr.src = '/screen.html?e=' + CODE() + '&preview=1'; }
+    const pl = HS().players || [], want = (PV.sel.length ? PV.sel : (PV.auto ? (HS().focus || []) : [])).filter((id) => pl.some((p) => p.id === id)).slice(0, 4), sg = want.join(',') + '|' + CODE();
+    if (sg !== PV.sig) { PV.sig = sg; PV.pids = want; PV.real.textContent = ''; want.forEach((id) => { const p = pl.find((x) => x.id === id), d = el('div'); d.className = 'pvph'; d.style.cssText = 'position:relative;overflow:hidden;border:3px solid #999;border-radius:1.1em;background:#000'; const f = document.createElement('iframe'); f.style.cssText = 'width:380px;height:760px;border:0;transform-origin:0 0;pointer-events:none;position:absolute;left:0;top:0'; f.setAttribute('tabindex', '-1'); f.src = '/play.html?e=' + CODE() + '&pv=' + encodeURIComponent(id) + '&pt=' + encodeURIComponent(p.tk || ''); const lab = el('div', 'small center'); lab.style.cssText = 'position:absolute;left:0;right:0;bottom:0;background:#000b;color:#fff;font-weight:800;padding:.1em;z-index:2'; lab.textContent = (p.av || '') + ' ' + p.name; d.append(f, lab); PV.real.appendChild(d); }); PV.c2.style.display = want.length ? 'none' : ''; pvSize(); }
     const v = (HS().pview) || [], k = JSON.stringify(v);
     if (k !== PV.last) { PV.last = k; PV.ph.textContent = ''; try { A.render(PV.ph, v.length ? v : [{ t: 'wait', text: '…' }], { role: 'player', send() {} }); } catch (e) { PV.ph.textContent = '…'; } }
   }

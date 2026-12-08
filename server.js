@@ -222,10 +222,11 @@ function snapFor(ev, cl) {
       code: ev.code, status: ev.status, lobby: live.lobby, crashed: live.crashed || null, qrSp: live.qrSp || 'none', auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
       controls: cur ? eng.controls(ev, cur.st) : [], live: cur ? curLive(ev, cur) : null, online: allPlayers(ev).filter(L.isOnline).length, info: cur && eng.info ? eng.info(ev, cur.st) : null,
       kicked: Object.values(ev.players).filter((p) => p.kicked).map((p) => ({ id: p.id, name: p.name, av: p.av })),
-      players: allPlayers(ev).map((p) => ({ id: p.id, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', band: p.band || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
+      players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', band: p.band || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, title: x.title, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
       goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
     };
+    try { const st0 = cur && cur.st; let f = []; if (st0) { if (st0.pair) f = st0.pair.slice(); else if (st0.duel && st0.duel.p) f = st0.duel.p.slice(); else if (st0.drawer) f = [st0.drawer]; else if (st0.turn) f = [st0.turn]; } s.host.focus = f.filter((id) => ev.players[id]).slice(0, 3); } catch (e) { s.host.focus = []; }
     try { s.host.pview = cur ? ENG[cur.mode].view(ev, cur.st, 'player', null) : lobbyBlocks(ev, 'player', null); } catch (e) { s.host.pview = [{ t: 'wait', text: '…' }]; }
   }
   return s;
@@ -323,7 +324,7 @@ function hostAction(ev, a, d, sess) {
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(happy|pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (/^(wall|gb|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(wall|gb|env|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^goal\./.test(a)) { const r = X2.goalHost(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(acc|reg|prop|tz|ref)\./.test(a)) { const r = AC.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(tour|board|poll|rank)\./.test(a)) { const r = SP.host(ev, a, d); if (r.err) return r; if (a === 'tour.create') { AC.gen(ev); AC.applySquads(ev, d.squads); } dirty(ev); saveLater(); return r; }
@@ -500,10 +501,11 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/pcsync' || pn === '/api/pcsync/ack') {
       const ev = byCode(url.searchParams.get('e')), sess = session(req, url); if (!ev || !sess || !(sess.role === 'host' || sess.role === 'cohost') || (sess.only && ev.code !== sess.only)) return json(res, 403, { err: 'Non autorisé' });
       if (pn === '/api/pcsync/ack') { const b = await readJSON(req); let n = 0; (b.ids || []).forEach((id) => { const m = DB.media[id]; if (m && m.e === ev.id && !m.pc) { m.pc = 1; n++; if (ev.settings.pcOnly) XT.mediaGhDelete(id); } }); if (n) saveLater(); return json(res, 200, { ok: true, n }); }
-      const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
-      const pend = Object.values(DB.media).filter((m) => m.e === ev.id && !m.pc).length;
+      const held = new Set(); (ev.wall || []).forEach((w) => { if (w.state !== 'ok') held.add(w.id); }); (ev.gb || []).forEach((g) => { if (g.img && g.state !== 'ok') held.add(g.img); }); (ev.gallery || []).forEach((g) => { if (g.state === 'no') held.add(g.id); });
+      const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id) && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
+      const pend = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id)).length;
       const strip = (l) => (l || []).map((x) => { const o = {}; Object.keys(x).forEach((k) => { if (typeof x[k] !== 'object' && !/^(token|av)$/.test(k)) o[k] = x[k]; }); return o; });
-      const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip(ev.gb), mur: strip(ev.wall), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };
+      const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip((ev.gb || []).filter((x) => x.state === 'ok')), mur: strip((ev.wall || []).filter((x) => x.state === 'ok')), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };
       return json(res, 200, { media, pend, texts, pcOnly: !!ev.settings.pcOnly });
     }
     if (pn === '/api/pclib' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' }); ev.pcl = { at: now(), files: (Array.isArray(b.files) ? b.files : []).slice(0, 500).map((f) => ({ n: String(f.n || '').slice(0, 120), k: ['image', 'audio', 'video'].includes(f.k) ? f.k : 'image' })) }; ev._dirty = true; return json(res, 200, { ok: true }); }

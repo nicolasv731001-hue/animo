@@ -189,7 +189,7 @@ Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, 
 ## Copie sur le PC, alertes GitHub, médiathèque du PC
 - **Préparer › Outils & sécurité › 💻 Copie sur mon PC** (Chrome/Edge) : choisis un dossier ; toutes les photos envoyées par les invités y sont copiées (sous-dossiers par type) + `textes-invites.json` (livre d'or, mur, demandes, classement). Le serveur garde les envois tant qu'ils ne sont pas copiés : si la page était fermée, tout est récupéré à la reconnexion. Option « Ne plus mettre sur GitHub » : la photo copiée est supprimée de GitHub.
 - **Alertes GitHub** à 75/80/85/90/95 % (limite par défaut 1000 Mo, réglable avec `GH_LIMIT_MB`), voyant dans le bandeau du haut.
-- **Médiathèque du PC** : sur la page Écran, bouton « 📁 Dossier du PC » (bas gauche) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
+- **Médiathèque du PC** : un seul dossier du PC pour tout : bouton « 📁 Choisir le dossier du PC » (Préparer › Sécurité › Copie sur mon PC, ou Animations › Médias du PC). Ce que les invités envoient y est enregistré automatiquement ; tout ce qu'il contient (y compris tes propres musiques/photos/vidéos) peut être diffusé. Aucun bouton sur l'écran projeté (même navigateur que la page Écran) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
 - Espace animateur réorganisé : Direct · Préparer · Animations (4 parties) · Buvette (5 parties : caisse & carte, clients, équipe, jetons, clôture) · Après.
 
 ## Catalogue regroupé
@@ -236,3 +236,18 @@ Jeux pilotés par l'animateur (aucune table à gérer), joués avec les **jetons
 
 ## 👁 Aperçu en direct
 Bouton **👁 Aperçu** dans le bandeau du haut : un panneau flottant (déplaçable, agrandissable avec ⛶, fermable) montre en temps réel **l'écran géant** (le vrai écran, en muet) et **l'écran d'un téléphone invité** (ce que voient les joueurs pendant le jeu ou dans la salle d'attente). Ouvert par défaut ; il ne clignote pas quand l'écran se met à jour.
+
+## Validation avant enregistrement
+Quand un invité envoie une photo pour le mur ou le livre d'or, tu reçois l'alerte (bip + boîte « à valider »). La photo n'est copiée dans le dossier du PC (et le texte dans `textes-invites.json`) **qu'après ta validation** ; refusée, elle n'est jamais copiée. Une fois validée, elle est diffusée sur l'écran (mur, livre d'or) et copiée dans le dossier dans les secondes qui suivent.
+
+## Livre d'or : valider, afficher, diaporama
+- Chaque message (texte et/ou photo) arrive **en attente** : tu le **valides ou le refuses**. Validé, il est enregistré dans le dossier du PC.
+- Ensuite tu décides s'il est **affiché sur l'écran** : bouton « 🙈 Masquer de l'écran / 📺 Afficher sur l'écran » sur chaque message (affiché par défaut une fois validé).
+- **🎞 Diaporama du livre d'or** (Animations › Public / livre d'or) : un message à la fois, en grand, avec **l'auteur (avatar + nom), son texte et sa photo**, qui défile toutes les X secondes (réglable) ; boutons ◀ ▶ pour avancer à la main, ⏹ pour revenir à la liste.
+
+## 📥 Envois des invités (tout passe par la même chaîne)
+Animations › Public › **Envois des invités** : livre d'or, photos du mur et du photomaton, dessins et photos de jeux, dédicaces. Pour chacun : **✔ Valider / ✖ Refuser** (validé = enregistré dans le dossier du PC), puis **📺 Afficher / 🙈 Masquer** sur l'écran. **🎞 Diaporama** avec choix de la source (tout, ou un seul type) : un envoi à la fois, en grand, avec le type, l'avatar et le nom de l'auteur, le texte et la photo ; ◀ ▶ pour avancer à la main.
+
+## Aperçu en direct : les vrais téléphones des joueurs
+Dans le panneau 👁 Aperçu, les **téléphones réels** (en direct, comme les joueurs les voient) des personnes en action s'affichent à côté de l'écran géant : les deux joueurs d'un **duel**, le **dessinateur**, le joueur dont c'est le **tour**. Bouton **📱 Choisir les téléphones** : mode automatique ou sélection manuelle de 1 à 4 invités. Les téléphones d'aperçu sont muets et non cliquables.
+Les dessins et photos faits **dans un jeu** n'ont jamais besoin de validation (seul le contenu libre — livre d'or, mur, dédicaces — passe par ta validation).

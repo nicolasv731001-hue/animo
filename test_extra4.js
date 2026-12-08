@@ -163,4 +163,20 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   // soirée casino
   const ce = require('./extras').fromTemplate('rich-casino', 'Casino'); assert(ce && ce.wallet.start === 30 && ce.program.length >= 10 && ce.bar.items.length > 5, 'soirée casino'); ce.players.z = { id: 'z', token: 'z', name: 'Z', av: '😀', score: 0, conn: 1, seen: Date.now() }; ce.program.forEach((it) => { S.startCur(ce, it); S.snapFor(ce, 'screen'); S.snapFor(ce, 'host'); });
   console.log('casino OK'); }
+/* ---- livre d'or : valider ≠ afficher, diaporama ---- */
+{ const eg = S.newEvent('GB2'), G = { role: 'host', perm: 'host' }, X3 = require('./extras3'); eg.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 0, conn: 1, seen: Date.now() };
+  X3.gbAdd(eg, eg.players.a1, 'Super soirée !'); eg.players.a1._lastGb = 0; X3.gbAdd(eg, eg.players.a1, 'Merci !', 'img1'); assert(eg.gb.every((x) => x.state === 'pending'), 'en attente de validation');
+  eg.gb.forEach((x) => ok(S.hostAction(eg, 'gb.ok', { id: x.id }, G), 'valider')); assert(X3.screenData(Object.assign(eg, { live: Object.assign(eg.live, { lobby: 'gb' }) })).gb.length === 2, 'affiché par défaut');
+  ok(S.hostAction(eg, 'gb.show', { id: eg.gb[0].id, v: false }, G), 'masquer'); assert(X3.screenData(eg).gb.length === 1 && eg.gb[0].state === 'ok', 'masqué mais validé');
+  ok(S.hostAction(eg, 'gb.slide', { on: true, secs: 5 }, G), 'diaporama'); let sd = X3.screenData(eg); assert(sd.gbSlide && sd.gbSlide.items.length === 1 && sd.gbSlide.items[0].name === 'Ana' && sd.gbSlide.items[0].text === 'Merci !', 'diaporama avec auteur');
+  ok(S.hostAction(eg, 'gb.show', { id: eg.gb[0].id, v: true }, G), 'réafficher'); ok(S.hostAction(eg, 'gb.nav', { d: 1 }, G), 'nav'); assert(X3.screenData(eg).gbSlide.items.length === 2 && eg.gbSlide.i === 1, 'navigation');
+  ok(S.hostAction(eg, 'gb.slide', { on: false }, G), 'stop'); assert(!X3.screenData(eg).gbSlide, 'diaporama arrêté'); }
+/* ---- envois des invités : même chaîne pour tout (dessins, dédicaces, mur) ---- */
+{ const eg = S.newEvent('ENV'), G = { role: 'host', perm: 'host' }, X3 = require('./extras3'); eg.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '🦊', score: 0, conn: 1, seen: Date.now() };
+  eg.gallery.push({ id: 'g1', pid: 'a1', kind: 'dessin', t: 1 }); eg.wall = [{ id: 'w1', pid: 'a1', name: 'Ana', av: '🦊', state: 'pending', t: 2 }]; eg.ded = [{ id: 'd1', pid: 'a1', name: 'Ana', av: '🦊', type: 'dedi', to: 'Léa', text: 'Bravo', state: 'ok', t: 3 }];
+  assert(X3.envItems(eg).length === 3, '3 envois'); assert(X3.envShown(eg, 'all').length === 2, 'en attente non affiché');
+  ok(S.hostAction(eg, 'wall.ok', { id: 'w1' }, G), 'valider mur'); assert(X3.envShown(eg, 'all').length === 3, 'tout affiché');
+  ok(S.hostAction(eg, 'env.show', { s: 'gal', id: 'g1', v: false }, G), 'masquer dessin'); assert(X3.envShown(eg, 'all').length === 2 && !X3.envShown(eg, 'gal').length, 'dessin masqué');
+  ok(S.hostAction(eg, 'env.no', { s: 'gal', id: 'g1' }, G), 'refuser'); assert(eg.gallery[0].state === 'no');
+  ok(S.hostAction(eg, 'gb.slide', { on: true, secs: 4, src: 'all' }, G), 'diaporama tout'); eg.live.lobby = 'gb'; const sd = X3.screenData(eg); assert(sd.gbSlide.items.length === 2 && sd.gbSlide.items.some((i) => i.text === 'Pour Léa : Bravo' && i.name === 'Ana'), 'diaporama de tous les envois'); }
 console.log('test_extra4 OK'); process.exit(0);
