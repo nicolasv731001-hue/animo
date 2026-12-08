@@ -374,7 +374,7 @@ function hostAction(ev, a, d, sess) {
       if ('teams' in p) { const n = Math.max(0, Math.min(12, +p.teams || 0)); if (n !== s.teams) { s.teams = n; assignTeams(ev); } }
       break;
     }
-    case 'auto': live.auto = !!d.on; if (live.auto && !cur) live.autoNextAt = now() + 500; break;
+    case 'auto': if (d.on && !cur && !ev.program.some((x) => x.on && !x.done && x.auto !== false)) return { err: 'Le programme est vide ou terminé : ajoute des jeux avant d\'activer l\'automatique.' }; live.auto = !!d.on; if (live.auto && !cur) live.autoNextAt = now() + 500; break;
     case 'lobby': live.lobby = ['ranking', 'qr', 'wall', 'gb', 'draw', 'karaoke', 'booth', 'requests', 'hunt', 'contest', 'qna', 'fund', 'tables', 'midnight', 'mg', 'navy'].includes(d.mode) ? d.mode : 'join'; break;
     case 'resume': { const c = live.crashed; live.crashed = null; if (c && d.go) { const it = ev.program.find((x) => x.id === c.id); if (it) startCur(ev, it); } break; }
     case 'qr.opts': live.qrSp = ['none', 'top', 'bottom', 'both'].includes(d.sp) ? d.sp : 'none'; live.qrBig = d.big !== false; break;

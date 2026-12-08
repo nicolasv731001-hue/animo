@@ -274,6 +274,11 @@
     if (k !== PV.last) { PV.last = k; PV.ph.textContent = ''; try { A.render(PV.ph, v.length ? v : [{ t: 'wait', text: '…' }], { role: 'player', send() {} }); } catch (e) { PV.ph.textContent = '…'; } }
   }
   function pvBtn() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || b.querySelector('.pvbtn')) return; const u = btn('👁 Aperçu', () => { A.store.set('hpv', pvOpen() ? '0' : '1'); pvTick(); if (PV.box && !pvOpen()) PV.box.style.display = 'none'; }, 'ghost sm'); u.classList.add('pvbtn'); u.title = 'Voir en direct ce que voient le public sur l\'écran géant et sur leur téléphone'; b.insertBefore(u, b.querySelector('.qrbtn') || b.querySelector('.undobtn') || null); }
-  setInterval(() => { pvBtn(); pvTick(); }, 1000);
+  function modeBtns() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || !isHost()) return; const S0 = window._H.SNAP, au = !!(S0 && S0.host && S0.host.auto);
+    let a = b.querySelector('.autobtn'); if (!a) { a = btn('', () => window._H.H('auto', { on: !(window._H.SNAP && window._H.SNAP.host && window._H.SNAP.host.auto) }), 'ghost sm'); a.classList.add('autobtn'); b.insertBefore(a, b.querySelector('.pvbtn') || b.querySelector('.undobtn') || null); }
+    const at = au ? '🤖 Auto : OUI' : '✋ Auto : NON'; if (a.textContent !== at) { a.textContent = at; a.className = 'btn sm autobtn ' + (au ? 'ok' : 'ghost'); a.title = au ? 'Soirée automatique : les jeux s\'enchaînent seuls. Clique pour repasser en manuel.' : 'Mode manuel : tu lances chaque jeu. Clique pour passer en automatique.'; }
+    let k = b.querySelector('.tilesbtn'); if (!k) { k = btn('', () => window._H.toggleTiles && window._H.toggleTiles(), 'ghost sm'); k.classList.add('tilesbtn'); b.insertBefore(k, b.querySelector('.autobtn').nextSibling); }
+    const open = window._H.tilesOpen && window._H.tilesOpen(), kt = open ? '🔒 Verrouiller les tuiles' : '🔓 Tuiles'; if (k.textContent !== kt) { k.textContent = kt; k.className = 'btn sm tilesbtn ' + (open ? 'ok' : 'ghost'); k.title = 'Déverrouiller pour déplacer / redimensionner les tuiles de cet onglet'; } }
+  setInterval(() => { pvBtn(); pvTick(); modeBtns(); }, 1000);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();

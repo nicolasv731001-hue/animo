@@ -104,9 +104,11 @@
         if (t === 'prix') { holder.append(input('g6a', 'Prix juste en € (ex. 249)', { type: 'number' }), input('g6e', 'Emoji de l\'objet (ex. 🎧)')); }
         if (t === 'pari') holder.append(area('g6o', 'Choix, un par ligne', 3));
         if (t === 'doigts') holder.append(input('g6s', 'Durée (s)', { type: 'number', v: 10 }));
-        holder.appendChild(row(lab('Points :'), pts, btn('▶ Lancer', async () => { const d = { type: t, prompt: D.g6p, pts: D.g6pt, answer: D.g6a, hints: D.g6h, emoji: D.g6e, opts: D.g6o, secs: D.g6s }; const r = await act('mg.start', d); if (r && r.ok) { ['g6p', 'g6a', 'g6h', 'g6e', 'g6o'].forEach((k) => { D[k] = ''; }); } }, 'ok')));
+        holder.appendChild(row(lab('Points :'), pts, btn('▶ Lancer', async () => { const d = { type: t, prompt: D.g6p, pts: D.g6pt, answer: D.g6a, hints: D.g6h, emoji: D.g6e, opts: D.g6o, secs: D.g6s }; if (SNAP().curInfo) { if (!confirm('Un jeu est en cours (« ' + (SNAP().curInfo.title || SNAP().curInfo.name || 'jeu') + ' »). Il masque les mini-jeux sur l\'écran. L\'arrêter pour lancer le mini-jeu ?')) return; await act('stop'); } const r = await act('mg.start', d); if (r && r.ok) { A.toast('✅ Mini-jeu lancé : regarde l\'écran et les téléphones'); ['g6p', 'g6a', 'g6h', 'g6e', 'g6o'].forEach((k) => { D[k] = ''; }); } }, 'ok')));
       };
-      ty.addEventListener('change', draw); box.append(ty, holder); draw();
+      const HOWM = { qui: 'Tu écris une réponse (ex. Éléphant) et des indices du plus difficile au plus facile. Les indices apparaissent un par un sur l\'écran ; les invités répondent sur leur téléphone. Plus ils trouvent tôt, plus ils gagnent de points.', prix: 'Tu montres un objet (nom + emoji) et tu donnes son vrai prix. Chaque invité tape son estimation sur son téléphone ; le plus proche gagne les points.', pyramide: 'Tu donnes un thème (ex. fruits rouges). Chaque invité propose jusqu\'à 5 mots ; ceux que d\'autres ont aussi proposés rapportent des points.', commun: 'Deux invités connectés sont tirés au sort : ils doivent écrire le même mot en même temps, tour après tour, jusqu\'à y arriver.', vrai: 'Chaque invité écrit une phrase sur lui (vraie ou fausse). Tu en affiches une à la fois, les autres votent « vrai » ou « faux » ; ceux qui devinent juste gagnent 10 points.', doigts: 'Course de tapotage : tout le monde tape le plus vite possible sur son téléphone pendant la durée choisie.', sondage: 'Une question du genre « le plus susceptible d\'oublier son sac » : chaque invité vote pour un autre invité ; le plus voté gagne les points.', pari: 'Un défi avec 2 à 4 choix (ex. « Léa finit son verre en 10 s ? Oui / Non »). Les invités misent des points de leur score sur un choix, puis tu indiques le résultat : les bons parieurs gagnent, les autres perdent leur mise.' };
+      const how = el('div', 'small muted'); how.style.cssText = 'margin:.3em 0'; const upd = () => { how.textContent = '💡 ' + (HOWM[ty.value] || ''); };
+      ty.addEventListener('change', () => { draw(); upd(); }); box.append(el('div', 'small', 'Un mini-jeu rapide (1 à 3 minutes) que tu lances à n\'importe quel moment, sans le mettre dans le programme : choisis le type, remplis les champs, clique « Lancer ». Il s\'affiche aussitôt sur l\'écran et les téléphones.'), ty, how, holder); draw(); upd();
       box.appendChild(el('div', 'small muted', 'Déjà dans les jeux : Mime, Tapotage, Blind test (extraits audio, bonus rapidité) et Défis photo.'));
     }
     return sect('🎯 Mini-jeux express', box);
@@ -276,6 +278,7 @@
     const ti = input('rg_t', 'Autre (s)', { type: 'number', min: 5, max: 600 }); ti.style.width = '5.5em'; tr0.appendChild(ti); tr0.appendChild(btn('OK', () => act('settime', { secs: +ti.value }), 'ghost sm')); tr0.appendChild(btn('Selon la question', () => act('settime', { secs: 0 }), 'ghost sm')); box.appendChild(tr0);
     const c = el('div', 'ctrls'); (h.controls || []).forEach((x) => c.appendChild(btn(x.l, () => act('g', { a: x.a, d: x.d }), x.primary ? 'ok' : 'ghost'))); box.appendChild(c);
     const nx = el('div', 'next'); nx.appendChild(el('span', 'small muted', nxt ? 'Ensuite au programme : ' : 'Dernier jeu du programme. ')); if (nxt) { nx.appendChild(el('b', null, nxt.title + '  ')); nx.appendChild(btn('Passer au suivant ⏭', () => act('next'), 'ghost sm')); } nx.appendChild(btn('⏹ Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
+    { const au = !!((SNAP() || {}).host || {}).auto, ab = btn(au ? '🤖 Automatique : OUI — le jeu suivant démarre seul' : '✋ Manuel — tu lances chaque jeu', () => act('auto', { on: !au }), au ? 'ok sm' : 'ghost sm'); ab.title = 'Cliquer pour passer en ' + (au ? 'manuel' : 'automatique'); ab.style.marginTop = '.5em'; box.appendChild(ab); }
     return box;
   }
   function npCard() {
@@ -313,10 +316,11 @@
   function tileGrid(root, tiles, tab) {
     if (root._tob) { root._tob.disconnect(); root._tob = null; }
     const M = loadT(tab), cv = el('div', 'tcanvas' + (tilesOpen ? ' open' : '')), bar = el('div', 'tbar'), warn = el('div', 'twarns');
-    const lockBtn = Object.assign(btn(tilesOpen ? '🔒 Verrouiller la disposition' : '🔓 Déplacer / redimensionner les tuiles', () => {
+    const toggleTiles = () => {
       if (tilesOpen) { const w = problems(); if (w.length && !confirm('⚠️ ' + w.length + ' problème(s) :\n\n' + w.join('\n') + '\n\nVerrouiller quand même ?')) return; }
-      tilesOpen = !tilesOpen; window._H.paint(true); }, tilesOpen ? 'ok sm' : 'ghost sm'), { title: 'Déverrouiller pour placer / redimensionner les tuiles' });
-    bar.append(lockBtn); bar.classList.toggle('tlocked', !tilesOpen);
+      tilesOpen = !tilesOpen; window._H.paint(true); };
+    window._H.toggleTiles = toggleTiles; window._H.tilesOpen = () => tilesOpen;
+    bar.classList.toggle('tlocked', !tilesOpen);
     if (tilesOpen) bar.append(el('span', 'small muted', ' Glisse ⠿ pour placer une tuile, tire le coin ◢ pour la redimensionner (double-clic sur ◢ = taille automatique). Une fois fini, verrouille : plus rien ne bouge.'), btn('↺ Disposition par défaut de cet onglet', () => { saveT(tab, {}); window._H.paint(true); }, 'ghost sm'));
     bar.appendChild(warn);
     root.textContent = ''; root.append(bar, cv);
