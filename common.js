@@ -438,5 +438,5 @@
     if (s.reacts && o.reacts) { s.reacts.forEach((r) => { if (seen['r' + r.id]) return; seen['r' + r.id] = 1; if (first) return; const f = el('span', null, r.e); if (r.name) { const nm = el('small', null, ((r.av || '') + ' ' + r.name).trim()); f.appendChild(nm); } f.style.left = 5 + Math.random() * 82 + '%'; const rsec = r.secs || s.reactSecs || 5; f.style.animationDuration = rsec + 's'; o.reacts.appendChild(f); setTimeout(() => f.remove(), (rsec + 0.2) * 1000); }); }
   };
   A.tickerNode = (text, speed, st) => { const t = el('div', 'ticker'); if (st) { if (st.bg) t.style.background = st.bg; if (st.color) t.style.color = st.color; if (st.size) t.style.fontSize = st.size + 'em'; }
-    const s = el('span', 'tk', text); s.style.animationDuration = Math.max(8, text.length * 160 / (speed || 60)) + 's'; t.appendChild(s); return t; };
+    const s = el('span', 'tk', text); s.style.animationDuration = ((st && st.secs) ? st.secs : Math.max(8, text.length * 160 / (speed || 60))) + 's'; t.appendChild(s); return t; };
 })();

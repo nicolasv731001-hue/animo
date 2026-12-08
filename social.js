@@ -7,9 +7,13 @@ const rid = () => Math.random().toString(36).slice(2, 8);
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const num = (v, d, a, b) => Math.max(a, Math.min(b, +v || d));
 const LAYOUTS = { notes: '🗒 Post-its', list: '📋 Liste', story: '📖 Histoire', slide: '🎞 Diaporama', bars: '📊 Barres' };
-const kindOf = (st) => (['text', 'choice', 'photo'].includes(st.cfg.kind) ? st.cfg.kind : 'text');
+const kindOf = (st) => { const c = qsOf(st)[qiOf(st)]; if (c && c.o.length && st.cfg.kind !== 'photo') return 'choice'; return ['text', 'choice', 'photo'].includes(st.cfg.kind) && !(st.cfg.kind === 'choice' && c) ? st.cfg.kind : (st.cfg.kind === 'choice' && !c ? 'choice' : 'text'); };
 const layoutOf = (st) => { const k = kindOf(st); let l = st.cfg.layout; if (!LAYOUTS[l]) l = k === 'choice' ? 'bars' : 'notes'; if (k !== 'choice' && l === 'bars') l = 'notes'; if (k === 'choice') l = 'bars'; if (k === 'photo' && (l === 'story' || l === 'list')) l = 'notes'; return l; };
-const optsOf = (st) => (Array.isArray(st.cfg.options) ? st.cfg.options : String(st.cfg.options || '').split('\n')).map((x) => clean(x, 60)).filter(Boolean).slice(0, 10);
+const qsOf = (st) => (Array.isArray(st.cfg.questions) ? st.cfg.questions : String(st.cfg.questions || '').split('\n')).map((l) => String(l).split('|').map((x) => clean(x, 160))).filter((a) => a[0]).slice(0, 100).map((a) => ({ q: a[0], o: a.slice(1).filter(Boolean).slice(0, 10) }));
+const qiOf = (st) => { const n = qsOf(st).length; return n ? Math.max(0, Math.min(n - 1, st.qi || 0)) : 0; };
+const curQ = (st) => qsOf(st)[qiOf(st)] || null;
+const promptOf = (st) => { const c = curQ(st), n = qsOf(st).length; return c ? (n > 1 ? (qiOf(st) + 1) + '/' + n + ' — ' : '') + c.q : st.cfg.prompt || ''; };
+const optsOf = (st) => { const c = curQ(st); if (c && c.o.length) return c.o; return (Array.isArray(st.cfg.options) ? st.cfg.options : String(st.cfg.options || '').split('\n')).map((x) => clean(x, 60)).filter(Boolean).slice(0, 10); };
 const maxOf = (st) => (kindOf(st) === 'choice' ? 1 : num(st.cfg.max, 3, 1, 50));
 const who = (ev, st, pid) => (st.cfg.anon ? '' : pav(ev, pid) + ' ' + (st.cfg.label ? String(st.cfg.label).replace(/\{nom\}/gi, pname(ev, pid)) : pname(ev, pid)));
 const labelFor = (ev, st, pid) => (st.cfg.label ? String(st.cfg.label).replace(/\{nom\}/gi, pname(ev, pid)) : pname(ev, pid)) + ' : …';
@@ -19,7 +23,8 @@ function make() {
     init(ev, st) { st.items = []; st.cfg.prompt = st.cfg.prompt || ''; st.i = 0; st.nextAt = now() + num(st.cfg.secs, 6, 3, 60) * 1000; if (st.cfg.layout === 'slide' || st.cfg.layout == null) st._slide = 1; },
     tick(ev, st, t) { if (layoutOf(st) === 'slide' && t >= st.nextAt) { st.i++; st.nextAt = t + num(st.cfg.secs, 6, 3, 60) * 1000; return st.items.some((i) => i.state === 'ok'); } return false; },
     controls: (ev, st) => {
-      const c = [];
+      const c = [], nq = qsOf(st).length;
+      if (nq > 1) c.push({ a: 'qn', d: -1, l: '◀ Question précédente' }, { a: 'qn', d: 1, l: '▶ Question suivante (' + (qiOf(st) + 1) + '/' + nq + ')' });
       if (kindOf(st) !== 'choice') c.push({ a: 'max', d: -1, l: '➖ Moins (' + maxOf(st) + ' max / invité)' }, { a: 'max', d: 1, l: '➕ Plus' });
       if (kindOf(st) !== 'choice') Object.keys(LAYOUTS).filter((k) => k !== 'bars').forEach((k) => { if (k !== layoutOf(st) && !(kindOf(st) === 'photo' && (k === 'story' || k === 'list'))) c.push({ a: 'layout', d: k, l: LAYOUTS[k] }); });
       st.items.filter((i) => i.state === 'pending').slice(0, 6).forEach((i) => c.push({ a: 'ok', d: i.id, l: '✅ ' + pname(ev, i.pid) + (i.text ? ' : ' + i.text.slice(0, 26) : ' (photo)') }));
@@ -28,7 +33,8 @@ function make() {
       return c;
     },
     host(ev, st, a, d) {
-      if (a === 'max') st.cfg.max = num((+st.cfg.max || 3) + (+d || 0), 3, 1, 50);
+      if (a === 'qn') { const n = qsOf(st).length; if (n) { st.qi = Math.max(0, Math.min(n - 1, qiOf(st) + (+d || 0))); st.i = 0; } }
+      else if (a === 'max') st.cfg.max = num((+st.cfg.max || 3) + (+d || 0), 3, 1, 50);
       else if (a === 'layout' && LAYOUTS[d]) { st.cfg.layout = d; st.i = 0; }
       else if (a === 'ok') { const x = st.items.find((i) => i.id === d); if (x) x.state = 'ok'; }
       else if (a === 'okall') st.items.forEach((i) => { i.state = 'ok'; });
@@ -36,17 +42,17 @@ function make() {
       else if (a === 'clear') { st.items = []; st.i = 0; }
     },
     play(ev, st, role, pid) {
-      const k = kindOf(st), lay = layoutOf(st), shown = st.items.filter((i) => i.state === 'ok'), mine = st.items.filter((i) => i.pid === pid), max = maxOf(st);
-      const bl = [{ t: 'big', text: st.emoji || '💬' }, { t: 'title', text: st.name || 'Animation', sub: st.cfg.prompt || '' }];
+      const k = kindOf(st), lay = layoutOf(st), qi = qiOf(st), its = st.items.filter((i) => (i.qi || 0) === qi), shown = its.filter((i) => i.state === 'ok'), mine = its.filter((i) => i.pid === pid), max = maxOf(st);
+      const bl = [{ t: 'big', text: st.emoji || '💬' }, { t: 'title', text: st.name || 'Animation', sub: promptOf(st) }];
       if (role === 'player') {
         if (k === 'text') { if (mine.length < max) bl.push({ t: 'input', send: 'cx', ph: labelFor(ev, st, pid), btn: 'Envoyer', multi: true, keep: 'cx' }); else bl.push({ t: 'note', text: 'Tu as envoyé tes ' + max + ' réponse(s) 👏' }); }
         else if (k === 'photo') { if (mine.length < max) bl.push({ t: 'cam', send: 'cx', kind: 'defi' }); else bl.push({ t: 'note', text: 'Tu as envoyé tes ' + max + ' photo(s) 👏' }); }
-        else { const o = optsOf(st), me = st.items.find((i) => i.pid === pid); bl.push({ t: 'btns', send: 'cx', sel: me ? me.pick : null, items: o.map((x, i) => ({ id: i, label: x })) }); }
+        else { const o = optsOf(st), me = mine[0]; bl.push({ t: 'btns', send: 'cx', sel: me ? me.pick : null, items: o.map((x, i) => ({ id: i, label: x })) }); }
         if (st.cfg.mod) mine.filter((i) => i.state === 'pending').forEach(() => bl.push({ t: 'note', text: '⏳ En attente de validation par l\'animateur' }));
       } else if (st.cfg.mod) { const p = st.items.filter((i) => i.state === 'pending').length; if (p) bl.push({ t: 'pill', text: '⏳ ' + p + ' à valider (boutons de contrôle)' }); }
-      const cnt = k === 'choice' ? st.items.length + ' vote(s)' : shown.length + (k === 'photo' ? ' photo(s)' : ' réponse(s)');
+      const cnt = k === 'choice' ? its.length + ' vote(s)' : shown.length + (k === 'photo' ? ' photo(s)' : ' réponse(s)');
       bl.push({ t: 'pill', text: cnt + (role === 'player' ? '' : ' · ' + allPlayers(ev).length + ' joueur(s)') });
-      if (k === 'choice') { const o = optsOf(st), c = o.map((_, i) => st.items.filter((x) => x.pick === i).length); bl.push({ t: 'bars', title: '', rows: o.map((x, i) => ({ label: x, val: c[i], max: Math.max(1, ...c) })) }); return bl; }
+      if (k === 'choice') { const o = optsOf(st), c = o.map((_, i) => its.filter((x) => x.pick === i).length); bl.push({ t: 'bars', title: '', rows: o.map((x, i) => ({ label: x, val: c[i], max: Math.max(1, ...c) })) }); return bl; }
       const fresh = now() - 6000, mk = (i) => ({ text: i.text, img: i.img || '', who: who(ev, st, i.pid), fresh: i.t > fresh });
       if (lay === 'notes') bl.push({ t: 'notes', items: shown.slice(-(role === 'player' ? 8 : 12)).reverse().map(mk) });
       else if (lay === 'list') bl.push({ t: 'list', title: '', items: shown.slice(-(role === 'player' ? 10 : 16)).reverse().map((i) => (who(ev, st, i.pid) ? who(ev, st, i.pid) + ' — ' : '') + i.text) });
@@ -56,12 +62,12 @@ function make() {
     },
     act(ev, st, pid, a, d) {
       if (a !== 'cx' && a !== 'pf') return; const p = ev.players[pid]; if (!p || p.kicked) return; if (now() - (p._lastPf || 0) < 1200) return;
-      const k = kindOf(st), mine = st.items.filter((i) => i.pid === pid);
-      if (k === 'choice') { const i = +(d.id != null ? d.id : d.pk); if (!(i >= 0 && i < optsOf(st).length)) return; p._lastPf = now(); const me = mine[0]; if (me) me.pick = i; else st.items.push({ id: rid(), pid, pick: i, text: '', t: now(), state: 'ok' }); fx(ev, 'ding'); return; }
+      const k = kindOf(st), qi = qiOf(st), mine = st.items.filter((i) => i.pid === pid && (i.qi || 0) === qi);
+      if (k === 'choice') { const i = +(d.id != null ? d.id : d.pk); if (!(i >= 0 && i < optsOf(st).length)) return; p._lastPf = now(); const me = mine[0]; if (me) me.pick = i; else st.items.push({ id: rid(), pid, qi, pick: i, text: '', t: now(), state: 'ok' }); fx(ev, 'ding'); return; }
       if (mine.length >= maxOf(st)) return; p._lastPf = now();
-      if (k === 'photo') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.items.push({ id: rid(), pid, text: '', img: '/m/' + id, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); ev.gallery.push({ id, pid, kind: 'photo', t: now() }); fx(ev, 'ding'); return; }
+      if (k === 'photo') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.items.push({ id: rid(), pid, qi, text: '', img: '/m/' + id, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); ev.gallery.push({ id, pid, kind: 'photo', t: now() }); fx(ev, 'ding'); return; }
       const text = clean(d.text || d.n, num(st.cfg.chars, 160, 10, 400)); if (text.length < 1 || (k === 'text' && text.length < 2)) return;
-      st.items.push({ id: rid(), pid, text, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); if (st.items.length > 400) st.items.shift(); fx(ev, 'ding');
+      st.items.push({ id: rid(), pid, qi, text, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); if (st.items.length > 400) st.items.shift(); fx(ev, 'ding');
     },
     info: (ev, st) => ({ n: (st.items || []).length, who: [] })
   };

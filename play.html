@@ -249,7 +249,7 @@
     drawMe(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
     const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
     const rb=$('#reactbar'); if(s.ev.reactions&&!rb.firstChild)EMO.forEach(e=>{const b=el('button',null,e);b.onclick=()=>act('react',{e});rb.appendChild(b)}); if(!s.ev.reactions)rb.textContent='';
-    const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize});n.className='ticker';t.appendChild(n)}}
+    const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+'|'+s.ev.tickerSecs+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize,secs:s.ev.tickerSecs});n.className='ticker';t.appendChild(n)}}
     A.overlays(s,{reacts:$('#reacts'),sound:false}); if(s.fx&&s.fx.name&&snap._fxv!==s.fx.seq){snap._fxv=s.fx.seq}
   }
   function start(){ const hc=A.q('hunt'); if(hc)setTimeout(()=>{act('hunt.scan',{code:hc}); try{history.replaceState(null,'',location.pathname+'?e='+code)}catch(e){}},1500); ctx.pid=sess.pid; $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');

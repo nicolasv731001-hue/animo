@@ -271,3 +271,7 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 **Planning** : l'heure de début s'enregistre dès qu'on la change (avant, il fallait cliquer sur Enregistrer, sinon la liste gardait l'ancienne heure) ; « Recaler » devient « Démarrer maintenant » avec confirmation ; la liste affiche le début enregistré et la fin prévue.
 
 **Plusieurs questions + import** : dans l'animation sur mesure (et ses modèles), le champ « Plusieurs questions à la suite » accepte une question par ligne (« Question | choix A | choix B ») ou un import **Excel (.xlsx) / CSV** (colonne A = question, colonnes suivantes = choix ; modèle CSV téléchargeable). En direct : ◀ / ▶ pour passer d'une question à l'autre ; une question avec choix s'affiche en barres, sans choix les invités écrivent.
+
+**Bandeaux** : le texte défilant a un champ « Durée d'un passage (s) » (0 = automatique) ; les sponsors ont un réglage « Logos fixes / Bandeau qui défile en continu » avec la durée d'un tour et le rythme de changement (onglet Préparer → Programme → Sponsors). **Correctif emojis** : les identifiants d'emojis ne repartent plus de zéro quand un jeu démarre (les pluies d'emojis envoyées après un jeu étaient ignorées par l'écran déjà ouvert).
+
+**Aperçu de l'écran** : la carte « Aperçu de l'écran géant » (onglet Direct) affiche maintenant le vrai écran projeté en réduction (jeu, emojis, texte défilant, sponsors), comme l'aperçu flottant. Le message « Clique pour activer le son » n'apparaît plus dans les aperçus.
