@@ -194,6 +194,7 @@
     q(b) { return el('div', 'q' + (b.big ? ' big' : ''), b.text); },
     pill(b) { return el('div', 'pill', b.text); },
     fb(b) { return el('div', 'fb ' + (b.ok ? 'ok' : 'ko'), b.text); },
+    notes(b) { const d = el('div', 'notes'); (b.items || []).forEach((n, i) => { const x = el('div', 'note' + (n.fresh ? ' fresh' : '')); x.style.setProperty('--r', ((i * 37) % 7 - 3) + 'deg'); if (n.img) { const im = el('img', 'ni'); im.src = n.img; im.style.cssText = 'max-width:100%;max-height:160px;border-radius:8px;display:block;margin:0 auto 4px'; x.appendChild(im); } x.append(el('div', 'nt', n.text || ''), el('div', 'nw', n.who)); d.appendChild(x); }); return d; },
     chips(b) { const d = el('div', 'chips'); (b.items || []).forEach((i) => d.appendChild(el('span', 'chip ' + (i.cls || ''), i.label))); return d; },
     card(b) { return el('h3', 'title', b.title); },
     clues(b) { const d = el('div', 'clues'); (b.items || []).forEach((c) => d.appendChild(el('div', 'clue', '💡 ' + c))); return d; },

@@ -110,7 +110,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0); return n 
       const game = item.game || {};
       const cfg = Object.assign({ time: 20 }, game.cfg || {}, item.cfg || {});
       const fixed = game.fixed || {};
-      const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null };
+      const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: cfg.emoji || game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null };
       filterRounds(st);
       if (h.init) h.init(ev, st, item);
       if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r));
@@ -183,7 +183,7 @@ function makeFree(h) {
     init(ev, item) {
       const game = item.game || {};
       const cfg = Object.assign({}, game.cfg || {}, item.cfg || {});
-      const st = { phase: 'intro', phaseAt: now(), cfg, rs: (item.rounds || []).map((r) => Object.assign({}, game.fixed || {}, r)), gain: {}, tgain: {}, fb: {}, name: item.title || game.name, emoji: game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0 };
+      const st = { phase: 'intro', phaseAt: now(), cfg, rs: (item.rounds || []).map((r) => Object.assign({}, game.fixed || {}, r)), gain: {}, tgain: {}, fb: {}, name: item.title || game.name, emoji: cfg.emoji || game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0 };
       if (h.init) h.init(ev, st, item);
       return st;
     },

@@ -73,9 +73,12 @@
   }
   function itemEditor(it, save) {
     const def = defOf(it); if (!def) return; const schema = C.SCHEMAS[def.schema] || [];
-    modal(def.emoji + ' ' + def.name, (box0, close) => {
+    modal(((it.cfg && it.cfg.emoji) || def.emoji) + ' ' + def.name, (box0, close) => {
       const box = el('div', 'edmain'), bar = el('div', 'edbar'), wrap = el('div', 'edwrap'); let redrawAll = null;
       box.append(field('Titre affiché', Object.assign(input('t' + it.id, '', { v: it.title }), { oninput() { it.title = this.value; } })));
+      { const em = Object.assign(input('em' + it.id, '', { v: (it.cfg && it.cfg.emoji) || '' }), { oninput() { it.cfg = it.cfg || {}; if (this.value.trim()) it.cfg.emoji = this.value.trim().slice(0, 8); else delete it.cfg.emoji; } }); em.placeholder = def.emoji + ' (par défaut)'; em.style.maxWidth = '7em';
+        const qk = el('div', 'btnrow'); ['🔮', '🎤', '💬', '🎯', '🎁', '📖', '💡', '🎉', '❓', '🌟', '🧠', '🎬', '🏆', '🍹', '❤️', '😂', '🔥', '👀', '✨', '🎲'].forEach((e) => qk.appendChild(btn(e, () => { em.value = e; em.oninput(); }, 'ghost sm')));
+        box.append(field('Emoji de l\'animation (choisis ou tape le tien)', em), qk); }
       const cf = (def.cfgf || []); if (cf.length) { const c = el('div', 'edit'); c.append(el('h3', null, 'Réglages')); cf.forEach((f) => c.appendChild(fieldNode(f, it.cfg))); box.appendChild(c); }
       if (schema.length) {
         const rw = el('div'); const draw = () => {
@@ -97,7 +100,7 @@
     if (ro()) { root.append(el('div', 'card', 'Seul l\'animateur peut modifier le programme.')); return; }
     const E = EVD(), p = E.program, list = el('div');
     const add = (kind, key) => { const mk = (window.CATALOG.GAMES.concat(window.CATALOG.ANIMS)).find((x) => x.key === key && (kind === 'anim' ? window.CATALOG.ANIMS.includes(x) : window.CATALOG.GAMES.includes(x))); const it = { id: Math.random().toString(36).slice(2, 6), kind, key, title: mk.name, cfg: JSON.parse(JSON.stringify(mk.cfg || {})), rounds: JSON.parse(JSON.stringify(mk.sample || [])), on: true, auto: true, done: false }; p.push(it); saveProg(); };
-    p.forEach((it, i) => { const def = defOf(it) || {}; const r = el('div', 'pi' + (it.done ? ' done' : '')); r.append(el('span', null, def.emoji || '❓'), el('span', 't', it.title + (def.lvl ? '  ' + lvlTxt(def.lvl) : '')), el('span', 'small muted', (it.rounds || []).length ? it.rounds.length + ' manche(s)' : ''),
+    p.forEach((it, i) => { const def = defOf(it) || {}; const r = el('div', 'pi' + (it.done ? ' done' : '')); r.append(el('span', null, (it.cfg && it.cfg.emoji) || def.emoji || '❓'), el('span', 't', it.title + (def.lvl ? '  ' + lvlTxt(def.lvl) : '')), el('span', 'small muted', (it.rounds || []).length ? it.rounds.length + ' manche(s)' : ''),
       btn(it.on ? '✔ actif' : '⏸ off', () => { it.on = !it.on; saveProg(); }, 'ghost sm'), btn('↑', () => { if (i) { [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveProg(); } }, 'ghost sm'), btn('↓', () => { if (i < p.length - 1) { [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveProg(); } }, 'ghost sm'), btn('✏️', () => itemEditor(it, saveProg), 'sm'), btn('🗑', () => { p.splice(i, 1); saveProg(); }, 'danger sm')); list.appendChild(r); });
     if (!p.length) list.appendChild(el('div', 'muted', 'Programme vide : ajoute des jeux ci-dessous.'));
     root.appendChild(sect('📋 Programme de la soirée (' + p.length + ')', list, row(btn('➕ Ajouter un jeu / une animation', () => pickGame(add)), btn('Tout remettre « à faire »', () => { p.forEach((x) => { x.done = false; }); saveProg(); }, 'ghost sm'))));

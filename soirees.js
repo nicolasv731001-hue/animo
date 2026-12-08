@@ -93,7 +93,7 @@ const T = [
   { id: 'rich-nouvelan', name: 'Réveillon du Nouvel An', emoji: '🎆', theme: 'nouvelan', teams: 2, startAt: '21:00', desc: 'Quiz de l\'année, prédictions, jeux, compte à rebours de minuit. 4 h.',
     bar: bar(['🥂', 'Coupe de champagne', 4, 2, 120, 1], ...BEER, ...SOFT, ['🍇', 'Douze grains de raisin', 0, 0, 100]),
     items: [
-      ['anim', 'predictions', 'Prédictions pour l\'année', 5],
+      ['anim', 'predfree', 'Prédictions pour l\'année', 5, { prompt: 'Ta prédiction pour l\'année qui vient (ex. : « Je vais enfin passer mon permis »)', max: 3 }],
       ['game', 'quiz', 'Quiz « Que s\'est-il passé cette année ? »', 12, null, [Q('Combien de mois compte une année ?', ['10', '11', '12', '13'], 2, 'facile'), Q('Quelle est la tradition du 31 décembre en Espagne ?', ['12 grains de raisin', '12 bougies', '12 pétards', '12 cadeaux'], 0, 'moyen'), Q('Quelle chanson chante-t-on à minuit en anglais ?', ['Auld Lang Syne', 'Jingle Bells', 'Happy New Year', 'We Are the Champions'], 0, 'moyen')]],
       ['game', 'tupreferes', 'Tu préfères…', 6, null, [V('Tu préfères…', 'Un réveillon calme', 'Un réveillon qui danse jusqu\'au matin'), V('Tu préfères…', 'Voyager toute l\'année', 'Rester chez toi, au chaud')]],
       ['game', 'actionverite', 'Résolutions ou vérité', 10, { rounds: 8 }, [AOV(1, 'Quelle est ta résolution pour l\'année prochaine ?'), AOV(0, 'Fais un vœu à voix haute pour la salle'), AOV(1, 'Quel est ton meilleur souvenir de l\'année ?')]],

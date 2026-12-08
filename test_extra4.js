@@ -179,4 +179,21 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   ok(S.hostAction(eg, 'env.show', { s: 'gal', id: 'g1', v: false }, G), 'masquer dessin'); assert(X3.envShown(eg, 'all').length === 2 && !X3.envShown(eg, 'gal').length, 'dessin masqué');
   ok(S.hostAction(eg, 'env.no', { s: 'gal', id: 'g1' }, G), 'refuser'); assert(eg.gallery[0].state === 'no');
   ok(S.hostAction(eg, 'gb.slide', { on: true, secs: 4, src: 'all' }, G), 'diaporama tout'); eg.live.lobby = 'gb'; const sd = X3.screenData(eg); assert(sd.gbSlide.items.length === 2 && sd.gbSlide.items.some((i) => i.text === 'Pour Léa : Bravo' && i.name === 'Ana'), 'diaporama de tous les envois'); }
+/* ---- prédictions libres : texte des invités en direct ---- */
+{ const ep = S.newEvent('PF'), G = { role: 'host', perm: 'host' }; ['a1', 'b1'].forEach((id) => { ep.players[id] = { id, token: id, name: id === 'a1' ? 'Ana' : 'Bob', av: '😀', score: 0, conn: 1, seen: Date.now() }; });
+  const it = S.mkItem('anim', 'predfree'); assert(it, 'item predfree'); ep.program = [it]; S.startCur(ep, it); const cur = ep.live.cur;
+  S.playerAction(ep, ep.players.a1, 'pf', { text: 'Je vais courir un marathon' }); ep.players.a1._lastPf = 0; S.playerAction(ep, ep.players.a1, 'pf', { text: 'x' }); S.playerAction(ep, ep.players.b1, 'pf', { text: 'On gagnera la coupe' });
+  assert(cur.st.items.length === 2, 'prédictions reçues'); const v = S.snapFor(ep, 'screen').view, nb = v.find((b) => b.t === 'notes'); assert(nb && nb.items.length === 2 && /Ana/.test(nb.items.find((i) => /marathon/.test(i.text)).who), 'affichées avec auteur');
+  cur.st.cfg.mod = true; ep.players.a1._lastPf = 0; S.playerAction(ep, ep.players.a1, 'pf', { text: 'Une troisième' }); assert(cur.st.items[2].state === 'pending' && S.snapFor(ep, 'screen').view.find((b) => b.t === 'notes').items.length === 2, 'en attente si validation');
+  ok(S.hostAction(ep, 'g', { a: 'ok', d: cur.st.items[2].id }, G), 'valider'); assert(S.snapFor(ep, 'screen').view.find((b) => b.t === 'notes').items.length === 3, 'validée'); }
+/* ---- animation sur mesure ---- */
+{ const ec = S.newEvent('CU'), G = { role: 'host', perm: 'host' }; ['a1', 'b1'].forEach((id) => { ec.players[id] = { id, token: id, name: id, av: '😀', score: 0, conn: 1, seen: Date.now() }; });
+  const run = (key, cfg, emoji) => { const it = S.mkItem('anim', key); assert(it, 'item ' + key); Object.assign(it.cfg, cfg || {}); if (emoji) it.cfg.emoji = emoji; ec.program = [it]; S.startCur(ec, it); return ec.live.cur; };
+  let cur = run('story', {}, '🧙'); assert(cur.st.emoji === '🧙', 'emoji personnalisé');
+  S.playerAction(ec, ec.players.a1, 'cx', { text: 'Il était une fois' }); S.playerAction(ec, ec.players.b1, 'cx', { text: 'un dragon timide' });
+  let v = S.snapFor(ec, 'screen').view, q = v.find((b) => b.t === 'q'); assert(q && /Il était une fois un dragon timide/.test(q.text), 'histoire collective');
+  cur = run('custom', { kind: 'choice', options: 'Oui\nNon\nPeut-être' }); ec.players.a1._lastPf = ec.players.b1._lastPf = 0; S.playerAction(ec, ec.players.a1, 'cx', { id: 0 }); S.playerAction(ec, ec.players.b1, 'cx', { id: 2 });
+  v = S.snapFor(ec, 'screen').view; assert(v.find((b) => b.t === 'bars'), 'barres de choix'); ec.players.a1._lastPf = 0; S.playerAction(ec, ec.players.a1, 'cx', { id: 1 }); assert(cur.st.items.length === 2 && cur.st.items.find((i) => i.pid === 'a1').pick === 1, 'vote modifiable');
+  cur = run('photochal', {}); ec.players.a1._lastPf = 0; S.playerAction(ec, ec.players.a1, 'cx', { media: 'abc123' }); v = S.snapFor(ec, 'screen').view; assert(v.find((b) => b.t === 'notes').items[0].img === '/m/abc123', 'photo affichée'); assert(ec.gallery.some((g) => g.id === 'abc123'), 'photo dans la galerie');
+  cur = run('openq', { mod: true }); ec.players.a1._lastPf = 0; S.playerAction(ec, ec.players.a1, 'cx', { text: 'Je n\'ai jamais sauté en parachute' }); assert(cur.st.items[0].state === 'pending', 'validation'); ok(S.hostAction(ec, 'g', { a: 'layout', d: 'list' }, G), 'changer affichage'); assert(cur.st.cfg.layout === 'list', 'layout list'); }
 console.log('test_extra4 OK'); process.exit(0);

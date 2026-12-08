@@ -10,7 +10,7 @@
     const S = SNAP(), h = S.host, cur = S.curInfo, grid = el('div', 'livegrid');
     /* ----- colonne gauche : programme ----- */
     const left = el('div'), lp = el('div');
-    h.program.forEach((it) => { const def = defOf(it.kind, it.key) || {}; const r = el('div', 'pi' + (it.cur ? ' cur' : '') + (it.done ? ' done' : '')); r.append(el('span', null, def.emoji || ''), el('span', 't', it.title), btn(it.cur ? '●' : '▶', () => H('launch', { id: it.id }), it.cur ? 'ok sm' : 'sm')); if (!it.on) r.style.opacity = '.45'; lp.appendChild(r); });
+    h.program.forEach((it) => { const def = defOf(it.kind, it.key) || {}; const r = el('div', 'pi' + (it.cur ? ' cur' : '') + (it.done ? ' done' : '')); r.append(el('span', null, it.emoji || def.emoji || ''), el('span', 't', it.title), btn(it.cur ? '●' : '▶', () => H('launch', { id: it.id }), it.cur ? 'ok sm' : 'sm')); if (!it.on) r.style.opacity = '.45'; lp.appendChild(r); });
     if (!h.program.length) lp.appendChild(el('div', 'muted small', 'Programme vide. Ajoute des jeux dans l\'onglet Programme, ou lance un jeu libre.'));
     left.appendChild(sect('📋 Programme', lp, row(btn('⏭ Suivant', () => H('next'), 'ok'), btn('➕ Jeu libre', () => pickGame((k, key) => H('launchAdhoc', { kind: k, key })), 'ghost sm'))));
     const lb = row(btn('👥 Salle d\'attente', () => H('lobby', { mode: 'join' }), h.lobby === 'join' ? '' : 'ghost sm'), btn('🏆 Classement', () => H('lobby', { mode: 'ranking' }), h.lobby === 'ranking' ? '' : 'ghost sm'));

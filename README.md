@@ -251,3 +251,15 @@ Animations › Public › **Envois des invités** : livre d'or, photos du mur et
 ## Aperçu en direct : les vrais téléphones des joueurs
 Dans le panneau 👁 Aperçu, les **téléphones réels** (en direct, comme les joueurs les voient) des personnes en action s'affichent à côté de l'écran géant : les deux joueurs d'un **duel**, le **dessinateur**, le joueur dont c'est le **tour**. Bouton **📱 Choisir les téléphones** : mode automatique ou sélection manuelle de 1 à 4 invités. Les téléphones d'aperçu sont muets et non cliquables.
 Les dessins et photos faits **dans un jeu** n'ont jamais besoin de validation (seul le contenu libre — livre d'or, mur, dédicaces — passe par ta validation).
+
+## 🔮 Prédictions libres (texte des invités en direct)
+Nouvelle animation **Prédictions libres** (Animations › Jeux) : chaque invité écrit sa prédiction sur son téléphone (« Prédiction de Léa : … ») et elle apparaît **en direct sur l'écran comme un post-it**, avec l'auteur. Réglages : la consigne affichée, le nombre de prédictions par invité (3 par défaut), et « je valide chaque prédiction avant affichage » (désactivé par défaut puisque c'est dans un jeu). Dans la soirée « Réveillon », elle remplace le pronostic à choix.
+- Pendant le jeu, boutons **➖ / ➕** pour changer le nombre de prédictions autorisées par invité (réglable aussi avant, dans les réglages de l'animation).
+
+## 🧩 Animation sur mesure (jeux où les invités écrivent)
+Un moteur générique pour créer tes propres jeux de réponses libres. Dans le programme : ajoute « Animation sur mesure » (ou un des modèles prêts : 📖 Histoire collective, 💬 Mur de mots, ❓ Question ouverte « Je n'ai jamais… », 📸 Défi photo libre, 🔮 Prédictions libres) puis ✏️ pour régler :
+- **Emoji** au choix (ex. 🔮 pour les prédictions) — champ + boutons rapides, valable pour toute animation du programme ;
+- **Consigne**, **libellé du champ** (`Prédiction de {nom} : …`), nombre de réponses par invité, longueur max ;
+- **Type** : `text`, `choice` (un choix par ligne, résultats en barres) ou `photo` ;
+- **Validation** avant affichage (option) et **anonymat** (option) ;
+- **Affichage en direct** : `notes` (post-its), `list`, `story` (histoire collective), `slide` (une réponse à la fois avec l'auteur). Pendant le direct, les boutons de contrôle permettent de changer l'affichage, ➖/➕ le nombre de réponses, valider / tout valider, effacer.
