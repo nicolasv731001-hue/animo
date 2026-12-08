@@ -233,3 +233,6 @@ Jeux pilotés par l'animateur (aucune table à gérer), joués avec les **jetons
 ## Correctifs
 - Les sous-onglets de Préparer (Réglages, Équipes, Outils, Sécurité…) ne réagissaient plus : une variable manquait dans la checklist. Corrigé (tous les sous-onglets testés, aucune erreur).
 - Sport : la 2e ligne d'onglets en double (Tournoi / Tableaux de marque / …) est supprimée ; il ne reste que la barre du haut.
+
+## 👁 Aperçu en direct
+Bouton **👁 Aperçu** dans le bandeau du haut : un panneau flottant (déplaçable, agrandissable avec ⛶, fermable) montre en temps réel **l'écran géant** (le vrai écran, en muet) et **l'écran d'un téléphone invité** (ce que voient les joueurs pendant le jeu ou dans la salle d'attente). Ouvert par défaut ; il ne clignote pas quand l'écran se met à jour.

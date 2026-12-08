@@ -197,5 +197,39 @@
     });
   }
   setInterval(() => { qrHeaderBtn(); inlineQr(); }, 1500);
+  /* ----- 👁 Aperçu en direct : l'écran géant + l'écran d'un téléphone (panneau flottant, sans clignotement) ----- */
+  const PV = { box: null, ph: null, ifr: null, last: '', code: '' };
+  const pvOpen = () => { try { return A.store.get('hpv') !== '0'; } catch (e) { return false; } };
+  function pvBuild() {
+    if (PV.box) return; const b = el('div'); b.id = 'pvbox';
+    b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:120;background:#0b0f2aee;border:2px solid var(--line,#667);border-radius:1em;padding:.4em;box-shadow:0 8px 30px #0008;backdrop-filter:blur(8px);max-width:96vw';
+    const head = el('div', 'row sb'); head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:.5em;margin-bottom:.3em;font-weight:800;font-size:.85em;cursor:move';
+    const x = btn('✕', () => { A.store.set('hpv', '0'); b.style.display = 'none'; }, 'ghost sm'), big = btn('⛶', () => { b.classList.toggle('pvbig'); pvSize(); }, 'ghost sm'); big.title = 'Agrandir / réduire';
+    head.append(el('span', null, '👁 Aperçu en direct'), el('span', null, [big, x]));
+    const body = el('div'); body.style.cssText = 'display:flex;gap:.5em;align-items:flex-start';
+    const sc = el('div'); sc.style.cssText = 'position:relative;overflow:hidden;border-radius:.5em;background:#000'; sc.id = 'pvsc';
+    const ifr = document.createElement('iframe'); ifr.style.cssText = 'width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none;position:absolute;left:0;top:0'; ifr.setAttribute('tabindex', '-1'); sc.appendChild(ifr);
+    const lab1 = el('div', 'small muted center', '📺 Écran géant'); const c1 = el('div'); c1.append(sc, lab1);
+    const phw = el('div'); phw.style.cssText = 'position:relative;overflow:hidden;border:3px solid #999;border-radius:1.2em;background:var(--bg,#1b2150)'; phw.id = 'pvph';
+    const ph = el('div', 'blocks'); ph.style.cssText = 'width:340px;transform-origin:0 0;position:absolute;left:0;top:0;padding:.6em;pointer-events:none'; phw.appendChild(ph);
+    const lab2 = el('div', 'small muted center', '📱 Téléphone des invités'); const c2 = el('div'); c2.append(phw, lab2);
+    body.append(c1, c2); b.append(head, body); document.body.appendChild(b); Object.assign(PV, { box: b, ph, ifr, sc, phw });
+    let dx = 0, dy = 0, drag = false; head.onpointerdown = (e) => { if (e.target.closest('button')) return; drag = true; const r = b.getBoundingClientRect(); dx = e.clientX - r.left; dy = e.clientY - r.top; head.setPointerCapture(e.pointerId); }; head.onpointermove = (e) => { if (!drag) return; b.style.left = Math.max(0, e.clientX - dx) + 'px'; b.style.top = Math.max(0, e.clientY - dy) + 'px'; b.style.right = 'auto'; b.style.bottom = 'auto'; }; head.onpointerup = () => { drag = false; };
+    pvSize();
+  }
+  function pvSize() {
+    const big = PV.box.classList.contains('pvbig'), w = Math.min(big ? 760 : 400, window.innerWidth - 220), h = Math.round(w * 9 / 16), ph = Math.min(h + 60, 420), pw = Math.round(ph * 0.5);
+    PV.sc.style.width = w + 'px'; PV.sc.style.height = h + 'px'; PV.ifr.style.transform = 'scale(' + (w / 1280) + ')';
+    PV.phw.style.width = pw + 'px'; PV.phw.style.height = ph + 'px'; PV.ph.style.transform = 'scale(' + (pw / 340) + ')';
+  }
+  function pvTick() {
+    if (!pvOpen() || !CODE() || !document.querySelector('.hostpage .host')) { if (PV.box) PV.box.style.display = 'none'; return; }
+    pvBuild(); PV.box.style.display = '';
+    if (PV.code !== CODE()) { PV.code = CODE(); PV.ifr.src = '/screen.html?e=' + CODE() + '&preview=1'; }
+    const v = (HS().pview) || [], k = JSON.stringify(v);
+    if (k !== PV.last) { PV.last = k; PV.ph.textContent = ''; try { A.render(PV.ph, v.length ? v : [{ t: 'wait', text: '…' }], { role: 'player', send() {} }); } catch (e) { PV.ph.textContent = '…'; } }
+  }
+  function pvBtn() { const b = document.querySelector('.hostpage .host>.hbar'); if (!b || b.querySelector('.pvbtn')) return; const u = btn('👁 Aperçu', () => { A.store.set('hpv', pvOpen() ? '0' : '1'); pvTick(); if (PV.box && !pvOpen()) PV.box.style.display = 'none'; }, 'ghost sm'); u.classList.add('pvbtn'); u.title = 'Voir en direct ce que voient le public sur l\'écran géant et sur leur téléphone'; b.insertBefore(u, b.querySelector('.qrbtn') || b.querySelector('.undobtn') || null); }
+  setInterval(() => { pvBtn(); pvTick(); }, 1000);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();

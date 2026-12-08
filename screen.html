@@ -14,7 +14,7 @@
 <div class="reacts" id="reacts"></div><div class="chatov" id="chat"></div>
 <div class="soundgate" id="gate">🔊 Clique pour activer le son</div>
 <div class="panelov hidden" id="panel"><div class="in"><div class="blocks" id="pblocks"></div></div></div>
-<script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script><script src="pcfs.js"></script>
+<script>if(/[?&]preview=1/.test(location.search)){HTMLMediaElement.prototype.play=function(){return Promise.resolve()};window.AudioContext=window.webkitAudioContext=undefined;try{window.speechSynthesis.speak=function(){}}catch(e){}}</script><script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script><script src="pcfs.js"></script>
 <script>
 (function(){
   const code=A.q('e'); if(!code){document.body.innerHTML='<p style="padding:2em">Ajoute ?e=CODE à l\'adresse.</p>';return}
