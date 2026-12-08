@@ -285,3 +285,11 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .tcanvas>.tile.twarn{outline:3px solid #ef4444;outline-offset:2px}
 .twarns{flex-basis:100%}.twtitle{color:#fecaca;font-weight:800;background:#7f1d1d;border-radius:.5em;padding:.2em .6em;width:fit-content;margin:.3em 0 .1em}
 .twarns .small{color:#fecaca}
+
+/* ===== Bandeau + onglets toujours visibles ===== */
+.hostpage .host>.hbar{position:sticky;top:0;z-index:60;background:var(--bgs,#1b2150);backdrop-filter:blur(8px)}
+.hostpage .host>.tabsh{position:sticky;top:var(--hbh,3.6em);z-index:59;background:var(--bgs,#1b2150);backdrop-filter:blur(8px)}
+
+.hostpage .host>.tabsh.subtabs{top:var(--hbh2,6.6em);z-index:58;padding:.25em .5em}.subtabs button{font-size:.85em}
+
+.hostpage .host>.hbar{padding:.3em .8em;margin-bottom:.3em!important}.hostpage .host>.hbar h1{font-size:1.05em}.hostpage .host>.tabsh{padding:.25em .4em;margin-bottom:.3em!important}.hostpage .host>.tabsh button{padding:.3em .7em;font-size:.88em}.hostpage .host>.hbar button{padding:.25em .6em;font-size:.82em}

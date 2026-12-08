@@ -357,8 +357,32 @@ function teamMgmt(ev, a, d) {
 }
 
 /* ---------- Routage ---------- */
+
+/* ---------- Sauvegardes de la soirée (avant / après) ---------- */
+const zlib = require('zlib');
+function bkSave(ev, label, auto) {
+  const x = X(ev), keep = x.bk || []; x.bk = []; let snap; try { snap = JSON.stringify(ev, (k, v) => (k[0] === '_' ? undefined : v)); } finally { x.bk = keep; }
+  const z = zlib.gzipSync(snap).toString('base64'); keep.push({ id: rid(), at: now(), label: clean(label, 40) || (auto ? 'Sauvegarde automatique' : 'Sauvegarde'), auto: !!auto, kb: Math.round(z.length / 1024), z });
+  const autos = keep.filter((b) => b.auto); while (autos.length > 4) { keep.splice(keep.indexOf(autos.shift()), 1); }
+  const man = keep.filter((b) => !b.auto); while (man.length > 8) { keep.splice(keep.indexOf(man.shift()), 1); }
+  x.bk = keep; return keep[keep.length - 1];
+}
+function bkRestore(ev, id) {
+  const x = X(ev), keep = x.bk || [], b = keep.find((e) => e.id === id); if (!b) return { err: 'Sauvegarde introuvable' };
+  let snap; try { snap = JSON.parse(zlib.gunzipSync(Buffer.from(b.z, 'base64')).toString('utf8')); } catch (e) { return { err: 'Sauvegarde illisible' }; }
+  bkSave(ev, 'Avant restauration (' + new Date().toLocaleTimeString('fr-FR') + ')', false);
+  const kept = X(ev).bk; Object.keys(ev).forEach((k) => { if (k[0] !== '_' && k !== 'code') delete ev[k]; }); Object.assign(ev, snap); ev.x6 = ev.x6 || {}; ev.x6.bk = kept;
+  return { ok: true, msg: 'Soirée restaurée : « ' + b.label + ' »' };
+}
+function bkHost(ev, a, d) {
+  if (a === 'bk.save') { const b = bkSave(ev, d.label, false); return { ok: true, id: b.id, msg: 'Sauvegarde faite' }; }
+  if (a === 'bk.restore') return bkRestore(ev, d.id);
+  if (a === 'bk.del') { const x = X(ev); x.bk = (x.bk || []).filter((b) => b.id !== d.id); return { ok: true }; }
+  return { err: 'Action inconnue' };
+}
 function host(ev, a, d) {
   d = d || {};
+  if (a.startsWith('bk.')) return bkHost(ev, a, d);
   if (a.startsWith('hunt.')) return huntHost(ev, a, d); if (a.startsWith('vote.')) return voteHost(ev, a, d); if (a.startsWith('qna.')) return qnaHost(ev, a, d);
   if (a.startsWith('tbl.')) return tblHost(ev, a, d); if (a.startsWith('menu.')) return menuHost(ev, a, d); if (a.startsWith('fund.')) return fundHost(ev, a, d);
   if (a.startsWith('tix.')) return tixHost(ev, a, d); if (a.startsWith('script.')) return scriptHost(ev, a, d); if (a.startsWith('mid.')) return midHost(ev, a, d);
@@ -373,13 +397,14 @@ const player = (ev, p, a, d) => { d = d || {}; return huntPlayer(ev, p, a, d) ||
 function tick(ev, t) {
   let ch = mgTick(ev, t); const N = navy(ev); if (N && N.state === 'run' && t >= N.endAt) { navyResolve(ev, N); ch = true; }
   const M = X(ev).mid; if (M && M.at && !M.said && t >= M.at) { M.said = true; ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name: 'tada' }; say(ev, '🎆 ' + M.label, 'party', 20); ch = true; }
+  if (ev.status === 'live' && Object.keys(ev.players || {}).length && (!ev._bk || t - ev._bk > 10 * 60e3)) { if (ev._bk) bkSave(ev, 'Sauvegarde automatique · ' + new Date().toLocaleTimeString('fr-FR'), true); ev._bk = t; }
   if (!ev._ha || t - ev._ha > 15000) { ev._ha = t; if (ev.status === 'live' && alertsTick(ev, t)) ch = true; }
   return ch;
 }
 const pending = (ev) => { const out = []; qna(ev).items.filter((x) => x.state === 'pending').forEach((x) => out.push({ k: 'q' + x.id, who: x.av + ' ' + x.name, kind: '❓ Question', text: x.text, ok: ['qna.ok', { id: x.id }], no: ['qna.no', { id: x.id }] })); return out; };
 function hostData(ev) {
   const H = hunt(ev), V = vote(ev), Q = qna(ev), F = fund(ev), T = tix(ev), A = al(ev), x = X(ev);
-  return { hunt: { on: H.on, spots: H.spots, final: H.final, finalPts: H.finalPts, need: H.need, board: huntBoard(ev), nFin: H.fin.length },
+  return { bk: (x.bk || []).map((b) => ({ id: b.id, at: b.at, label: b.label, auto: b.auto, kb: b.kb })).reverse(), hunt: { on: H.on, spots: H.spots, final: H.final, finalPts: H.finalPts, need: H.need, board: huntBoard(ev), nFin: H.fin.length },
     vote: { on: V.on, closed: V.closed, title: V.title, live: V.live, self: V.self, cands: V.cands, board: voteBoard(ev, true), total: Object.keys(V.votes).length },
     qna: { open: Q.open, mod: Q.mod, shown: Q.shown, items: Q.items.filter((i) => i.state === 'ok').slice(-60).map((i) => ({ id: i.id, name: i.name, text: i.text, v: Object.keys(i.votes).length, answered: i.answered })).sort((a, b) => b.v - a.v) },
     tables: tbl(ev).list, menu: Object.assign({ allergens: ALLERGENS, diets: DIETS, totals: menuTotals(ev) }, menu(ev)),

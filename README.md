@@ -181,3 +181,7 @@ Buvette : 🗑 sur chaque invité de la liste du portefeuille = supprime la pers
 Action ou vérité : réglage « Nombre de tours » (0 = automatique, une carte par tour, 12 maximum ; sinon jusqu'à 200 — les cartes déjà tirées reviennent quand toutes sont passées).
 
 Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, dessin, réflexes, enchères…) ont un réglage « 🔢 Nombre de manches » (0 = tout le contenu). Si tu demandes moins de manches que de questions, les premières sont jouées (ou un tirage au hasard avec « Ordre : mélangé ») ; si tu en demandes plus, le contenu est rejoué en boucle.
+
+## Reconnexion et sauvegardes
+- **Reconnexion** : un invité qui a fermé son navigateur se reconnecte avec le même pseudo + son n° de ticket (champ « Tu reviens ? » du formulaire) et retrouve sa place, ses points et ses jetons.
+- **Sauvegardes avant/après** (onglet Réglages › 💾) : « Sauvegarder maintenant », « Restaurer » en un clic (l'état actuel est sauvegardé avant), sauvegarde automatique toutes les 10 min en direct.

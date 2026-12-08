@@ -286,6 +286,13 @@
     box.appendChild(el('div', 'small muted', "Automatique avec VirtualDJ : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README). Le titre s'affiche sur l'écran projeté et sur les téléphones, et coche « joué » la demande de morceau correspondante."));
     return sect('🔊 Musique en cours (VirtualDJ)', box);
   }
+  function backupCard() {
+    const box = el('div'), lab = input('bk_l', 'Nom (ex : Avant le quiz)', {}); box.appendChild(el('div', 'small muted', "Une photo complète de la soirée (joueurs, scores, jetons, programme). Restaure-la en un clic si quelque chose tourne mal. Une sauvegarde automatique est faite toutes les 10 minutes pendant le direct."));
+    box.appendChild(row(lab, btn('💾 Sauvegarder maintenant', async () => { const r = await act('bk.save', { label: lab.value }); if (r !== false) { A.toast('Sauvegarde faite ✔'); lab.value = ''; } })));
+    const list = X6().bk || []; if (!list.length) box.appendChild(el('div', 'muted small', 'Aucune sauvegarde pour le moment.'));
+    list.forEach((b) => box.appendChild(row(el('span', 'small', (b.auto ? '⏱ ' : '💾 ') + b.label + ' — ' + new Date(b.at).toLocaleTimeString('fr-FR') + ' (' + b.kb + ' Ko)'), btn('↩ Restaurer', async () => { if (confirm('Restaurer « ' + b.label + ' » ? L\'état actuel sera sauvegardé avant.')) { await act('bk.restore', { id: b.id }); A.toast('Soirée restaurée'); } }, 'sm warn'), btn('🗑', () => act('bk.del', { id: b.id }), 'ghost sm'))));
+    return sect('💾 Sauvegardes avant / après', box);
+  }
   function rewardCard() {
     const box = el('div'), jt = input('rw_jt', 'Jetons', { type: 'number', min: 1, v: 2 }); jt.style.width = '5em';
     box.appendChild(el('div', 'small muted', "Toi seul décides : coche les joueurs à récompenser, ou choisis une équipe entière. Si les portefeuilles sont en création manuelle, ils sont créés au passage."));
@@ -364,6 +371,9 @@
     tileGrid(root, tiles, 'live');
   }
   /* même mise en page libre pour tous les autres onglets */
+  const CAT_ANIM = /Vote|Questions des invités|Cagnotte|Compte à rebours|Chasse|Plan de table|Menu, allerg|Billetterie|Script du micro|Mini-jeux|Bataille|Qui joue|Objectifs|Karaoké|Pauses|Quiz express|Lots|Check-in|Badges|Emojis|Musique en cours|Playlist|Mes morceaux|Bibliothèque/, CAT_TOOLS = /Sauvegardes|répétition|secours|Vérification|Modèles|Assistant|Alertes|Rattraper|Stockage|Notification|Accès modérateur|co-animateur|Télécommande|Exports|État de la soirée|Récap|Page publique|Classement|Dernier tour/;
+  const catOf = (t) => CAT_ANIM.test(t) ? 'anim' : CAT_TOOLS.test(t) ? 'tools' : 'reg';
+  function catFilter(root, cat) { const all = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((c) => all.push(...Array.from(c.children))); else all.push(k); }); all.forEach((k) => { let t = ''; try { t = tileTitle(k) || ''; } catch (e) { /* sans titre */ } if (catOf(t) !== cat) k.remove(); }); }
   function gridify(root, tab) {
     const kids = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => kids.push(...Array.from(col.children))); else kids.push(k); });
     const tiles = kids.map((k, i) => { const t = tileTitle(k); return { key: t || ('t' + i), node: k, dw: 6 }; });
@@ -405,7 +415,9 @@
     return sect('🖥 Mise en page de l\'écran projeté (QR code, bandeaux, horloge…)', box);
   }
   const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [npCard(), tempoCard(), alertsCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard()].forEach((c) => c && root.appendChild(c)); relayout(root); };
-  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [screenLayoutCard(), teamsCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].forEach((c) => c && root.appendChild(c)); };
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), screenLayoutCard(), teamsCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].forEach((c) => c && root.appendChild(c)); };
   const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) root.appendChild(rewardCard()); };
-  ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); try { gridify(root, tab); } catch (e) { /* mise en page par défaut */ } }; });
+  ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); if (tab === 'setup' && window._CAT) catFilter(root, window._CAT); try { gridify(root, tab + (tab === 'setup' ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
+  /* bandeau fixe : mesure de la hauteur pour coller les onglets dessous */
+  (function () { const fix = () => { const b = document.querySelector('.hostpage .host>.hbar'); const S0 = window._STO; if (b && S0 && (S0.warn || S0.info) && !b.querySelector('.stochip')) { const c = document.createElement('span'); c.className = 'chip stochip'; c.style.cssText = 'font-size:.75em;cursor:help'; c.textContent = S0.warn ? '⚠️ Sauvegarde' : '☁️ Sauvegarde OK'; c.title = S0.warn || S0.info; if (S0.warn) c.style.background = 'rgba(239,68,68,.35)'; b.insertBefore(c, b.querySelector('.chip') || null); } if (b) document.documentElement.style.setProperty('--hbh', (b.offsetHeight + 6) + 'px'); const t = document.querySelector('.hostpage .host>.tabsh:not(.subtabs)'); if (b && t) document.documentElement.style.setProperty('--hbh2', (b.offsetHeight + t.offsetHeight + 10) + 'px'); }; setInterval(fix, 700); window.addEventListener('resize', fix); fix(); })();
 })();

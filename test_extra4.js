@@ -86,3 +86,14 @@ console.log('test_extra4 OK'); process.exit(0);
   const it = S.mkItem('game', 'quiz'); it.cfg.nbRounds = 2; e15.program = [it]; S.startCur(e15, it); assert(e15.live.cur.st.rs.length === 2, 'quiz 2 manches');
   const it2 = S.mkItem('game', 'quiz'); it2.cfg.nbRounds = 9; const e16 = S.newEvent('NB2'); e16.players.a1 = e15.players.a1; e16.program = [it2]; S.startCur(e16, it2); assert(e16.live.cur.st.rs.length === 9, 'quiz 9 manches (répétées)');
   const keys = require('./catalog').GAMES.filter((g) => (g.cfgf || []).some((f) => f.k === 'nbRounds')).length; assert(keys >= 30, 'champ présent sur ' + keys + ' jeux'); }
+
+
+/* ---- sauvegardes avant/après ---- */
+{ const eb = S.newEvent('BK'); eb.players.a1 = { id: 'a1', token: 'x', name: 'Ana', av: '😀', score: 7, conn: 1, seen: Date.now() };
+  const r = S.hostAction(eb, 'bk.save', { label: 'Avant' }, { role: 'host', perm: 'host' }); assert(r && r.ok, 'bk.save ' + JSON.stringify(r));
+  eb.players.a1.score = 99; eb.players.b2 = { id: 'b2', token: 'y', name: 'Bob', av: '😀', score: 1, conn: 1, seen: Date.now() };
+  const r2 = S.hostAction(eb, 'bk.restore', { id: r.id }, { role: 'host', perm: 'host' }); assert(r2 && r2.ok, 'bk.restore ' + JSON.stringify(r2));
+  assert(eb.players.a1.score === 7 && !eb.players.b2, 'état restauré');
+  assert(eb.x6.bk.length >= 2, 'sauvegarde « avant restauration » conservée');
+  const d = S.hostAction(eb, 'bk.del', { id: r.id }, { role: 'host', perm: 'host' }); assert(d.ok && !eb.x6.bk.some((b) => b.id === r.id), 'bk.del');
+  assert(S.hostAction(eb, 'bk.restore', { id: 'zzz' }, { role: 'host', perm: 'host' }).err, 'id inconnu'); }

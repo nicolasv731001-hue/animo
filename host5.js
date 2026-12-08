@@ -35,8 +35,8 @@
   }
 
   /* ---------- stockage ---------- */
-  let STO = null; (async () => { try { STO = await A.api('/api/storage'); window._H.paint(true); } catch (e) { /* */ } })();
-  const stoBanner = () => STO && STO.warn ? Object.assign(el('div', 'fb ko', '⚠️ ' + STO.warn), { style: 'margin-bottom:.8em' }) : (STO && STO.info ? Object.assign(el('div', 'fb ok', '✅ ' + STO.info), { style: 'margin-bottom:.8em;font-weight:600;font-size:.9em' }) : null);
+  let STO = null; (async () => { try { STO = await A.api('/api/storage'); window._STO = STO; window._H.paint(true); } catch (e) { /* */ } })();
+  const stoBanner = () => null; /* état du stockage : petit voyant dans le bandeau du haut (host10) */
 
   /* ---------- Direct : bandeaux + morceaux ---------- */
   const live0 = V.live;

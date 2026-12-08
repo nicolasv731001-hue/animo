@@ -315,7 +315,7 @@ function hostAction(ev, a, d, sess) {
   d = d || {};
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (/^(hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(wall|gb|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^goal\./.test(a)) { const r = X2.goalHost(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -438,7 +438,7 @@ const server = http.createServer(async (req, res) => {
       if (ev.settings.joinOpen === false || ev.status === 'ended') return json(res, 403, { err: 'Les inscriptions sont closes' });
       if (ev.settings.askProfile !== false && (!['major', 'minor'].includes(b.age) || !['f', 'm', 'x'].includes(b.sex))) return json(res, 400, { err: 'Indique si tu es une fille / un garçon et si tu es majeur ou mineur' });
       let name = cleanName(b.name); if (name.length < 2) return json(res, 400, { err: 'Choisis un pseudo (2 lettres minimum)' });
-      if (Object.values(ev.players).some((p) => p.name.toLowerCase() === name.toLowerCase())) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Choisis-en un autre !' }); const nm = name;
+      { const ex = Object.values(ev.players).find((p) => p.name.toLowerCase() === name.toLowerCase()); if (ex && b.n != null && String(b.n).trim() !== '' && String(ex.n) === String(b.n).trim() && !ex.kicked) { ex.seen = Date.now(); return json(res, 200, { pid: ex.id, token: ex.token, name: ex.name, back: true }); } if (ex) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Si c\'est toi qui reviens, indique ton n° de ticket ci-dessous pour retrouver ta place.', ticket: true }); } const nm = name;
       if (allPlayers(ev).length >= 400) return json(res, 403, { err: 'Soirée complète' });
       const p = { id: rid(3), token: rid(10), name: nm, av: C.AVATARS.includes(b.av) ? b.av : pick(C.AVATARS), team: ev.settings.teamMode === 'free' ? null : smallestTeam(ev, { sex: b.sex, band: BANDS.includes(b.band) ? b.band : '' }), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor', band: BANDS.includes(b.band) ? b.band : '' }; ev.players[p.id] = p; dirty(ev); saveLater();
       return json(res, 200, { pid: p.id, token: p.token, name: p.name });

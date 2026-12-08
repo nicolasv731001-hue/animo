@@ -89,7 +89,16 @@
   }
 
   /* ---------- une soirée ---------- */
-  const TABS = [['live', '🔴 Direct'], ['jj', '🎛 Jour J'], ['prog', '📋 Programme'], ['sport', '🏅 Sport & sondages'], ['bar', '🍹 Buvette'], ['setup', '⚙️ Soirée'], ['res', '📊 Résultats']];
+  const GROUPS = [
+    { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'jj', l: '🎛 Jour J' }] },
+    { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages & équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils & sécurité', host: 1 }] },
+    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'sport', l: '🏅 Sport & sondages' }, { t: 'setup', c: 'anim', l: '🎯 Jeux & animations', host: 1 }] },
+    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', l: 'Buvette & jetons' }] },
+    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: 'Résultats & bilan' }] }];
+  window._CAT = A.store.get('hcat') || '';
+  const subsOf = (g) => g.subs.filter((x) => !(x.host && ME.role !== 'host'));
+  const curGroup = () => GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB)) || GROUPS[0];
+  const goSub = (x) => { TAB = x.t; window._CAT = x.c || ''; A.store.set('htab', TAB); A.store.set('hcat', window._CAT); drawFrame(); paint(true); };
   async function openEvent(code) {
     CODE = code; app.textContent = '';
     try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
@@ -101,8 +110,11 @@
     app.textContent = '';
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
-    const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; TABS.forEach(([k, l]) => { if (ME.role !== 'host' && (k === 'prog' || k === 'setup')) { if (k === 'setup') return; } const b = el('button', k === TAB ? 'on' : '', l); b.onclick = () => { TAB = k; A.store.set('htab', k); drawFrame(); paint(true); }; tabs.appendChild(b); });
-    app.appendChild(tabs); BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
+    const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
+    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub(ss.find((x) => (x.t + (x.c || '')) === last) || ss[0]); }; tabs.appendChild(b); });
+    app.appendChild(tabs); const sub0 = subsOf(cg);
+    if (sub0.length > 1) { const st = el('div', 'tabsh subtabs'); sub0.forEach((x) => { const b = el('button', x.t === TAB && (x.c || '') === (window._CAT || '') ? 'on' : '', x.l); b.onclick = () => { A.store.set('hsub_' + cg.id, x.t + (x.c || '')); goSub(x); }; st.appendChild(b); }); app.appendChild(st); }
+    BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
   }
   let lastKey = '';
   function paint(force) {
