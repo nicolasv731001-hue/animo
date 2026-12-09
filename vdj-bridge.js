@@ -8,6 +8,9 @@
      --file "C:\chemin\nowplaying.txt"                       (à la place : un fichier texte "Artiste - Titre")
      --every 3                                                (secondes entre deux lectures)
      --vdj-port 80 --vdj-pass MOTDEPASSE                      (pilotage de VirtualDJ depuis Animo : plugin « Network Control », VirtualDJ 2023+ Pro)
+   Exemple complet (à adapter : site, code de soirée, accès Animo créé dans « 👥 Comptes », port/mot de passe du plugin Network Control) :
+     node vdj-bridge.js --url https://animo-0wh4.onrender.com --event AB12 --login relais --code MOTDEPASSE-ANIMO --vdj-port 80 --vdj-pass MOTDEPASSE-PLUGIN
+   Sous Windows : modifie puis double-clique « lancer-virtualdj.bat » (même dossier).
    Ou variables d'environnement : ANIMO_URL, ANIMO_EVENT, ANIMO_LOGIN, ANIMO_CODE. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
@@ -37,7 +40,12 @@ async function loop() {
     const n = FILE ? fromFile() : fromHistory();
     if (n && n.title) { const k = n.artist + '|' + n.title; await post('/api/np', { e: EV, title: n.title, artist: n.artist }); if (k !== last) { last = k; console.log('♪', n.artist ? n.artist + ' — ' : '', n.title); } }
     else if (!last) console.log('En attente d\'un morceau (lance une musique dans VirtualDJ)…');
-  } catch (e) { console.log('Erreur :', e.message); if (/Autoris|Session|401|403/i.test(e.message)) tok = null; }
+  } catch (e) {
+    console.log('Erreur :', e.message); if (/Autoris|Session|401|403/i.test(e.message)) tok = null;
+    if (/incorrect/i.test(e.message)) { console.log('→ Vérifie --login et --code (ceux de ton compte Animo, créés dans « 👥 Comptes »). Nouvel essai dans 60 s pour ne pas être bloqué.'); await new Promise((r) => setTimeout(r, 60000)); }
+    else if (/Trop d'essais/i.test(e.message)) await new Promise((r) => setTimeout(r, 30000));
+    else if (/introuvable/i.test(e.message)) console.log('→ Le code de soirée (--event) est faux : prends celui qui est à la fin de l\'adresse de l\'écran animateur (…host.html?e=XXXX), sans le mettre entre guillemets.');
+  }
 }
 
 /* ----- pilotage : Animo → VirtualDJ (plugin « Network Control » : http://127.0.0.1:PORT/execute?script=…) ----- */
