@@ -89,17 +89,7 @@
   }
 
   /* ---------- une soirée ---------- */
-  const GROUPS = [
-    { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'live', c: 'send', l: '📣 Envois & outils' }, { t: 'jj', l: '🎛 Jour J' }] },
-    { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'setup', c: 'eq', l: '👥 Équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils', host: 1 }, { t: 'setup', c: 'sec', l: '🛟 Sécurité', host: 1 }] },
-    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'setup', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'setup', c: 'pub', l: '🗳 Public', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'setup', c: 'rep', l: '🍽 Accueil', host: 1 }, { t: 'setup', c: 'med', l: '🗂 Médias du PC', host: 1 }] },
-    { id: 'sport', l: '🏆 Sport', subs: [{ t: 'sport', c: 'tour', l: '🏆 Tournoi' }, { t: 'sport', c: 'boards', l: '📟 Tableaux de marque' }, { t: 'sport', c: 'poll', l: '📊 Sondages' }, { t: 'sport', c: 'rank', l: '🏅 Classements' }, { t: 'sport', c: 'acces', l: '🔑 Inscriptions' }] },
-    { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse' }, { t: 'bar', c: 'carte', l: '🍹 Carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients' }, { t: 'bar', c: 'equipe', l: '👥 Personnel' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons' }, { t: 'bar', c: 'cloture', l: '📊 Clôture' }] },
-    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] }];
-  window._CAT = A.store.get('hcat') || '';
-  const subsOf = (g) => g.subs.filter((x) => !(x.host && ME.role !== 'host'));
-  const curGroup = () => GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB)) || GROUPS[0];
-  const goSub = (x) => { TAB = x.t; window._CAT = x.c || ''; A.store.set('htab', TAB); A.store.set('hcat', window._CAT); drawFrame(); paint(true); };
+  const TABS = [['live', '🔴 Direct'], ['jj', '🎛 Jour J'], ['prog', '📋 Programme'], ['sport', '🏅 Sport & sondages'], ['bar', '🍹 Buvette'], ['setup', '⚙️ Soirée'], ['res', '📊 Résultats']];
   async function openEvent(code) {
     CODE = code; app.textContent = '';
     try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
@@ -108,14 +98,11 @@
     drawFrame();
   }
   function drawFrame() {
-    app.textContent = ''; { const m = GROUPS.flatMap((x) => x.subs).filter((x) => x.t === TAB); if (m.length && !m.some((x) => (x.c || '') === (window._CAT || ''))) window._CAT = m[0].c || ''; }
+    app.textContent = '';
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
-    const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
-    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub(ss.find((x) => (x.t + (x.c || '')) === last) || ss[0]); }; tabs.appendChild(b); });
-    app.appendChild(tabs); const sub0 = subsOf(cg);
-    if (sub0.length > 1) { const st = el('div', 'tabsh subtabs'); sub0.forEach((x) => { const b = el('button', x.t === TAB && (x.c || '') === (window._CAT || '') ? 'on' : '', x.l); b.onclick = () => { A.store.set('hsub_' + cg.id, x.t + (x.c || '')); goSub(x); }; st.appendChild(b); }); app.appendChild(st); }
-    BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
+    const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; TABS.forEach(([k, l]) => { if (ME.role !== 'host' && (k === 'prog' || k === 'setup')) { if (k === 'setup') return; } const b = el('button', k === TAB ? 'on' : '', l); b.onclick = () => { TAB = k; A.store.set('htab', k); drawFrame(); paint(true); }; tabs.appendChild(b); });
+    app.appendChild(tabs); BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
   }
   let lastKey = '';
   function paint(force) {
@@ -123,10 +110,8 @@
     const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
     if (!force && (key === lastKey || window._holdPaint)) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
-    const sameTab = paint._tab === TAB, sy = sameTab ? (window.scrollY || document.documentElement.scrollTop || 0) : 0; paint._tab = TAB;
     lastKey = key; BODY.textContent = ''; BODY.classList.add('livemode');
     window._V[TAB](BODY); fitSoon(true);
-    if (sameTab && sy) { const back = () => window.scrollTo(0, sy); back(); requestAnimationFrame(back); setTimeout(back, 80); setTimeout(back, 250); }
   }
   /* ---------- Ajustement automatique : tuiles en colonnes + zoom, sans défilement ---------- */
   let fitT = 0, lastFit = null; const fitSoon = (force) => { clearTimeout(fitT); fitT = setTimeout(() => fitHost(force !== false), 60); };
@@ -151,7 +136,7 @@
   addEventListener('resize', () => fitSoon(true)); setInterval(() => fitSoon(false), 2500);
 
   const ro = () => ME.role !== 'host';
-  window._H = { refreshNav: () => { try { drawFrame(); paint(true); } catch (e) { /* */ } }, H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
+  window._H = { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
   window._V = {};
   boot();
 })();

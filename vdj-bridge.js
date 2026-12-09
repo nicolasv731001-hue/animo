@@ -7,12 +7,11 @@
      --history "C:\Users\TOI\Documents\VirtualDJ\History"   (dossier historique VirtualDJ, détecté si omis)
      --file "C:\chemin\nowplaying.txt"                       (à la place : un fichier texte "Artiste - Titre")
      --every 3                                                (secondes entre deux lectures)
-     --vdj-port 80 --vdj-pass MOTDEPASSE                      (pilotage de VirtualDJ depuis Animo : plugin « Network Control », VirtualDJ 2023+ Pro)
    Ou variables d'environnement : ANIMO_URL, ANIMO_EVENT, ANIMO_LOGIN, ANIMO_CODE. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const URLB = (arg('url', process.env.ANIMO_URL) || '').replace(/\/$/, ''), EV = arg('event', process.env.ANIMO_EVENT), LOGIN = arg('login', process.env.ANIMO_LOGIN), CODE = arg('code', process.env.ANIMO_CODE);
-const VPORT = +arg('vdj-port', process.env.VDJ_PORT || 80), VPASS = arg('vdj-pass', process.env.VDJ_PASS || ''), FILE = arg('file'), EVERY = Math.max(1, +arg('every', 3)) * 1000;
+const FILE = arg('file'), EVERY = Math.max(1, +arg('every', 3)) * 1000;
 if (!URLB || !EV || !LOGIN || !CODE) { console.log('Il manque --url, --event, --login ou --code (voir l\'en-tête du fichier).'); process.exit(1); }
 const candidates = () => [arg('history'), path.join(os.homedir(), 'Documents', 'VirtualDJ', 'History'), path.join(os.homedir(), 'OneDrive', 'Documents', 'VirtualDJ', 'History'), path.join(os.homedir(), 'Documents', 'VirtualDJ', 'History')].filter(Boolean);
 const tag = (l, t) => { const m = l.match(new RegExp('<' + t + '>([^<]*)</' + t + '>', 'i')); return m ? m[1].trim() : ''; };
@@ -39,19 +38,4 @@ async function loop() {
     else if (!last) console.log('En attente d\'un morceau (lance une musique dans VirtualDJ)…');
   } catch (e) { console.log('Erreur :', e.message); if (/Autoris|Session|401|403/i.test(e.message)) tok = null; }
 }
-
-/* ----- pilotage : Animo → VirtualDJ (plugin « Network Control » : http://127.0.0.1:PORT/execute?script=…) ----- */
-let acks = [], busy = false;
-async function runVdj(script) {
-  const u = 'http://127.0.0.1:' + VPORT + '/execute?script=' + encodeURIComponent(script) + (VPASS ? '&bearer=' + encodeURIComponent(VPASS) : '');
-  const r = await fetch(u, { signal: AbortSignal.timeout(4000) }); const t = (await r.text()).trim(); return { ok: r.ok && !/^false$/i.test(t), res: t.slice(0, 60) || String(r.status) };
-}
-async function pollCmds() {
-  if (busy || !tok) return; busy = true;
-  try {
-    const r = await post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } }); acks = [];
-    for (const c of (r.cmds || [])) { let o; try { o = await runVdj(c.script); } catch (e) { o = { ok: false, res: 'VirtualDJ injoignable (plugin Network Control actif ?)' }; } console.log(o.ok ? '🎛' : '⚠️', c.script, '→', o.res); acks.push({ id: c.id, ok: o.ok, res: o.res }); }
-  } catch (e) { /* on réessaie au prochain tour */ } finally { busy = false; }
-}
-setInterval(pollCmds, 1500);
-console.log('Relais VirtualDJ ⇄ Animo. Ctrl+C pour arrêter.'); loop(); setInterval(loop, EVERY);
+console.log('Relais VirtualDJ → Animo. Ctrl+C pour arrêter.'); loop(); setInterval(loop, EVERY);

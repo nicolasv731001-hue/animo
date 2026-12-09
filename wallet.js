@@ -29,11 +29,7 @@ function find(ev, q) {
   if (/^\d{1,4}$/.test(q)) { m = ps.filter((p) => String(p.n) === q); if (m.length) return m.map(info); }
   const lq = q.toLowerCase(); return ps.filter((p) => p.name.toLowerCase().includes(lq)).slice(0, 6).map(info);
 }
-const hm = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : 0; };
-/* happy hour : réduction automatique entre deux heures (heure locale de l'animateur, décalage fourni par son navigateur) */
-function happyPct(ev) { const h = ev.settings && ev.settings.happy; if (!h || !h.on) return 0; const t = new Date(Date.now() - (+h.tz || 0) * 60000), m = t.getUTCHours() * 60 + t.getUTCMinutes(), f = hm(h.from), to = hm(h.to); const inside = f <= to ? (m >= f && m < to) : (m >= f || m < to); return inside ? Math.max(0, Math.min(90, +h.pct || 0)) : 0; }
-const baseJt = (it) => Math.max(0, Math.round(it.jt == null ? 1 : +it.jt));
-const itemJt = (it, ev) => { const base = baseJt(it), hp = ev ? happyPct(ev) : 0; if (!hp || it.noHappy) return base; if (it.hjt != null && it.hjt !== '') return Math.max(0, Math.round(+it.hjt)); return base ? Math.max(1, Math.round(base * (100 - hp) / 100)) : 0; };
+const itemJt = (it) => Math.max(0, Math.round(it.jt == null ? 1 : +it.jt));
 /* ----- page buvette (clé secrète) ----- */
 function reverse(ev, txId, by, onlyPid) {
   const w = cfg(ev), x = w.log.find((y) => y.id === txId && !y.undone && !y.cancel && y.staff); if (!x || (onlyPid && x.pid !== onlyPid)) return { err: 'Opération introuvable ou déjà annulée' };
@@ -58,39 +54,12 @@ function sync(ev, sf, ops) {
 }
 function barSnap(ev, key) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return null; const b = ev.bar || { items: [] };
-  return { kids: !!ev.settings.kids, me: sf.name, create: sf.create === undefined ? !!sf.topup : !!sf.create, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, cats: (b.cats || []).map((c) => ({ id: c.id, name: c.name, emoji: c.emoji || '', parent: c.parent || '' })), items: (b.items || []).map((x) => ({ id: x.id, cat: x.cat || '', name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), happy: happyPct(ev), orders: ordersFor(ev), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
+  return { me: sf.name, create: sf.create === undefined ? !!sf.topup : !!sf.create, manager: !!sf.manager, pending: sf.manager ? w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)) : [], mine: w.req.filter((r) => r.by === sf.name).slice(-5).reverse().map((r) => reqView(ev, r)), ev: { name: ev.name, theme: ev.theme, brand: ev.brand || null }, closed: !!b.closed, items: (b.items || []).map((x) => ({ id: x.id, name: x.name, noMinor: !!x.noMinor, emoji: x.emoji || '🍹', jt: itemJt(x), stock: x.stock == null ? null : x.stock, low: x.low || 10 })), alerts: stockAlerts(ev), roster: roster(ev), topup: !!sf.topup,
     recent: w.log.filter((x) => x.staff).slice(-12).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
-}
-
-/* ---------- commandes depuis le téléphone ---------- */
-const ords = (ev) => ev.orders || (ev.orders = []);
-const ACTIVE = ['new', 'prep', 'ready'];
-function ordersFor(ev) { return ords(ev).filter((o) => ACTIVE.includes(o.state)).map((o) => ({ id: o.id, name: o.name, n: o.n, lines: o.lines, total: o.total, state: o.state, t: o.t })); }
-function orderAdd(ev, p, d) {
-  const w = cfg(ev); if (!w.on) return { err: 'Portefeuille désactivé' }; ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; if (ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
-  const mine = ords(ev).filter((o) => o.pid === p.id && ACTIVE.includes(o.state)); if (mine.length >= 3) return { err: '3 commandes en cours maximum' };
-  const b = ev.bar || { items: [] }, lines = []; let total = 0;
-  (Array.isArray(d.items) ? d.items : []).slice(0, 10).forEach((x) => { const it = b.items.find((y) => y.id === x.id), qty = Math.max(1, Math.min(10, Math.round(+x.qty || 1))); if (!it) return; if (it.noMinor && (p.minor || ev.settings.kids)) return; if (it.stock != null && it.stock < qty) return; const jt = itemJt(it, ev); lines.push({ id: it.id, name: it.name, emoji: it.emoji || '🍹', qty, jt }); total += jt * qty; });
-  if (!lines.length) return { err: 'Aucun article disponible dans ta commande' };
-  const reserved = mine.reduce((a, o) => a + o.total, 0); if ((p.jt || 0) - reserved < total) return { err: 'Solde insuffisant : ' + (p.jt || 0) + ' jeton(s)' + (reserved ? ' (dont ' + reserved + ' déjà réservés)' : '') + ', il en faut ' + total };
-  ords(ev).push({ id: rs(3), pid: p.id, name: p.name, n: p.n, lines, total, state: 'new', t: now() }); if (ords(ev).length > 400) ords(ev).shift(); return { ok: true, msg: 'Commande envoyée au bar 🍹' };
-}
-function orderCancel(ev, p, d) { const o = ords(ev).find((x) => x.id === d.id && x.pid === p.id); if (!o || o.state !== 'new') return { err: 'Commande déjà prise en charge' }; o.state = 'cancel'; return { ok: true }; }
-function orderState(ev, sf, d) {
-  const o = ords(ev).find((x) => x.id === d.id); if (!o) return { err: 'Commande introuvable' }; const st = String(d.state || '');
-  if (!['prep', 'ready', 'served', 'cancel'].includes(st)) return { err: 'État inconnu' };
-  if (st === 'served') {
-    const p = ev.players[o.pid]; if (!p) return { err: 'Invité introuvable' }; const b = ev.bar || { items: [] }; let cost = 0;
-    for (const l of o.lines) { const it = b.items.find((y) => y.id === l.id); if (!it) return { err: 'Article supprimé : ' + l.name }; if (it.stock != null && it.stock < l.qty) return { err: 'Stock insuffisant : ' + l.name }; cost += itemJt(it, ev) * l.qty; }
-    if ((p.jt || 0) < cost) return { err: 'Solde insuffisant : ' + (p.jt || 0) + ' jeton(s), il en faut ' + cost };
-    for (const l of o.lines) { const r = barAct(ev, sf.key, 'sell', { pid: o.pid, id: l.id, qty: l.qty }); if (r.err) return r; }
-  }
-  o.state = st; o.by = sf.name; o.at = now(); return { ok: true };
 }
 function barAct(ev, key, a, d) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return { err: 'Accès invalide ou désactivé' }; d = d || {};
   if (a === 'find') return { ok: true, matches: find(ev, d.q) };
-  if (a === 'ordState') return orderState(ev, sf, d);
   if (a === 'sync') return sync(ev, sf, d.ops);
   if (a === 'reqOk' || a === 'reqNo') { if (!sf.manager) return { err: 'Réservé aux responsables' }; return decide(ev, d.id, a === 'reqOk', sf.name); }
   if (a === 'person') { if (!(sf.create === undefined ? sf.topup : sf.create)) return { err: 'Création de portefeuille non autorisée pour ton accès' }; return newPerson(ev, d.name, d.minor, 'buvette', sf.name, sf.topup ? d.bal : 0); }
@@ -100,8 +69,8 @@ function barAct(ev, key, a, d) {
   if ((a === 'sell' || a === 'topup') && ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
-    if (it.noMinor && (p.minor || ev.settings.kids)) return { err: '🔞 Interdit aux mineurs : ' + it.name };
-    const qty = Math.max(1, Math.min(20, Math.round(+d.qty || 1))), cost = itemJt(it, ev) * qty; if (it.stock != null && it.stock < qty) return { err: it.stock <= 0 ? '❌ ' + it.name + ' : épuisé' : 'Plus que ' + it.stock + ' ' + it.name, stock: it.stock }; if (p.jt < cost) return { err: 'Solde insuffisant : ' + p.jt + ' jeton(s), il en faut ' + cost, bal: p.jt };
+    if (it.noMinor && p.minor) return { err: '🔞 Interdit aux mineurs : ' + it.name };
+    const qty = Math.max(1, Math.min(20, Math.round(+d.qty || 1))), cost = itemJt(it) * qty; if (it.stock != null && it.stock < qty) return { err: it.stock <= 0 ? '❌ ' + it.name + ' : épuisé' : 'Plus que ' + it.stock + ' ' + it.name, stock: it.stock }; if (p.jt < cost) return { err: 'Solde insuffisant : ' + p.jt + ' jeton(s), il en faut ' + cost, bal: p.jt };
     if (it.stock != null) it.stock -= qty; p.jt -= cost; const tx = addLog(ev, p, -cost, qty + ' × ' + it.name, 'buvette', it.id, sf.name); b.sales.push({ id: rs(3), tx, t: now(), item: it.id, name: it.name, price: it.price, qty, pay: 'jetons', pid: p.id, jt: cost, by: sf.name }); if (b.sales.length > 5000) b.sales.shift();
     return { ok: true, bal: p.jt, msg: qty + ' × ' + it.name + ' (−' + cost + ')' };
   }
@@ -145,6 +114,6 @@ function hostData(ev) {
   const sales = (ev.bar && ev.bar.sales) || []; return { on: w.on, start: w.start, manual: !!w.manual, staff: w.staff.map((s) => ({ id: s.id, name: s.name, key: s.key, topup: !!s.topup, create: s.create === undefined ? !!s.topup : !!s.create, manager: !!s.manager, on: s.on !== false, n: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.qty, 0), jt: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.jt, 0) })), closing: closing(ev), conflicts: (w.conflicts || []).slice(-20).reverse(), alerts: stockAlerts(ev), reqs: w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)), spent, given, left: ps.reduce((a, p) => a + (p.jt || 0), 0), players: ps.map(info), log: w.log.slice(-40).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function playerView(ev, p) {
-  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); const bi = (ev.bar && ev.bar.items) || []; return { open: isOpen(ev, p), bal: p.jt || 0, wid: p.wid, happy: happyPct(ev), barClosed: !!(ev.bar && ev.bar.closed), menu: bi.filter((x) => !(x.noMinor && p.minor)).map((x) => ({ id: x.id, name: x.name, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })), orders: ords(ev).filter((o) => o.pid === p.id).slice(-4).reverse().map((o) => ({ id: o.id, lines: o.lines, total: o.total, state: o.state })), hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
+  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); return { open: isOpen(ev, p), bal: p.jt || 0, wid: p.wid, hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
 }
-module.exports = { open: openW, ensure, credit, find, barSnap, barAct, host, hostData, playerView, cfg, orderAdd, orderCancel, happyPct, itemJt, baseJt };
+module.exports = { open: openW, ensure, credit, find, barSnap, barAct, host, hostData, playerView, cfg };

@@ -95,81 +95,9 @@ function assist(ev) {
     if (fromProg) { s += 2.5; if (!r.length) r.push('prévu dans ton programme'); }
     return { key: def.key, kind: isAnim ? 'anim' : 'game', title: def.name, emoji: def.emoji, id: item ? item.id : null, fromProg, score: s, why: r.slice(0, 2).join(' · ') };
   }).sort((a, b) => b.score - a.score).slice(0, 3);
-  return { level, label, score: en.score, why: why.join(' · '), suggestions: out, fresh: !(ev.hist || []).length && !en.rx };
-}
-
-/* ---------- Prévision de la soirée (préparation) : ambiance attendue + chances de réussite ---------- */
-function forecast(ev) {
-  const XT = require('./extras'), prog = (ev.program || []).filter((x) => x.on && !x.done);
-  if (!prog.length) return null;
-  const nPl = Math.max(allPlayers(ev).length, +(ev.settings && ev.settings.expected) || 0);
-  const rows = prog.map((it) => {
-    const def = (it.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === it.key) || {}, mode = def.mode || '', mins = Math.round(XT.defMins(it) * 10) / 10;
-    let en = 55; if (it.key === 'break') en = 20; else if (it.key === 'slot') en = 50; else if (it.key === 'finale') en = 92; else if (['wheel', 'raffle'].includes(it.key)) en = 68; else if (it.kind === 'anim') en = 50;
-    else if (ACTIVE.has(mode)) en = 85; else if (def.cat === 'musique' || mode === 'bingo') en = 75; else if (def.cat === 'duels') en = 72; else if (CALM.has(mode)) en = 42;
-    const empty = it.kind === 'game' && def.schema && !(it.rounds && it.rounds.length) && !(def.sample && def.sample.length) && !['quiz'].includes(def.key);
-    return { id: it.id, title: it.title || def.name || it.key, emoji: (it.cfg && it.cfg.emoji) || def.emoji || '🎮', en, mins, cat: def.cat || (it.kind === 'anim' ? 'anim' : ''), mode, brk: it.key === 'break', fin: it.key === 'finale', empty, lvl: def.lvl || 1 };
-  });
-  const tips = [], good = []; let score = 100; const pen = (n, msg) => { score -= n; tips.push(msg); };
-  const total = rows.reduce((a, r) => a + r.mins, 0), games = rows.filter((r) => !r.brk && r.mode);
-  const avg = Math.round(rows.reduce((a, r) => a + r.en, 0) / rows.length);
-  /* départ et fin */
-  if (rows[0].en < 55) pen(6, '🚀 Commence plutôt par un jeu qui met l\'ambiance (« ' + rows[0].title + ' » est calme).'); else good.push('Bon démarrage');
-  if (rows.length >= 4 && !rows.some((r) => r.fin) && rows[rows.length - 1].en < 70) pen(5, '🏁 Termine sur un temps fort (finale, bingo, jeu actif).'); else if (rows.length >= 4) good.push('Fin de soirée marquante');
-  /* rythme : trop de jeux calmes d\'affilée, trop de temps sans pause */
-  let calm = 0, maxCalm = 0, since = 0, maxSince = 0; rows.forEach((r) => { calm = r.en < 50 && !r.brk ? calm + 1 : 0; maxCalm = Math.max(maxCalm, calm); since = r.brk ? 0 : since + r.mins; maxSince = Math.max(maxSince, since); });
-  if (maxCalm >= 3) pen(9, '😴 ' + maxCalm + ' jeux calmes d\'affilée : intercale un jeu actif.'); else good.push('Rythme équilibré');
-  if (maxSince > 75) pen(8, '☕ ' + Math.round(maxSince) + ' min sans pause : ajoute une pause ou un temps libre.'); else if (total > 40) good.push('Pauses bien placées');
-  /* variété */
-  let rep = 0; for (let i = 2; i < games.length; i++) if (games[i].cat === games[i - 1].cat && games[i].cat === games[i - 2].cat) rep++; const cats = new Set(games.map((r) => r.cat)).size;
-  if (rep) pen(Math.min(12, 5 * rep), '🔁 Trop de jeux du même style à la suite : varie les catégories.'); else if (games.length >= 3 && cats >= 3) good.push('Bonne variété (' + cats + ' styles)');
-  if (games.length >= 4 && cats < 2) pen(8, '🎨 Un seul style de jeu : ajoute de la variété.');
-  /* durée prévue vs créneau */
-  const win = +(ev.settings && ev.settings.duration) || 0; if (win) { if (total > win * 1.1) pen(10, '⏱ Programme trop long : ' + Math.round(total) + ' min pour ' + win + ' min prévues.'); else if (total < win * 0.6) pen(5, '⏱ Programme court : ' + Math.round(total) + ' min pour ' + win + ' min prévues, tu peux ajouter un jeu.'); else good.push('Durée adaptée (' + Math.round(total) + ' min)'); } else if (total > 240) pen(5, '⏱ Plus de 4 h de programme : prévois des temps libres.');
-  /* contenu manquant */
-  const emp = rows.filter((r) => r.empty); if (emp.length) pen(Math.min(15, 6 * emp.length), '✏️ Pas de contenu pour : ' + emp.map((r) => r.title).join(', ') + '.');
-  /* effectif */
-  if (nPl && nPl < 4 && games.some((r) => ['werewolf', 'imposter'].includes(r.mode))) pen(7, '👥 Loup-garou / imposteur demandent au moins 4-5 joueurs.');
-  if (nPl >= 30 && games.some((r) => ['duel', 'chairs'].includes(r.mode))) pen(3, '👥 Avec beaucoup de monde, les duels sont longs : préfère des jeux où tous jouent en même temps.');
-  const allPlay = games.filter((r) => !['duel'].includes(r.mode)).length; if (games.length >= 3 && allPlay / games.length > 0.7) good.push('Presque tous les jeux font participer tout le monde');
-  /* explications */
-  const ex = ev.settings && ev.settings.explain; if (ex && ex.secs === 0 && games.some((r) => r.lvl >= 3)) pen(4, '📖 Des jeux complexes sans explication : garde l\'explication avant le jeu.'); else if (games.some((r) => r.lvl >= 3)) good.push('Explications activées pour les jeux complexes');
-  if (rows.length < 3) pen(8, '📋 Programme très court : 3 à 6 éléments donnent une soirée plus riche.');
-  score = Math.max(15, Math.min(98, Math.round(score)));
-  const label = score >= 80 ? '🟢 Très bonnes chances de réussite' : score >= 62 ? '🟡 Bonne soirée, quelques ajustements possibles' : '🟠 À améliorer';
-  const amb = avg >= 68 ? '🔥 Salle chaude' : avg >= 50 ? '🙂 Ambiance correcte' : '😴 Salle plutôt calme';
-  return { score, label, ambiance: { label: amb, avg }, total: Math.round(total), tips, good, curve: rows.map((r) => ({ title: r.title, emoji: r.emoji, en: r.en, mins: r.mins })) };
-}
-
-/* ---------- « Que mettre après ce jeu ? » ---------- */
-function enOfDef(def, kind) {
-  const mode = def.mode || '';
-  if (def.key === 'break') return 20; if (def.key === 'slot') return 50; if (def.key === 'finale') return 92; if (['wheel', 'raffle'].includes(def.key)) return 68; if (kind === 'anim') return 50;
-  if (ACTIVE.has(mode)) return 85; if (def.cat === 'musique' || mode === 'bingo') return 75; if (def.cat === 'duels') return 72; if (CALM.has(mode)) return 42; return 55;
-}
-function afterSuggest(ev, id) {
-  const XT = require('./extras'), prog = ev.program || [], i = prog.findIndex((x) => x.id === id); if (i < 0) return { err: 'Élément introuvable' };
-  const find = (it) => it ? ((it.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === it.key) || {}) : null;
-  const prev = prog[i], pd = find(prev), nd = find(prog[i + 1]), pe = enOfDef(pd, prev.kind);
-  let since = 0; for (let k = i; k >= 0; k--) { if (prog[k].key === 'break') break; since += XT.defMins(prog[k]); }
-  const nPl = Math.max(1, allPlayers(ev).length), inProg = new Set(prog.map((x) => x.key));
-  const cand = C.GAMES.map((d) => ({ d, kind: 'game' })).concat(C.ANIMS.filter((d) => ['break', 'wheel', 'raffle', 'slot', 'finale'].includes(d.key)).map((d) => ({ d, kind: 'anim' })));
-  const out = cand.filter((c) => c.d.key !== prev.key && !(nd && c.d.key === (prog[i + 1] || {}).key)).map(({ d, kind }) => {
-    let s = 0; const why = []; const en = enOfDef(d, kind), mode = d.mode || '';
-    if (d.key === 'break') { if (since >= 60) { s += 9; why.push(Math.round(since) + ' min sans pause'); } else if (since >= 40) { s += 4; why.push('une pause se rapproche'); } else s -= 6; }
-    else if (d.key === 'finale') { s += i >= prog.length - 2 ? 6 : -8; if (i >= prog.length - 2) why.push('pour conclure la soirée'); }
-    else {
-      if (pe >= 70 && en < 60) { s += 4; why.push('on souffle après un jeu intense'); } else if (pe < 50 && en >= 65) { s += 5; why.push('on relance l\'énergie après un jeu calme'); } else if (Math.abs(pe - en) <= 12) s -= 1;
-      if (d.cat && pd.cat && d.cat !== pd.cat) { s += 3; why.push('change de style (' + d.cat + ')'); } else if (d.cat && d.cat === pd.cat) s -= 4;
-      if (mode && mode === pd.mode) s -= 3; if (nd && d.cat && d.cat === nd.cat) s -= 2;
-      if (['werewolf', 'imposter'].includes(mode) && nPl < 5) s -= 6;
-      if (!inProg.has(d.key)) s += 1.5; else s -= 2;
-    }
-    return { key: d.key, kind, title: d.name, emoji: d.emoji, score: s, why: why.slice(0, 2).join(' · ') || 'bon enchaînement' };
-  }).sort((a, b) => b.score - a.score).slice(0, 5);
-  return { after: { title: prev.title || pd.name, emoji: pd.emoji }, list: out };
+  return { level, label, score: en.score, why: why.join(' · '), suggestions: out };
 }
 function tick(ev) { return goalTick(ev, now()); }
 function onEnd(ev, cur, rec) { const def = (cur.kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === cur.key) || {}; rec.cat = def.cat || 'anim'; rec.mode = def.mode || ''; rec.key = cur.key; }
 function noteReact(ev) { (ev._rx = ev._rx || []).push(now()); if (ev._rx.length > 400) ev._rx.splice(0, ev._rx.length - 400); }
-module.exports = { afterSuggest, forecast, init, goalHost, goalsView, goalsAll, goalTick: tick, onBreak, ambient, assist, onEnd, noteReact };
+module.exports = { init, goalHost, goalsView, goalsAll, goalTick: tick, onBreak, ambient, assist, onEnd, noteReact };

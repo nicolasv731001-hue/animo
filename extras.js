@@ -67,7 +67,7 @@ function ghApi(p, method, body) {
   return fetch('https://api.github.com/repos/' + X.GH.repo + '/contents/' + p + (method === 'GET' ? '?ref=' + X.GH.branch : ''), { method, headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' }, body: body ? JSON.stringify(body) : undefined });
 }
 function mediaPush(id) {
-  if (!ghOn() || !X.DB.media[id] || X.DB.media[id].nogh) return;
+  if (!ghOn() || !X.DB.media[id]) return;
   q = q.then(async () => {
     try {
       const m = X.DB.media[id], f = path.join(X.MEDIA_DIR, id); if (m.bk || !fs.existsSync(f) || m.size > 4e6) return;
@@ -77,13 +77,6 @@ function mediaPush(id) {
     } catch (e) { /* réessayé au prochain démarrage */ }
   });
 }
-function mediaGhDelete(id) {
-  if (!ghOn()) return; const m = X.DB.media[id]; if (!m || !m.bk) return;
-  q = q.then(async () => { try { const g = await ghApi(mediaPath(id), 'GET'); if (!g.ok) return; const sha = (await g.json()).sha; const r = await ghApi(mediaPath(id), 'DELETE', { message: 'media ' + id + ' copié sur PC', sha, branch: X.GH.branch }); if (r.ok) { m.bk = 0; m.nogh = 1; X.save(); } } catch (e) { /* */ } });
-}
-/* occupation du dépôt GitHub (API : taille en Ko), rafraîchie toutes les 5 min */
-let ghUse = null, ghUseAt = 0;
-function ghRefresh() { if (!ghOn() || Date.now() - ghUseAt < 300e3) return; ghUseAt = Date.now(); fetch('https://api.github.com/repos/' + X.GH.repo, { headers: { Authorization: 'Bearer ' + X.GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' } }).then((r) => r.ok ? r.json() : null).then((j) => { if (j && typeof j.size === 'number') ghUse = j.size; }).catch(() => {}); }
 async function mediaRestore() {
   if (!ghOn()) return;
   for (const [id, m] of Object.entries(X.DB.media)) {
@@ -98,54 +91,18 @@ function storage() {
   const gh = ghOn(); let warn = null;
   if (!mounted && !gh) warn = 'Le stockage ne semble pas permanent : à chaque redémarrage de Render, les photos, sons et logos seront perdus. Ajoute un disque Render (DATA_DIR=/data) ou configure GH_TOKEN et GH_REPO pour la sauvegarde GitHub.';
   let info = null; if (!mounted && gh) info = 'Sauvegarde GitHub active : tes photos et sons sont copiés sur GitHub et restaurés après un redémarrage (' + saved + ' sur ' + ms.length + ' copiés, 4 Mo max par fichier).';
-  ghRefresh(); const limMb = +process.env.GH_LIMIT_MB || 1000, usedMb = ghUse != null ? ghUse / 1024 : bytes / 1048576, pct = gh ? Math.min(100, Math.round(usedMb / limMb * 100)) : 0, pend = ms.filter((m) => !m.pc).length;
-  return { ghPct: pct, ghUsedMb: Math.round(usedMb), ghLimMb: limMb, pcPending: pend, dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn, info };
+  return { dataDir: X.DATA_DIR, mounted, gh, mediaCount: ms.length, mediaBytes: bytes, mediaSaved: saved, warn, info };
 }
 
 /* ---------- Planning de soirée ---------- */
-const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return (m ? m + ' min' : '') + (m && r ? ' ' : '') + (r || !m ? r + ' s' : ''); };
-/* durée estimée d'un élément du programme : { secs, txt } (txt explique le calcul) */
-let EXPL = {}; /* réglage « explication des jeux » de la soirée en cours de calcul */
-function durInfo(it) {
-  { const cf = it.cfg || {}, g0 = it.kind === 'game' ? C.GAMES.find((x) => x.key === it.key) : null, tl0 = String(cf.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0), n0 = Math.max(1, Math.min(50, Math.round(+cf.nbRounds) || 1));
-    if (tl0.length && (!g0 || ['wordsearch', 'chain', 'escape', 'hangman', 'memory', 'bingo', 'loto', 'karaoke', 'werewolf', 'chairs', 'imposter', 'reflex', 'duel'].includes(g0.mode) || !g0.schema || g0.schema === 'none') && !['break', 'slot', 'finale'].includes(it.key)) { let s = 0; for (let i = 0; i < n0; i++) s += tl0[Math.min(i, tl0.length - 1)]; s += 20 + n0 * 6; return { secs: s, txt: n0 + ' manche(s) (' + tl0.join(' / ') + ' s) + intro/fin ≈ ' + fmtDur(s) }; } }
-  if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
-  const g = C.GAMES.find((x) => x.key === it.key), rs0 = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg), rs = require('./lib').previewRounds(cfg, rs0);
-  if (g && rs.length && g.schema) {
-    const n = rs.length, tf = +cfg.timeForce > 0 ? +cfg.timeForce : 0, pause = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6, ser = Math.round(+cfg.series || 0), bsec = cfg.breakSecs != null ? +cfg.breakSecs : 12;
-    const hasN = (v) => v !== undefined && v !== null && v !== '', isec = hasN(cfg.introSecs) ? +cfg.introSecs : hasN(EXPL.secs) ? +EXPL.secs : 20, prc = Math.max(0, Math.min(3, Math.round(hasN(cfg.practice) ? +cfg.practice : +EXPL.practice || 0)));
-    let tot = (isec > 0 ? isec : 3.5) + 12, play = 0; if (prc > 0) tot += prc * ((cfg.time != null ? +cfg.time : 20) + pause) + 4; const tl = String(cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0); rs.forEach((r, ri) => { play += tf || (tl.length ? tl[Math.min(ri, tl.length - 1)] : (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20))); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
-    const per = tf || (rs[0] && rs[0].time != null ? +rs[0].time : (cfg.time != null ? +cfg.time : 20));
-    return { secs: tot, txt: n + ' manche(s) × ' + per + ' s + ' + n + ' pause(s) de ' + pause + ' s' + (nb ? ' + ' + nb + ' pause(s) score' : '') + ' + intro/fin ≈ ' + fmtDur(tot) };
-  }
-  return { secs: (g ? 6 + (g.lvl || 1) * 2 : 8) * 60, txt: 'estimation (réglable)' };
-}
-const defMins = (it) => { if (it.mins > 0) return +it.mins; return Math.max(1 / 60, Math.round(durInfo(it).secs) / 60); };
-
-/* rattrapage d'un retard : on retire des secondes de façon ÉQUILIBRÉE (au prorata de la durée de chacun) sur les pauses et moments libres à venir,
-   sans jamais descendre sous 40 % de la durée prévue ; s'il en manque, on raccourcit aussi, au prorata, les pauses entre deux manches des jeux à venir (3 s minimum). */
-function catchup(ev, secs) {
-  EXPL = ev.settings.explain || {};
-  let need = Math.round(+secs); if (!(need > 0)) return { err: 'Aucun retard à rattraper' };
-  const cur = ev.live.cur, ups = ev.program.filter((x) => x.on && !x.done && !(cur && cur.itemId === x.id)), lines = []; const total0 = need;
-  const slots = ups.filter((x) => x.kind === 'anim' && (x.key === 'break' || x.key === 'slot')).map((x) => { const d = Math.round(defMins(x) * 60), o = Math.round((+(x.cfg && x.cfg.minutes0) || defMins(x)) * 60); return { x, d, o, cut: 0, floor: Math.min(d, Math.max(60, Math.round(o * 0.4))) }; });
-  for (let k = 0; k < 8 && need > 0.5; k++) { const open = slots.filter((s) => s.d - s.cut > s.floor); if (!open.length) break; const W = open.reduce((a, s) => a + s.d, 0); let used = 0; open.forEach((s) => { const c = Math.min(need * s.d / W, s.d - s.cut - s.floor); s.cut += c; used += c; }); need -= used; if (used < 0.01) break; }
-  slots.forEach((s) => { const c = Math.round(s.cut); if (c <= 0) return; const nd = s.d - c; s.x.cfg = s.x.cfg || {}; if (!s.x.cfg.minutes0) s.x.cfg.minutes0 = s.o / 60; s.x.cfg.minutes = nd / 60; s.x.mins = nd / 60; lines.push({ id: s.x.id, title: s.x.title, cut: c, from: s.d, to: nd }); });
-  if (need > 0.5) {
-    const gs = ups.filter((x) => x.kind === 'game').map((x) => { const g = C.GAMES.find((y) => y.key === x.key), rs = (x.rounds && x.rounds.length) ? x.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, x.cfg), p = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6; return g && g.schema && rs.length && !(x.mins > 0) ? { x, n: rs.length, p, cap: rs.length * Math.max(0, p - 3) } : null; }).filter((s) => s && s.cap > 0);
-    const W = gs.reduce((a, s) => a + s.cap, 0);
-    if (W > 0) { const take = Math.min(need, W); gs.forEach((s) => { const c = take * s.cap / W, np = Math.round((s.p - c / s.n) * 10) / 10; s.x.cfg = s.x.cfg || {}; s.x.cfg.pause = np; lines.push({ id: s.x.id, title: s.x.title + ' (pauses entre manches)', cut: Math.round(c), from: s.p, to: np, pause: true }); }); need -= take; }
-  }
-  return { ok: true, saved: Math.round(total0 - Math.max(0, need)), left: Math.max(0, Math.round(need)), lines };
-}
+const defMins = (it) => { if (it.mins > 0) return +it.mins; if (it.kind === 'anim') return it.key === 'break' ? (+(it.cfg && it.cfg.minutes) || 15) : it.key === 'finale' ? 5 : 4; const g = C.GAMES.find((x) => x.key === it.key); return g ? 6 + (g.lvl || 1) * 2 : 8; };
 function planHost(ev, a, d) {
-  if (a === 'plan.catchup') return catchup(ev, d.secs);
   if (a === 'plan.set') { if (/^\d{1,2}:\d{2}$/.test(String(d.startAt || ''))) ev.settings.startAt = d.startAt; else if (d.startAt === '') ev.settings.startAt = ''; return { ok: true }; }
-  if (a === 'plan.mins') { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Introuvable' }; if (!(+d.mins > 0) && !(+d.secs > 0)) { delete it.mins; return { ok: true }; } { const sc = d.secs != null ? Math.round(+d.secs) : Math.round((+d.mins || 8) * 60); it.mins = Math.max(1, Math.min(14400, sc)) / 60; } return { ok: true }; }
+  if (a === 'plan.mins') { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Introuvable' }; it.mins = Math.max(1, Math.min(180, +d.mins || 8)); return { ok: true }; }
   if (a === 'plan.rebase') { // le prochain jeu non joué (ou en cours) démarre maintenant : startAt est recalculé
     const nm = Math.round(+d.nowMin); if (!(nm >= 0 && nm < 1440)) return { err: 'Heure invalide' };
     let acc = 0; const first = ev.program.findIndex((x) => x.on && !x.done || (ev.live.cur && ev.live.cur.itemId === x.id));
-    EXPL = ev.settings.explain || {}; ev.program.forEach((x, i) => { if (i < first && x.on) acc += defMins(x); });
+    ev.program.forEach((x, i) => { if (i < first && x.on) acc += defMins(x); });
     const t = nm - acc; ev.settings.startAt = String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((t % 60) + 60) % 60).padStart(2, '0'); return { ok: true };
   }
   return { err: 'Action inconnue' };
@@ -160,10 +117,8 @@ const TPL = [
   { id: 'sport', name: 'Tournoi sportif', emoji: '🏆', theme: 'foot', teams: 0, desc: 'Tournoi + tableaux de marque + pronostics, avec jeux entre les matchs.', items: [['anim', 'predictions', 4], ['anim', 'tournament', 30], ['anim', 'scoreboard', 30], ['game', 'quiz', 8], ['anim', 'break', 15], ['anim', 'finale', 5]] },
   { id: 'soiree-jeux', name: 'Grande soirée jeux', emoji: '🎲', theme: 'neon', teams: 3, desc: 'Un mélange de tout : votes, musique, défis et duels.', items: [['game', 'quiz', 10], ['game', 'bluff', 8], ['game', 'blindtest', 10], ['game', 'imposteur', 8], ['game', 'dessine', 10], ['anim', 'break', 15], ['game', 'loup', 15], ['game', 'bombe', 6], ['anim', 'daily', 2], ['anim', 'finale', 5]] }
 ];
-const RICH = require('./soirees');
-function templates() { return RICH.list().concat(TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) }))); }
+function templates() { return TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) })); }
 function fromTemplate(id, name) {
-  if (/^rich-/.test(String(id))) return RICH.build(X, id, name);
   const t = TPL.find((x) => x.id === id); if (!t) return null;
   const ev = X.newEvent(name || t.name, t.theme);
   ev.program = t.items.map(([kind, key, mins]) => { const it = X.mkItem(kind, key); if (it) it.mins = mins; return it; }).filter(Boolean);
@@ -173,10 +128,7 @@ function fromTemplate(id, name) {
 /* ---------- Buvette : ventes et bons ---------- */
 function barHost(ev, a, d) {
   const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] });
-  if (a === 'bar.item') { const name = String(d.name || '').trim().slice(0, 30), price = Math.max(0, +d.price || 0); if (!name) return { err: 'Nom requis' }; if (d.id) { const it = b.items.find((x) => x.id === d.id); if (it) { it.name = name; it.price = price; if (d.emoji !== undefined) it.emoji = String(d.emoji || '').slice(0, 4); if (d.noMinor !== undefined) it.noMinor = !!d.noMinor; if (d.stock !== undefined) it.stock = d.stock === '' || d.stock == null ? null : Math.max(0, Math.round(+d.stock || 0)); if (d.low != null && d.low !== '') it.low = Math.max(0, Math.round(+d.low)); if (d.jt != null) it.jt = Math.max(0, Math.round(+d.jt || 0)); if (d.cat !== undefined) it.cat = d.cat && (b.cats || []).some((c) => c.id === d.cat) ? d.cat : ''; } } else b.items.push({ id: X.rid(3), name, price, jt: Math.max(0, Math.round(d.jt == null || d.jt === '' ? 1 : +d.jt)), stock: d.stock === '' || d.stock == null ? null : Math.max(0, Math.round(+d.stock || 0)), low: d.low ? Math.round(+d.low) : 10, emoji: String(d.emoji || '').slice(0, 4), noMinor: !!d.noMinor, cat: d.cat && (b.cats || []).some((c) => c.id === d.cat) ? d.cat : '' }); return { ok: true }; }
-  if (a === 'bar.cat') { b.cats = b.cats || []; const name = String(d.name || '').trim().slice(0, 30); if (!name) return { err: 'Nom requis' }; const emoji = String(d.emoji || '').slice(0, 4); let parent = d.parent ? String(d.parent) : ''; if (parent && !b.cats.some((c) => c.id === parent && !c.parent)) parent = ''; if (d.id) { const c = b.cats.find((y) => y.id === d.id); if (!c) return { err: 'Catégorie inconnue' }; c.name = name; if (d.emoji !== undefined) c.emoji = emoji; return { ok: true, id: c.id }; } const c = { id: X.rid(3), name, emoji, parent }; b.cats.push(c); return { ok: true, id: c.id }; }
-  if (a === 'bar.catDel') { b.cats = b.cats || []; const c = b.cats.find((y) => y.id === d.id); if (!c) return { err: 'Catégorie inconnue' }; const up = c.parent || ''; const gone = new Set([c.id]); b.cats.forEach((y) => { if (y.parent === c.id) { y.parent = up; } }); b.cats = b.cats.filter((y) => !gone.has(y.id)); b.items.forEach((it) => { if (gone.has(it.cat)) it.cat = up; }); return { ok: true }; }
-  if (a === 'bar.itemCat') { const it = b.items.find((y) => y.id === d.id); if (!it) return { err: 'Article inconnu' }; it.cat = d.cat && (b.cats || []).some((c) => c.id === d.cat) ? d.cat : ''; return { ok: true }; }
+  if (a === 'bar.item') { const name = String(d.name || '').trim().slice(0, 30), price = Math.max(0, +d.price || 0); if (!name) return { err: 'Nom requis' }; if (d.id) { const it = b.items.find((x) => x.id === d.id); if (it) { it.name = name; it.price = price; if (d.noMinor !== undefined) it.noMinor = !!d.noMinor; if (d.stock !== undefined) it.stock = d.stock === '' || d.stock == null ? null : Math.max(0, Math.round(+d.stock || 0)); if (d.low != null && d.low !== '') it.low = Math.max(0, Math.round(+d.low)); if (d.jt != null) it.jt = Math.max(0, Math.round(+d.jt || 0)); } } else b.items.push({ id: X.rid(3), name, price, jt: Math.max(0, Math.round(d.jt == null || d.jt === '' ? 1 : +d.jt)), stock: d.stock === '' || d.stock == null ? null : Math.max(0, Math.round(+d.stock || 0)), low: d.low ? Math.round(+d.low) : 10, emoji: String(d.emoji || '').slice(0, 4), noMinor: !!d.noMinor }); return { ok: true }; }
   if (a === 'bar.restock') { const it = b.items.find((y) => y.id === d.id); if (!it) return { err: 'Article inconnu' }; it.stock = Math.max(0, (it.stock || 0) + Math.round(+d.n || 0)); return { ok: true }; }
   if (a === 'bar.itemDel') { b.items = b.items.filter((x) => x.id !== d.id); return { ok: true }; }
   if (a === 'bar.sell' && b.closed) return { err: '🔒 Le bar est fermé' };
@@ -230,37 +182,13 @@ function partyStats(ev) {
   const gamesOnly = rows.filter((r) => r.actors > 0); const avgPart = gamesOnly.length ? Math.round(gamesOnly.reduce((a, r) => a + r.part, 0) / gamesOnly.length) : 0;
   const best = gamesOnly.slice().sort((a, b) => b.part - a.part)[0], longest = rows.slice().sort((a, b) => b.secs - a.secs)[0];
   const gains = {}; (ev.log || []).forEach((l) => { if (l.g) gains[l.g] = (gains[l.g] || 0) + Math.max(0, l.pts); });
-  const ps = allPlayers(ev), top = ps.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 5).map((p) => ({ name: p.name, av: p.av, score: p.score || 0 }));
-  const tm = {}; ps.forEach((p) => { if (p.team != null) { const t = tm[p.team] || (tm[p.team] = { team: +p.team, n: 0, pts: 0, active: 0 }); t.n++; t.pts += p.score || 0; if ((p.score || 0) > 0 || p.nReact) t.active++; } });
-  const teams = Object.values(tm).map((t) => ({ name: ((ev.teamCustom || {})[t.team] || {}).name || (C.TEAMS[t.team] || {}).name || 'Équipe ' + (t.team + 1), members: t.n, pts: t.pts, avg: t.n ? Math.round(t.pts / t.n) : 0, part: t.n ? Math.round(t.active / t.n * 100) : 0 })).sort((a, b) => b.pts - a.pts);
-  const sends = { wall: (ev.wall || []).length, gb: (ev.gb || []).length, gallery: (ev.gallery || []).length, ded: (ev.ded || []).length }, totalSecs = rows.reduce((a, r) => a + (r.secs || 0), 0), pts = ps.reduce((a, p) => a + (p.score || 0), 0);
-  return { top, teams, sends, totalSecs, pts, avgScore: tot ? Math.round(pts / tot) : 0, players: tot, games: rows.length, avgPart, best: best && best.title, longest: longest && longest.title, rows, reacts: Object.values(ev.players).reduce((a, p) => a + (p.nReact || 0), 0), photos: (ev.photos || []).length, bar: ev.bar ? { sales: ev.bar.sales.reduce((a, s) => a + s.qty, 0), total: ev.bar.sales.filter((s) => s.pay === 'cash').reduce((a, s) => a + s.qty * s.price, 0) } : null };
+  return { players: tot, games: rows.length, avgPart, best: best && best.title, longest: longest && longest.title, rows, reacts: Object.values(ev.players).reduce((a, p) => a + (p.nReact || 0), 0), photos: (ev.photos || []).length, bar: ev.bar ? { sales: ev.bar.sales.reduce((a, s) => a + s.qty, 0), total: ev.bar.sales.filter((s) => s.pay === 'cash').reduce((a, s) => a + s.qty * s.price, 0) } : null };
 }
 
 /* ---------- Routage des actions animateur ---------- */
-
-/* ---------- Pilotage de VirtualDJ (via le relais sur le PC : plugin « Network Control ») ---------- */
-const VDJ_PRESETS = { play: 'play', pause: 'pause', stop: 'stop', next: 'automix_skip', playpause: 'play_pause' };
-const VDJ_LABEL = { play: '▶ Lecture', pause: '⏸ Pause', stop: '⏹ Stop', next: '⏭ Morceau suivant', playpause: '⏯ Lecture/Pause' };
-function vdjQueue(ev, cmd, script) {
-  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 }); const sc = String(script || VDJ_PRESETS[cmd] || '').trim().slice(0, 200); if (!sc) return null;
-  const c = { id: ++v.seq, script: sc, label: VDJ_LABEL[cmd] || ('📜 ' + sc), t: Date.now(), sent: false }; v.q.push(c); if (v.q.filter((q) => !q.done).length > 50) { const i = v.q.findIndex((q) => !q.done); v.q.splice(i, 1); } return c;
-}
-function vdjAuto(ev, item, when) { const k = when === 'start' ? 'vdjStart' : 'vdjEnd', cmd = item && item.cfg && item.cfg[k]; if (cmd && VDJ_PRESETS[cmd]) vdjQueue(ev, cmd); }
-function vdjHost(ev, a, d) {
-  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 });
-  if (a === 'vdj.cmd') { const c = vdjQueue(ev, String(d.cmd || ''), d.cmd === 'script' ? d.script : ''); return c ? { ok: true, id: c.id } : { err: 'Commande vide' }; }
-  if (a === 'vdj.poll') {
-    v.bridgeAt = Date.now(); (Array.isArray(d.ack) ? d.ack : []).slice(0, 20).forEach((k) => { const c = v.q.find((x) => x.id === +k.id); if (c) { c.res = String(k.res || '').slice(0, 80); c.tries = (c.tries || 0) + 1; if (k.ok || c.tries >= 5) { c.done = true; c.ok = !!k.ok; v.log.unshift({ t: Date.now(), label: c.label, ok: !!k.ok, res: c.res + (k.ok ? '' : ' (abandonné après 5 essais)') }); } else c.sent = false; /* VirtualDJ injoignable : on réessaie */ } }); v.log = v.log.slice(0, 8);
-    v.q.forEach((c) => { if (c.sent && !c.done && Date.now() - (c.sentAt || 0) > 20000) c.sent = false; }); const out = v.q.filter((c) => !c.sent && !c.done); out.forEach((c) => { c.sent = true; c.sentAt = Date.now(); }); v.q = v.q.filter((c) => !c.done || Date.now() - c.t < 600000); return { ok: true, cmds: out.map((c) => ({ id: c.id, script: c.script })) };
-  }
-  if (a === 'vdj.clear') { v.q = v.q.filter((c) => c.done); return { ok: true }; }
-  return { err: 'Action VirtualDJ inconnue' };
-}
 function host(ev, a, d, sess) {
   const isHost = sess.role === 'host';
   if (/^bar\./.test(a)) return barHost(ev, a, d);
-  if (/^vdj\./.test(a)) return vdjHost(ev, a, d);
   if (/^trk\./.test(a)) return trkHost(ev, a, d);
   if (a === 'plan.rebase') return planHost(ev, a, d);
   if (!isHost) return { err: 'Droit insuffisant (animateur uniquement)' };
@@ -273,8 +201,8 @@ function host(ev, a, d, sess) {
 function hostData(ev) {
   return {
     bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
-    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), vdj: (() => { const v = ev.vdj || {}; return { bridge: Date.now() - (v.bridgeAt || 0) < 8000, log: (v.log || []).slice(0, 5), pending: (v.q || []).filter((c) => !c.done).length }; })(), nRounds: Object.fromEntries(ev.program.filter((q) => q.kind === 'game').map((q) => { const g = C.GAMES.find((d) => d.key === q.key); return [q.id, require('./lib').previewRounds(Object.assign({}, g && g.cfg, q.cfg), (q.rounds && q.rounds.length) ? q.rounds : []).length]; })), rDone: (() => { const c = ev.live && ev.live.cur, st = c && c.st; if (!st || (c.kind !== 'game' && c.key !== 'wheel')) return {}; const n = c.key === 'wheel' ? Math.max(0, (st.n || 0) - (st.shown === false ? 1 : 0)) : st.fz ? Math.max(0, (st.mi || 0) - (st.sub === 'live' ? 1 : 0)) : st.rs ? Math.max(0, (st.r || 0) + (['reveal', 'end'].includes(st.phase) ? 1 : 0) - (st.nPr || 0)) : (st.mi != null ? st.mi + (st.phase === 'end' ? 1 : 0) : 0); return { [c.itemId]: n }; })(), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    mins: Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
     stats: partyStats(ev), badges: badges(ev)
   };
 }
-module.exports = { vdjAuto, init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };
+module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaRestore, recap, onEnd, defMins, badges, partyStats };

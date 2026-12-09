@@ -10,7 +10,7 @@ function wallAdd(ev, p, id) {
   const w = ev.wall || (ev.wall = []); if (w.filter((x) => x.pid === p.id && x.state === 'pending').length >= 3) return { err: 'Déjà 3 photos en attente de validation' };
   w.push({ id, pid: p.id, name: p.name, av: p.av, state: ev.settings.wallAuto ? 'ok' : 'pending', t: now() }); if (w.length > 200) w.shift(); return { ok: true };
 }
-const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok' && x.show !== false);
+const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok');
 /* ---------- Livre d'or ---------- */
 function gbAdd(ev, p, text, img) {
   text = clean(text, 300); if (text.length < 2 && !img) return { err: 'Message trop court' }; if (now() - (p._lastGb || 0) < (img ? 8000 : 15000)) return { err: 'Doucement : attends quelques secondes' }; p._lastGb = now();
@@ -18,19 +18,6 @@ function gbAdd(ev, p, text, img) {
   const g = ev.gb || (ev.gb = []); g.push({ id: X.rid(3), pid: p.id, name: p.name, av: p.av, text, img: img || '', t: now(), state: ev.settings.gbMod ? 'pending' : 'ok' }); if (g.length > 300) g.shift(); return { ok: true };
 }
 const gbOk = (ev) => (ev.gb || []).filter((x) => x.state === 'ok');
-/* ---------- Envois des invités : tout ce qui arrive passe par la même chaîne (valider → afficher ou non → diaporama) ---------- */
-const SRCS = { gb: '📖 Livre d\'or', wall: '📸 Mur & photomaton', gal: '🎨 Dessins & photos de jeux', ded: '💌 Dédicaces', lib: '📁 Dossier du diaporama' };
-function envItems(ev) {
-  const nm = (pid) => (ev.players[pid] || {}), out = [];
-  (ev.gb || []).forEach((x) => out.push({ s: 'gb', id: x.id, name: x.name, av: x.av, text: x.text || '', img: x.img || '', state: x.state, show: x.show !== false, t: x.t }));
-  (ev.wall || []).forEach((x) => out.push({ s: 'wall', id: x.id, name: x.name, av: x.av, text: '', img: x.id, state: x.state, show: x.show !== false, t: x.t }));
-  (ev.gallery || []).forEach((x) => out.push({ s: 'gal', id: x.id, name: nm(x.pid).name || '?', av: nm(x.pid).av || '', text: x.kind === 'dessin' ? 'Dessin' : 'Photo', img: x.id, state: x.state || 'ok', show: x.show !== false, t: x.t || 0, kind: x.kind }));
-  (ev.slideLib || []).forEach((x) => out.push({ s: 'lib', id: x.id, name: '', av: '', text: x.text || '', img: x.id, state: 'ok', show: true, t: x.t || 0 }));
-  (ev.ded || []).forEach((x) => out.push({ s: 'ded', id: x.id, name: x.name, av: x.av, text: 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), img: '', state: x.state, show: x.show !== false, t: x.t }));
-  return out.sort((a, b) => (a.t || 0) - (b.t || 0));
-}
-const envShown = (ev, src) => envItems(ev).filter((i) => i.state === 'ok' && i.show && (!src || src === 'all' || i.s === src));
-const gbShown = (ev) => gbOk(ev).filter((x) => x.show !== false);
 /* ---------- Équipes : nom + cri ---------- */
 const teamName = (ev, i) => ((ev.teamCustom || {})[i] && ev.teamCustom[i].n) || (C.TEAMS[i] && C.TEAMS[i].n) || ('Équipe ' + (i + 1));
 function teamSet(ev, i, n, cry, by) {
@@ -46,7 +33,6 @@ function teamTick(ev, t) {
 }
 /* ---------- Missions secrètes ---------- */
 const MISSIONS = ['Fais danser le DJ ou l\'animateur', 'Fais rire trois personnes différentes', 'Fais une photo de groupe avec 5 invités', 'Apprends le prénom de 5 personnes que tu ne connais pas', 'Fais trinquer toute une table', 'Chante deux lignes d\'une chanson devant quelqu\'un', 'Invente un toast et dis-le à voix haute', 'Fais un compliment sincère à 3 invités', 'Danse 30 secondes sans musique', 'Imite un invité sans qu\'il le sache, puis dis-lui', 'Fais applaudir la salle', 'Trouve quelqu\'un né le même mois que toi', 'Offre un verre d\'eau ou un snack à un inconnu', 'Fais un selfie avec l\'animateur', 'Raconte une blague à quelqu\'un qui ne te connaît pas'];
-const DEFAULT_MISSIONS = ['Fais boire quelqu\'un sans qu\'il comprenne pourquoi 🍹', 'Trinque avec 3 personnes différentes 🥂', 'Fais rire quelqu\'un avec une blague', 'Prends un selfie avec un inconnu 🤳', 'Fais danser quelqu\'un qui ne danse pas 💃', 'Fais un compliment sincère à 3 personnes', 'Fais dire « banane » à quelqu\'un dans une conversation 🍌', 'Fais un câlin à l\'animateur 🤗', 'Chante deux phrases d\'une chanson devant quelqu\'un 🎤', 'Retrouve quelqu\'un qui porte la même couleur que toi', 'Fais deviner un film en mimant, sans parler 🎬', 'Offre un verre d\'eau à quelqu\'un 💧'];
 function missionSet(ev, list) {
   const m = ev.missions || (ev.missions = { list: [], assign: {} }); m.list = (Array.isArray(list) ? list : []).slice(0, 60).map((x) => ({ id: String(x.id || X.rid(2)).slice(0, 8), text: clean(x.text, 120), pts: Math.max(0, Math.min(500, Math.round(+x.pts || 20))) })).filter((x) => x.text); return { ok: true };
 }
@@ -80,22 +66,12 @@ function host(ev, a, d) {
   if (a === 'wall.okall') { (ev.wall || []).forEach((w) => { if (w.state === 'pending') w.state = 'ok'; }); return { ok: true }; }
   if (a === 'wall.del') { ev.wall = (ev.wall || []).filter((w) => w.id !== d.id); return { ok: true }; }
   if (a === 'gb.ok' || a === 'gb.no') { const x = (ev.gb || []).find((w) => w.id === d.id); if (x) x.state = a === 'gb.ok' ? 'ok' : 'no'; return { ok: true }; }
-  if (a === 'gb.show') { const x = (ev.gb || []).find((w) => w.id === d.id); if (x) x.show = d.v !== false; return { ok: true }; }
-  if (a === 'env.libadd') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return { err: 'Image introuvable' }; const L = ev.slideLib || (ev.slideLib = []); if (L.length >= 300) return { err: '300 images maximum dans le dossier' }; if (!L.some((z) => z.id === id)) L.push({ id, text: String(d.text || '').slice(0, 120), t: now() }); return { ok: true }; }
-  if (a === 'env.libdel') { ev.slideLib = (ev.slideLib || []).filter((z) => z.id !== d.id); return { ok: true }; }
-  if (a === 'env.slideReset') { ev.slideSeen = {}; return { ok: true }; }
-  if (a === 'gb.slide') { ev.gbSlide = { on: d.on !== false, secs: Math.max(3, Math.min(60, +d.secs || 8)), src: SRCS[d.src] || d.src === 'all' ? d.src : 'gb', i: 0, at: now() }; return { ok: true }; }
-  if (a === 'env.show' || a === 'env.ok' || a === 'env.no') { const arr = { gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded }[d.s]; const x = (arr || []).find((w) => w.id === d.id); if (!x) return { err: 'Introuvable' }; if (a === 'env.show') x.show = d.v !== false; else x.state = a === 'env.ok' ? 'ok' : 'no'; return { ok: true }; }
-  if (a === 'gb.nav') { const sl = ev.gbSlide; if (!sl) return { err: 'Diaporama non lancé' }; const n = Math.max(1, envShown(ev, sl.src || 'gb').slice(-80).length), cur = (sl.i + Math.floor((now() - sl.at) / (sl.secs * 1000))) % n; sl.i = ((cur + (+d.d || 1)) % n + n) % n; sl.at = now(); return { ok: true }; }
   if (a === 'gb.del') { ev.gb = (ev.gb || []).filter((w) => w.id !== d.id); return { ok: true }; }
   if (a === 'team.set') return teamSet(ev, d.i, d.n, d.cry, 'animateur');
   if (a === 'team.lock') { ev.settings.teamLock = !!d.on; return { ok: true }; }
   if (a === 'team.present') { teamPresent(ev); return { ok: true }; }
   if (a === 'mission.set') return missionSet(ev, d.list);
   if (a === 'mission.assign') return missionAssign(ev, !!d.reset);
-  if (a === 'mission.quick') { // bouton rapide : missions par défaut si besoin, une mission secrète neuve à chaque invité, annonce sur l'écran
-    const m = ev.missions || (ev.missions = { list: [], assign: {} }); if (!m.list.length) missionSet(ev, DEFAULT_MISSIONS.map((t) => ({ text: t, pts: 20 })));
-    const r = missionAssign(ev, true); if (r.err) return r; ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Missions secrètes envoyées ! Regarde ton téléphone… et ne dis rien 🤫', style: 'party', to: 'all', until: Date.now() + 8000 }; return r; }
   if (a === 'mission.ok' || a === 'mission.no') { const m = ev.missions; const as = m && m.assign[d.pid]; if (!as) return { err: 'Inconnu' }; const df = m.list.find((x) => x.id === as.mid); if (a === 'mission.ok') { as.state = 'done'; if (df) L.award(ev, null, d.pid, df.pts, 'mission'); L.fx(ev, 'tada'); } else as.state = 'open'; return { ok: true }; }
   if (a === 'draw.start') return drawStart(ev);
   if (a === 'draw.stop') { ev._draw = null; ev.live.lobby = 'join'; return { ok: true }; }
@@ -110,14 +86,13 @@ function player(ev, p, a, d) {
 }
 function tick(ev, t) { let ch = false; if (teamTick(ev, t)) ch = true; if (drawTick(ev, t)) ch = true; return ch; }
 function hostData(ev) {
-  const seen = ev.slideSeen || {}, cnt = {}; Object.keys(SRCS).forEach((k) => { cnt[k] = envShown(ev, k).filter((i) => (i.img || i.text) && !seen[i.s + ':' + i.id]).length; });
-  return { slideInfo: { cnt, seen: Object.keys(seen).length, lib: (ev.slideLib || []).length }, wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), gbSlide: ev.gbSlide || null, env: envItems(ev).slice(-150).reverse(), envSrcs: SRCS, teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), library: MISSIONS };
+  return { wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), library: MISSIONS };
 }
 function screenData(ev) {
   const mode = ev.live.lobby, out = {}; out.band = resultsBand(ev);
   if (mode === 'wall') out.wall = wallOk(ev).slice(-12).map((w) => ({ id: w.id, name: w.name, av: w.av }));
-  if (mode === 'gb') { out.gb = gbShown(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '' })); const sl = ev.gbSlide; if (sl && sl.on) out.gbSlide = { secs: sl.secs, i: sl.i, at: sl.at, items: envShown(ev, sl.src || 'gb').slice(-80).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '', kind: SRCS[g.s] })) }; }
+  if (mode === 'gb') out.gb = gbOk(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '' }));
   if (mode === 'draw') out.draw = drawView(ev);
   return out;
 }
-module.exports = { init, envItems, envShown, wallAdd, wallOk, gbAdd, gbOk, teamSet, teamName, missionOf, host, player, tick, hostData, screenData, resultsBand, MISSIONS };
+module.exports = { init, wallAdd, wallOk, gbAdd, gbOk, teamSet, teamName, missionOf, host, player, tick, hostData, screenData, resultsBand, MISSIONS };

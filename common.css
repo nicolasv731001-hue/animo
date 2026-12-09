@@ -279,44 +279,9 @@ body.hostpage{height:auto!important;overflow:auto!important}
 .tcanvas>.tile.regie{position:absolute}
 .tcanvas>.tile:hover{z-index:20}
 .tmove{touch-action:none}
-@media(max-width:620px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
+@media(max-width:900px){.tcanvas{height:auto!important}.tcanvas>.tile{position:static!important;width:auto!important;height:auto!important;margin:0 0 .8em!important;left:auto!important;top:auto!important}.tsize,.tmove{display:none}}
 .tcanvas>.tile{background-color:var(--bgs,#1b1740)!important;background-image:linear-gradient(var(--card,rgba(255,255,255,.08)),var(--card,rgba(255,255,255,.08)))!important}
 
 .tcanvas>.tile.twarn{outline:3px solid #ef4444;outline-offset:2px}
 .twarns{flex-basis:100%}.twtitle{color:#fecaca;font-weight:800;background:#7f1d1d;border-radius:.5em;padding:.2em .6em;width:fit-content;margin:.3em 0 .1em}
 .twarns .small{color:#fecaca}
-
-/* ===== Bandeau + onglets toujours visibles ===== */
-.hostpage .host>.hbar{position:sticky;top:0;z-index:60;background:var(--bgs,#1b2150);backdrop-filter:blur(8px)}
-.hostpage .host>.tabsh{position:sticky;top:var(--hbh,3.6em);z-index:59;background:var(--bgs,#1b2150);backdrop-filter:blur(8px)}
-
-.hostpage .host>.tabsh.subtabs{top:var(--hbh2,6.6em);z-index:58;padding:.25em .5em}.subtabs button{font-size:.85em}
-
-.hostpage .host>.hbar{padding:.3em .8em;margin-bottom:.3em!important}.hostpage .host>.hbar h1{font-size:1.05em}.hostpage .host>.tabsh{padding:.25em .4em;margin-bottom:.3em!important}.hostpage .host>.tabsh button{padding:.3em .7em;font-size:.88em}.hostpage .host>.hbar button{padding:.25em .6em;font-size:.82em}
-
-.tbar.tlocked{position:absolute;top:0;right:.2em;margin:0;z-index:70;opacity:.9;transition:opacity .2s}.tbar.tlocked:hover{opacity:1}.tbar.tlocked button{padding:.1em .45em;font-size:.8em;min-height:0}
-
-/* ===== Lot 2 : esthétique ===== */
-.stin{animation:stin .55s cubic-bezier(.2,.9,.3,1.2)}@keyframes stin{from{opacity:0;transform:translateY(3vh) scale(.97)}to{opacity:1;transform:none}}
-.waitcd{font-size:max(22px,4.2vw);font-weight:900;color:var(--ac2);text-shadow:0 .08em .3em #0008}
-.lobby.waiting .qr{width:min(52vh,34em);animation:qrpulse 3s ease-in-out infinite}@keyframes qrpulse{50%{transform:scale(1.025)}}
-.photorail{width:100%;overflow:hidden;white-space:nowrap;margin:.4em 0}.photorail{display:flex;gap:1em;animation:rail calc(var(--n,6)*4s) linear infinite;width:max-content}.photorail figure{margin:0;text-align:center}.photorail img{height:12vh;width:12vh;object-fit:cover;border-radius:50%;border:.3em solid var(--ac2);box-shadow:0 .2em .8em #0007}.photorail figcaption{font-weight:800;font-size:max(12px,1.2vw)}@keyframes rail{to{transform:translateX(-50%)}}
-/* un décor par jeu (écran projeté) */
-body[data-g] #stage{position:relative}
-body[data-g="blindtest"] #stage::before,body[data-g="bingomusical"] #stage::before{content:'💿';position:fixed;right:-4vw;bottom:-6vh;font-size:30vh;opacity:.12;animation:spin 6s linear infinite;pointer-events:none}@keyframes spin{to{transform:rotate(360deg)}}
-body[data-g="quiz"] #stage::before,body[data-g^="quiz"] #stage::before{content:'💡';position:fixed;left:-3vw;top:6vh;font-size:26vh;opacity:.1;animation:flick 3s ease-in-out infinite;pointer-events:none}@keyframes flick{50%{opacity:.2}}
-body[data-g="karaoke"] #stage::before,body[data-g="karaokebattle"] #stage::before{content:'🎤';position:fixed;right:1vw;top:8vh;font-size:26vh;opacity:.12;animation:sway 4s ease-in-out infinite;pointer-events:none}@keyframes sway{50%{transform:rotate(14deg)}}
-body[data-g="loup"] #stage::before,body[data-g="imposteur"] #stage::before,body[data-g="menteur"] #stage::before{content:'🌙';position:fixed;right:2vw;top:4vh;font-size:26vh;opacity:.13;pointer-events:none}
-body[data-g="loto"] #stage::before{content:'🎱';position:fixed;left:-3vw;bottom:-4vh;font-size:30vh;opacity:.1;animation:sway 5s ease-in-out infinite;pointer-events:none}
-body[data-g="chaises"] #stage::before{content:'🪑';position:fixed;left:2vw;bottom:2vh;font-size:22vh;opacity:.1;pointer-events:none}
-body[data-g="dessine"] #stage::before,body[data-g="dessinequipes"] #stage::before,body[data-g="dessincollectif"] #stage::before{content:'🖍️';position:fixed;right:2vw;bottom:2vh;font-size:22vh;opacity:.12;pointer-events:none}
-/* classement : ligne qui monte */
-.rr.up{animation:rowup 1.4s ease-out}@keyframes rowup{0%{background:rgba(34,197,94,.55);transform:scale(1.05)}100%{background:transparent;transform:none}}
-/* animateur : mode clair et mode tablette */
-html.hlight{--bg:#f5f6fb;--bgs:#ffffff;--fg:#17172b;--card:rgba(20,20,60,.06);--line:rgba(20,20,60,.18)}
-html.hlight body.hostpage{background:#eef0f7;color:#17172b}html.hlight .hostpage .card,html.hlight .hostpage .tile{color:#17172b}
-html.htablet .hostpage button,html.htablet .hostpage select,html.htablet .hostpage input{min-height:2.9em;font-size:1.05em}html.htablet .hostpage .tabsh button{padding:.6em 1em;font-size:1.05em}
-
-.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16em,45%),1fr));gap:.7em;width:100%;margin:.6em 0}.note{background:#fff7b0;color:#2b2b2b;border-radius:.4em;padding:.7em .9em;box-shadow:0 .25em .7em #0006;transform:rotate(var(--r,0deg));font-weight:700;line-height:1.25}.note .nt{font-size:1.15em}.note .nw{margin-top:.4em;font-size:.8em;opacity:.7;font-weight:800}.note.fresh{animation:notein .6s ease-out}@keyframes notein{from{transform:scale(.3) rotate(8deg);opacity:0}to{transform:rotate(var(--r,0deg));opacity:1}}
-
-.tcanvas.open>.tile{touch-action:none}.tcanvas.open .tmove{font-size:.85em!important;padding:.3em .8em!important;opacity:1}

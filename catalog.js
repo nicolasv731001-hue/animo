@@ -55,11 +55,7 @@
     { id: 'nouvelan', name: '🎆 Nouvel an', list: ['🎆','🎇','🥂','🍾','🕛','🎊','🎉','✨','🪩','🥳','🍀','🧨','🌠','🎵','💃','🔥','🎁','🍇'] },
     { id: 'halloween', name: '🎃 Halloween', list: ['🎃','👻','🦇','🕸️','🕷️','💀','☠️','🧛','🧟','🧙','🔮','🍬','🌕','😈','🪦','🩸'] },
     { id: 'saisons', name: '🌴 Été & nature', list: ['🌴','☀️','🌊','🏖️','🍹','🕶️','🌺','🌻','🌈','🌙','⭐','⚡','🌸','🍀','🌷','🐚','⛱️','🍉','🌋','❄️'] },
-    { id: 'divers', name: '🚀 Divers', list: ['🚀','🛸','👽','🤖','🎮','🕹️','👾','💣','🧨','🎭','🎰','🎲','🃏','💰','🪙','🔔','⏰','📸','🔦','💡','🔑','🚨','📢','🏴‍☠️'] },
-    { id: 'magie', name: '🔮 Mystère & magie', list: ['🔮','🧙','🧙‍♀️','🪄','🎩','🧿','🕵️','🔍','🗝️','📜','🧞','🧚','🧛','👻','💀','🕯️','🌙','⭐','🪐','🃏','🎴','🧪','⚗️','🐉','🦉','🕸️','🪬','☄️'] },
-    { id: 'objets', name: '💡 Objets & idées', list: ['💡','📖','📚','✏️','📝','📌','📎','🔔','📣','📢','🎤','🎧','📷','🎥','📺','📱','💻','⌚','⏰','⏳','🧭','🗺️','🔑','🔒','💎','💰','🎁','🛎️'] },
-    { id: 'symboles', name: '❓ Symboles', list: ['❓','❗','💬','💭','🗯️','✅','❌','⚠️','🔥','💥','✨','🌟','💫','⚡','🌈','♻️','🔝','🆕','🆒','🎯','🏁','🚩','➕','♾️','💯','🔟','🔊','🔔'] },
-    { id: 'pro', name: '🏆 Trophées & défis', list: ['🏆','🥇','🥈','🥉','🏅','🎖️','👑','🎯','🎲','🎰','🧩','♟️','🪀','🎳','🏹','🥊','🏋️','🧗','🤹','🎪','🎭','🎨','🎬','🎼','🕺','💃','🪩','🍾'] },
+    { id: 'divers', name: '🚀 Divers', list: ['🚀','🛸','👽','🤖','🎮','🕹️','👾','💣','🧨','🎭','🎰','🎲','🃏','💰','🪙','🔔','⏰','📸','🔦','💡','🔑','🚨','📢','🏴‍☠️'] }
   ];
   const SOUNDS = [
     { id: 'applause', name: 'Applaudissements', emoji: '👏' }, { id: 'fanfare', name: 'Fanfare', emoji: '🎺' },
@@ -141,13 +137,7 @@
 
   const G = [];
   const TF = { k: 'timeForce', l: '⏱ Temps imposé par manche (s) — 0 = selon la question', t: 'num', d: 0 };
-  function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'fTheme', l: '🎯 Jouer seulement ce thème (vide = tous)', t: 'text' }, { k: 'fLevel', l: '🎚 Jouer seulement ce niveau', t: 'sel', o: ['Tous', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }, { k: 'ptsEasy', l: '⭐ Points d\'une question FACILE (0 = points par défaut)', t: 'num', d: 0 }, { k: 'ptsMid', l: '⭐ Points d\'une question MOYENNE (0 = par défaut)', t: 'num', d: 0 }, { k: 'ptsHard', l: '⭐ Points d\'une question DIFFICILE (0 = par défaut)', t: 'num', d: 0 }, { k: 'nTotal', l: '🎲 Nombre total de questions à tirer au hasard (0 = toutes) — réparties selon les % ci-dessous', t: 'num', d: 0 }, { k: 'pctEasy', l: '… % de questions FACILES', t: 'num', d: 50 }, { k: 'pctMid', l: '… % de questions MOYENNES', t: 'num', d: 30 }, { k: 'pctHard', l: '… % de questions DIFFICILES', t: 'num', d: 20 }, { k: 'nEasy', l: '🎲 Ou fixer précisément : nombre de questions FACILES (0 = désactivé)', t: 'num', d: 0 }, { k: 'nMid', l: '🎲 … nombre de questions MOYENNES', t: 'num', d: 0 }, { k: 'nHard', l: '🎲 … nombre de questions DIFFICILES', t: 'num', d: 0 }, { k: 'order', l: '↕ Ordre des questions', t: 'sel', o: ['Comme saisi', 'Du plus facile au plus difficile', 'Mélangé'], v: ['', 'level', 'mix'] }, { k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12, fTheme: '', fLevel: '', order: '', nEasy: 0, nMid: 0, nHard: 0, ptsEasy: 0, ptsMid: 0, ptsHard: 0 }, x.cfg); } if (['choice', 'vote', 'perform', 'text', 'submitvote', 'reflex', 'number', 'petitbac', 'duel', 'draw', 'top5', 'order', 'match', 'imposter', 'bid'].includes(x.mode) && !(x.cfgf || []).some((f) => ['rounds', 'manches', 'nbRounds'].includes(f.k))) { x.cfgf = x.cfgf.concat([{ k: 'nbRounds', l: '🔢 Nombre de manches (0 = toutes celles du contenu)', t: 'num', d: 0 }]); x.cfg = Object.assign({ nbRounds: 0 }, x.cfg); }
-  if ((x.cfgf || []).some((f) => f.k === 'time') && ['vote', 'perform', 'draw', 'submitvote', 'petitbac', 'match', 'order', 'text', 'choice', 'number', 'bid'].includes(x.mode) && !(x.cfgf || []).some((f) => f.k === 'times')) x.cfgf = x.cfgf.concat([{ k: 'times', l: '⏱ Temps manche par manche (s), ex : 30, 20, 15 — la dernière valeur se répète. Vide = le même temps partout', t: 'text', d: '' }]);
-  const GEN = ['motmele', 'actionverite', 'chainemots', 'timesup', 'escape', 'imposteur', 'menteur', 'duel', 'course', 'pendu', 'memorysoiree', 'memorygeant', 'bingomusical', 'loto', 'karaoke', 'tapotage', 'reflexe', 'chrono', 'loup', 'chaises', 'morpion'];
-  if (GEN.includes(key)) { const has = (k) => (x.cfgf || []).some((f) => f.k === k); const add = [];
-    if (!has('nbRounds') && !has('rounds') && !has('manches') && key !== 'bombe') add.push({ k: 'nbRounds', l: '🔢 Nombre de manches (1 = une seule partie)', t: 'num', d: 1 });
-    if (!has('times')) add.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 60, 45, 30 — la dernière valeur se répète. Vide = temps par défaut du jeu', t: 'text', d: '' });
-    if (add.length) x.cfgf = x.cfgf.concat(add); }
+  function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'fTheme', l: '🎯 Jouer seulement ce thème (vide = tous)', t: 'text' }, { k: 'fLevel', l: '🎚 Jouer seulement ce niveau', t: 'sel', o: ['Tous', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }, { k: 'ptsEasy', l: '⭐ Points d\'une question FACILE (0 = points par défaut)', t: 'num', d: 0 }, { k: 'ptsMid', l: '⭐ Points d\'une question MOYENNE (0 = par défaut)', t: 'num', d: 0 }, { k: 'ptsHard', l: '⭐ Points d\'une question DIFFICILE (0 = par défaut)', t: 'num', d: 0 }, { k: 'nEasy', l: '🎲 Tirer au hasard : nombre de questions FACILES (0 = désactivé)', t: 'num', d: 0 }, { k: 'nMid', l: '🎲 … nombre de questions MOYENNES', t: 'num', d: 0 }, { k: 'nHard', l: '🎲 … nombre de questions DIFFICILES', t: 'num', d: 0 }, { k: 'order', l: '↕ Ordre des questions', t: 'sel', o: ['Comme saisi', 'Du plus facile au plus difficile', 'Mélangé'], v: ['', 'level', 'mix'] }, { k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12, fTheme: '', fLevel: '', order: '', nEasy: 0, nMid: 0, nHard: 0, ptsEasy: 0, ptsMid: 0, ptsHard: 0 }, x.cfg); } if (['choice', 'vote', 'perform', 'text', 'submitvote', 'reflex', 'number', 'petitbac', 'duel', 'draw', 'top5', 'order', 'match', 'imposter', 'bid'].includes(x.mode) && !(x.cfgf || []).some((f) => ['rounds', 'manches', 'nbRounds'].includes(f.k))) { x.cfgf = x.cfgf.concat([{ k: 'nbRounds', l: '🔢 Nombre de manches (0 = toutes celles du contenu)', t: 'num', d: 0 }]); x.cfg = Object.assign({ nbRounds: 0 }, x.cfg); }
   if ((x.cfgf || []).some((f) => f.k === 'time') && !(x.cfgf || []).some((f) => f.k === 'timeForce')) x.cfgf = x.cfgf.concat([TF]); G.push(x); }
 
   // ===== 🗳️ Votes et questions (24)
@@ -354,7 +344,7 @@
     sample: [{ word: 'Pizza', forbid: lines('fromage|Italie|pâte') }, { word: 'Plage', forbid: lines('sable|mer|soleil') }, { word: 'Anniversaire', forbid: lines('gâteau|bougie|cadeau') }]
   });
   g('imposteur', 'L\'imposteur', '🥸', 'fun', 3, 'imposter', 'Tout le monde reçoit un mot… sauf l\'imposteur qui a un mot proche. Donne un indice, débusque-le !', {
-    schema: 'pair', cfgf: [{ k: 'turns', l: 'Chacun découvre sa carte à son tour (les autres ne voient rien) — sinon tout le monde en même temps', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps par joueur pour donner son indice à voix haute (s)', t: 'num', d: 20 }, { k: 'clue', l: 'Temps pour les indices (s) — si « à son tour » est décoché', t: 'num', d: 40, adv: true }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { turns: true, turnSecs: 20, clue: 40, talk: 90, vote: 30, pts: 15 },
+    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 },
     sample: [{ a: 'Chat', b: 'Chien' }, { a: 'Café', b: 'Thé' }, { a: 'Plage', b: 'Piscine' }]
   });
   g('tapotage', 'Course de tapotage', '👆', 'fun', 2, 'reflex', 'Tape sur ton écran le plus vite possible pendant le temps imparti !', {
@@ -374,7 +364,7 @@
     sample: [{ q: 'Trouve le nombre entre 1 et 100', answer: 42 }, { q: 'Trouve le nombre entre 1 et 1000', answer: 777 }]
   });
   g('loup', 'Loup-garou express', '🐺', 'fun', 4, 'werewolf', 'Version express : les loups dévorent la nuit, le village débat et vote le jour. Rôles secrets sur téléphone.', {
-    schema: 'none', cfgf: [{ k: 'turns', l: 'Chacun découvre son rôle à son tour (les autres ne voient rien)', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps pour mémoriser son rôle (s)', t: 'num', d: 8 }, { k: 'night', l: 'Durée de la nuit (s)', t: 'num', d: 25 }, { k: 'day', l: 'Durée du débat (s)', t: 'num', d: 90 }, PTS(20)], cfg: { turns: true, turnSecs: 8, night: 25, day: 90, vote: 30, pts: 20 }
+    schema: 'none', cfgf: [{ k: 'night', l: 'Durée de la nuit (s)', t: 'num', d: 25 }, { k: 'day', l: 'Durée du débat (s)', t: 'num', d: 90 }, PTS(20)], cfg: { night: 25, day: 90, vote: 30, pts: 20 }
   });
   g('mensonge', 'Mensonge ou vérité', '🤥', 'fun', 3, 'vote', 'Un invité raconte une histoire. Vraie ou inventée ? Le public vote, l\'invité dévoile la vérité.', {
     schema: 'prompt', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10 }, fixed: { scoring: 'truth', opts: ['Vérité', 'Mensonge'] },
@@ -396,7 +386,7 @@
     schema: 'none', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, auto: 'photos', fixed: { optsFrom: 'players', scoring: 'truth', photoKind: 'enfance' }
   });
   g('menteur', 'Le menteur du groupe', '🎭', 'fun', 4, 'imposter', 'Un menteur ne connaît pas le thème et doit bluffer. Le groupe doit le démasquer.', {
-    schema: 'pair', cfgf: [{ k: 'turns', l: 'Chacun découvre sa carte à son tour (les autres ne voient rien) — sinon tout le monde en même temps', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps par joueur pour donner son indice à voix haute (s)', t: 'num', d: 20 }, { k: 'clue', l: 'Temps pour les indices (s) — si « à son tour » est décoché', t: 'num', d: 40, adv: true }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { turns: true, turnSecs: 20, clue: 40, talk: 90, vote: 30, pts: 15 }, fixed: { liar: true },
+    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 }, fixed: { liar: true },
     sample: [{ a: 'Plage' }, { a: 'Restaurant' }, { a: 'Cinéma' }]
   });
   g('encheres', 'Enchères amusantes', '🔨', 'fun', 2, 'bid', 'Mise des points sur un défi : le plus offrant doit le réaliser ! Réussi, il gagne la mise ; raté, il la perd.', {
@@ -420,7 +410,7 @@
     sample: [Q('Combien y a-t-il de continents (modèle courant) ?', lines('5|6|7|8'), 2), Q('Quel est le plus petit pays du monde ?', lines('Monaco|Vatican|Malte|Andorre'), 1), Q('Quelle planète est la plus proche du Soleil ?', lines('Vénus|Mercure|Mars|Terre'), 1)]
   });
   g('bombe', 'La bombe', '💣', 'duels', 2, 'bomb', 'Une bombe passe de téléphone en téléphone. Celui qui la tient quand elle explose est éliminé !', {
-    schema: 'none', cfgf: [{ k: 'fuses', l: '💣 Manches : une par couple « mini-maxi » en secondes, séparés par des virgules (ex : 5-90, 10-80, 2-60 = 3 manches). Vide = une seule partie qui continue jusqu\'au dernier survivant', t: 'text', d: '' }, { k: 'fuseMin', l: 'Sans manches : mèche min (s)', t: 'num', d: 15 }, { k: 'fuseMax', l: 'Sans manches : mèche max (s)', t: 'num', d: 40 }, PTS(25)], cfg: { fuses: '', fuseMin: 15, fuseMax: 40, pts: 25 }
+    schema: 'none', cfgf: [{ k: 'fuseMin', l: 'Mèche min (s)', t: 'num', d: 15 }, { k: 'fuseMax', l: 'Mèche max (s)', t: 'num', d: 40 }, PTS(25)], cfg: { fuseMin: 15, fuseMax: 40, pts: 25 }
   });
   g('timesup', 'Time\'s up en équipes', '⏰', 'duels', 4, 'perform', 'Trois manches avec les mêmes cartes : décris, puis un seul mot, puis mime. À jouer par équipes !', {
     schema: 'card', cfgf: [{ k: 'time', l: 'Durée d\'un tour (s)', t: 'num', d: 60 }, { k: 'manches', l: 'Nombre de manches', t: 'num', d: 3 }, PTS(5), { k: 'teams', l: 'Équipes (obligatoire)', t: 'bool', d: true }], cfg: { kind: 'timesup', time: 60, manches: 3, pts: 5, teams: true },
@@ -460,25 +450,16 @@
 
   // ---------- Animations à côté ----------
   const ANIMS = [
-    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: '🎡 Les cases de la roue', t: 'list', help: 'Une case par ligne, écrite « texte ; points ». Exemple : Un verre offert 🍹 ; 0 — ou : +20 points ; 20. Mets autant de cases que tu veux ; elles ont toutes la même chance.' }, { k: 'nSpins', l: '🔢 Nombre de tirages (0 = autant que tu veux)', t: 'num', d: 0 }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
-    { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: '🎟️ Les lots à gagner', t: 'list', help: 'Un lot par ligne, dans l\'ordre des tirages (le 1er clic sur « Tirer » donne le 1er lot…). Pour mettre une photo ou un remerciement, utilise la carte « Lots » du programme.' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
+    { key: 'wheel', name: 'Roue de la chance', emoji: '🎡', desc: 'Une roue à faire tourner sur l\'écran géant.', cfgf: [{ k: 'segs', l: '🎡 Contenu de la roue : une case par ligne, écrite « texte|points » (ex : Un verre offert 🍹|0). Mets autant de cases que tu veux.', t: 'list' }, { k: 'target', l: 'Qui tourne ?', t: 'sel', o: ['Un invité au hasard', 'Personne en particulier'], v: ['random', 'none'] }], cfg: { segs: ['+10 points|10', 'Rejoue|0', 'Défi chant 🎤|0', '+20 points|20', 'Passe ton tour|0', 'Un verre offert 🍹|0', 'Câlin collectif 🤗|0', '-5 points|-5'], target: 'random' } },
+    { key: 'raffle', name: 'Tombola', emoji: '🎟️', desc: 'Tirage au sort parmi les invités (chacun a un numéro de billet).', cfgf: [{ k: 'prizes', l: 'Lots (un par ligne, dans l\'ordre des tirages)', t: 'list' }], cfg: { prizes: ['Bouteille de champagne 🍾', 'Bon cadeau 🎁', 'Peluche 🧸'] } },
     { key: 'tournament', name: 'Tournoi (écran)', emoji: '🏆', desc: 'Affiche le tournoi en direct : classements, tableau, matchs et résultats.', cfgf: [], cfg: {} },
     { key: 'scoreboard', name: 'Tableau de marque', emoji: '📟', desc: 'Score, chrono, périodes et exclusions en grand sur l\'écran.', cfgf: [], cfg: {} },
     { key: 'predictions', name: 'Pronostics', emoji: '🔮', desc: 'Les invités parient sur un résultat à venir (ex. qui gagnera le quiz ?). Tu valides plus tard.', cfgf: [], cfg: {} },
     { key: 'finale', name: 'Finale & diaporama', emoji: '🏆', desc: 'Podium final puis diaporama des photos de la soirée.', cfgf: [{ k: 'secs', l: 'Secondes par photo', t: 'num', d: 6 }], cfg: { secs: 6 } },
-    { key: 'slot', name: 'Moment libre (DJ, danse, discours…)', emoji: '🎧', desc: 'Un créneau sans jeu : l\'écran affiche ton message avec un décompte, puis la soirée automatique enchaîne toute seule.', cfgf: [{ k: 'text', l: 'Message affiché sur l\'écran', t: 'text', ph: 'Place au DJ !' }, { k: 'sub', l: 'Sous-titre (facultatif)', t: 'text', ph: 'Tous sur la piste 💃' }, { k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 20 }, { k: 'alertMin', l: 'Me prévenir (minutes avant, 0 = jamais)', t: 'num', d: 2 }], cfg: { minutes: 20, text: 'Place au DJ !', sub: '', alertMin: 2 } },
-    { key: 'break', name: 'Pause buffet', emoji: '🍽️', desc: 'Décompte de pause affiché sur tous les écrans.', cfgf: [{ k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 15 }, { k: 'text', l: 'Message', t: 'text', d: 'Pause buffet — bon appétit !' }, { k: 'noMsg', l: 'Ne pas afficher de message (juste le décompte)', t: 'bool', d: false }, { k: 'slideWall', l: '🖼 Diaporama : 📸 photos du mur & photomaton', t: 'bool', d: false }, { k: 'slideGal', l: '🖼 Diaporama : 🎨 dessins & photos des jeux', t: 'bool', d: false }, { k: 'slideGb', l: '🖼 Diaporama : 📖 livre d\'or', t: 'bool', d: false }, { k: 'slideDed', l: '🖼 Diaporama : 💌 dédicaces', t: 'bool', d: false }, { k: 'slideLib', l: '🖼 Diaporama : 📁 images du dossier du diaporama', t: 'bool', d: false }, { k: 'slideSecs', l: '🖼 Secondes par image (0 ou vide = calculé : durée de la pause ÷ nombre d\'images)', t: 'num', d: 0 }, { k: 'vdjStart', l: '🎧 VirtualDJ au début de la pause', t: 'sel', o: ['Rien', '▶ Lancer la lecture', '⏸ Mettre en pause', '⏹ Stop'], v: ['', 'play', 'pause', 'stop'] }, { k: 'vdjEnd', l: '🎧 VirtualDJ à la fin de la pause', t: 'sel', o: ['Rien', '▶ Lancer la lecture', '⏸ Mettre en pause', '⏹ Stop'], v: ['', 'play', 'pause', 'stop'] }], cfg: { minutes: 15, text: 'Pause buffet — bon appétit !' } },
+    { key: 'break', name: 'Pause buffet', emoji: '🍽️', desc: 'Décompte de pause affiché sur tous les écrans.', cfgf: [{ k: 'minutes', l: 'Durée (minutes)', t: 'num', d: 15 }, { k: 'text', l: 'Message', t: 'text', d: 'Pause buffet — bon appétit !' }], cfg: { minutes: 15, text: 'Pause buffet — bon appétit !' } },
     { key: 'daily', name: 'Défi du jour', emoji: '🌟', desc: 'Un défi pour toute la soirée, les invités déclarent l\'avoir relevé.', cfgf: [{ k: 'text', l: 'Le défi', t: 'text', d: 'Fais rire 3 personnes que tu ne connais pas encore' }, PTS(20)], cfg: { text: 'Fais rire 3 personnes que tu ne connais pas encore', pts: 20 } },
     { key: 'survey', name: 'Enquête de satisfaction', emoji: '📝', desc: 'Les invités notent la soirée, tu récupères les résultats.', cfgf: [], cfg: {}, schema: 'survey', sample: [{ q: 'Que pensez-vous de la soirée ?', kind: 'stars' }, { q: 'Le jeu que vous avez préféré ?', kind: 'text' }, { q: 'Reviendriez-vous à une prochaine soirée ?', kind: 'yesno' }] },
-    { key: 'sponsors', name: 'Défilé de sponsors', emoji: '🤝', desc: 'Diaporama plein écran des sponsors (logo + message).', cfgf: [{ k: 'secs', l: 'Secondes par sponsor', t: 'num', d: 6 }], cfg: { secs: 6 } },
-    { key: 'casino-roulette', name: 'Roulette', emoji: '🎰', desc: 'Tu lances la roue sur l\'écran ; chacun mise des jetons sur rouge/noir, pair/impair, douzaines ou un numéro.', cfgf: [{ k: 'maxBet', l: 'Mise maximale par pari (jetons)', t: 'num', d: 50 }], cfg: { maxBet: 50 } },
-    { key: 'casino-blackjack', name: 'Blackjack', emoji: '🃏', desc: 'Chaque invité joue contre la banque sur son téléphone, avec une mise en jetons.', cfgf: [{ k: 'maxBet', l: 'Mise maximale par pari (jetons)', t: 'num', d: 50 }], cfg: { maxBet: 50 } },
-    { key: 'casino-coin', name: 'Pile ou face (paris)', emoji: '🪙', desc: 'Pari rapide entre deux jeux : les invités misent, tu lances la pièce.', cfgf: [{ k: 'maxBet', l: 'Mise maximale par pari (jetons)', t: 'num', d: 50 }], cfg: { maxBet: 50 } },
-    { key: 'casino-hilo', name: 'Plus ou moins (paris)', emoji: '🔼', desc: 'Une carte est tirée : la suivante sera-t-elle plus haute ou plus basse ?', cfgf: [{ k: 'maxBet', l: 'Mise maximale par pari (jetons)', t: 'num', d: 50 }], cfg: { maxBet: 50 } },
-    { key: 'casino-dice', name: 'Dés (paris)', emoji: '🎲', desc: 'Deux dés : moins de 7, 7 pile ou plus de 7 ? Tu lances, les invités misent.', cfgf: [{ k: 'maxBet', l: 'Mise maximale par pari (jetons)', t: 'num', d: 50 }], cfg: { maxBet: 50 } },
-    { key: 'casino-auction', name: 'Enchères', emoji: '🔨', desc: 'Les invités enchérissent avec leurs jetons sur de vrais lots (ceux de la tombola, ou une liste).', cfgf: [{ k: 'lots', l: 'Lots : un par ligne « nom|mise de départ » (vide = lots de la tombola)', t: 'list' }, { k: 'start', l: 'Mise de départ par défaut', t: 'num', d: 5 }, { k: 'step', l: 'Pas minimal d\'enchère', t: 'num', d: 1 }, { k: 'secs', l: 'Durée de l\'enchère (s)', t: 'num', d: 25 }], cfg: { lots: [], start: 5, step: 1, secs: 25 } },
-    { key: 'casino-rich', name: 'Classement des fortunes', emoji: '💰', desc: 'Les portefeuilles de jetons les mieux garnis, en direct sur l\'écran.', cfgf: [], cfg: {} },
-    ...guestAnims(),
+    { key: 'sponsors', name: 'Défilé de sponsors', emoji: '🤝', desc: 'Diaporama plein écran des sponsors (logo + message).', cfgf: [{ k: 'secs', l: 'Secondes par sponsor', t: 'num', d: 6 }], cfg: { secs: 6 } }
   ];
 
   const DUEL_KINDS = [{ id: 'morpion', name: 'Morpion', emoji: '❌' }, { id: 'pfc', name: 'Pierre-feuille-ciseaux', emoji: '✊' }, { id: 'bataille', name: 'Bataille', emoji: '🃏' }, { id: 'quiment', name: 'Qui ment ?', emoji: '🤥' }];
@@ -525,182 +506,6 @@
     SP('libre', 'Sport libre (chrono + score)', '🏅', 'time', { periods: 2, dur: 10, dir: 'down', steps: [1, 2, 3], unit: 'Point' }, ['Réglages libres : durée, périodes, points par action.']),
   ];
 
-  /* ===== Familles : jeux proches regroupés en une seule carte dans le catalogue (les clés d'origine restent valables) ===== */
-  const FAMILIES = [
-    { key: 'quiz', name: 'Quiz', emoji: '🧠', label: 'Thème / format', v: [['quiz', 'Général'], ['quizcine', 'Cinéma'], ['quizgeo', 'Géographie'], ['quizsport', 'Sport'], ['quizanimaux', 'Animaux'], ['quizhistoire', 'Histoire'], ['quizgourmand', 'Gourmand'], ['quizscience', 'Science'], ['intrus', "Trouver l'intrus"], ['avantapres', 'Avant / après']] },
-    { key: 'petitbac', name: 'Petit bac', emoji: '📚', label: 'Mode', v: [['petitbac', 'Chacun pour soi'], ['categories', 'En équipes']] },
-    { key: 'dessin', name: 'Dessin', emoji: '✏️', label: 'Mode', v: [['dessine', 'Un dessinateur'], ['dessinequipes', 'Un par équipe'], ['dessincollectif', 'Tout le monde dessine']] },
-    { key: 'mime', name: 'Mime', emoji: '🤫', label: 'Mode', v: [['mime', 'Un invité'], ['mimeequipes', 'Par équipes']] },
-    { key: 'motinterdit', name: 'Mot interdit', emoji: '🚷', label: 'Mode', v: [['motinterdit', 'Mot interdit (public surveille)'], ['tabous', 'Tabous (en équipes)']] },
-    { key: 'karaoke', name: 'Karaoké', emoji: '🎙️', label: 'Mode', v: [['karaoke', 'Chanter avec applaudimètre'], ['karaokebattle', 'Battle (le public vote)']] },
-    { key: 'ordre', name: 'Remettre dans l\'ordre', emoji: '🔢', label: 'Type', v: [['ordre', 'Ordre libre'], ['ordrechrono', 'Ordre chronologique']] },
-    { key: 'nombre', name: 'Devinette de nombre', emoji: '🎯', label: 'Règle', v: [['leplusproche', 'Le plus proche gagne'], ['justenombre', 'Nombre exact'], ['plusoumoins', 'Plus ou moins (seul)']] },
-    { key: 'photos', name: 'Reconnaître une photo', emoji: '🔍', label: 'Type', v: [['photobebe', 'Photos de bébé'], ['devinequi', "Photos d'enfance"], ['photomystere', 'Photo mystère']] },
-    { key: 'phrase', name: 'Deviner qui', emoji: '👉', label: 'Type', v: [['quiadit', 'Qui a dit ça ?'], ['quidenous', 'Qui de nous ?'], ['maries', 'Les mariés']] },
-    { key: 'reflexes', name: 'Réflexes', emoji: '⚡', label: 'Épreuve', v: [['tapotage', 'Tapotage'], ['reflexe', 'Réflexe (signal vert)'], ['chrono', 'Chrono']] },
-    { key: 'memory', name: 'Memory', emoji: '🖼️', label: 'Version', v: [['memorysoiree', 'Photos des invités'], ['memorygeant', 'Écran géant, tour à tour']] },
-    { key: 'duelf', name: 'Duel', emoji: '🥊', label: 'Jeu', v: [['duel', 'Duel libre'], ['morpion', 'Morpion']] }
-  ];
-  FAMILIES.forEach((f) => f.v.forEach(([k, l]) => { const x = G.find((y) => y.key === k); if (x) { x.fam = f.key; x.vlabel = l; } }));
-  const famOf = (x) => FAMILIES.find((f) => f.key === x.fam);
-
-
-  /* « Comment ça marche » : affiché en haut de la fenêtre de réglage de chaque animation */
-  const HOW = {
-    wheel: 'Tu écris les cases de la roue (une par ligne : texte ; points). En direct, tu cliques sur « Lancer » : la roue tourne sur l\'écran géant et s\'arrête sur une case, tirée au hasard — toutes les cases ont la même chance. Un invité (tiré au hasard ou non) reçoit le résultat ; les points s\'ajoutent à son score. Les points peuvent être négatifs, et 0 = juste un défi ou un cadeau.',
-    raffle: 'Tombola : chaque invité connecté a un numéro de billet. Tu écris la liste des lots dans l\'ordre ; à chaque clic sur « Tirer », un gagnant est tiré au hasard (jamais deux fois le même) et son nom s\'affiche avec le lot sur l\'écran géant. Les lots avec photo se règlent dans la carte « Lots ».',
-    tournament: 'Tournoi : crée des équipes ou des joueurs, Animo fabrique les matchs (poules ou élimination directe). Tu saisis les scores, le tableau et le classement se mettent à jour sur l\'écran géant.',
-    scoreboard: 'Tableau de marque : un grand panneau de score (deux équipes) projeté sur l\'écran, que tu fais évoluer avec les boutons + / − pendant un match.',
-    predictions: 'Pronostics : les invités parient sur un résultat (ex. le vainqueur du quiz). Tu valides la bonne réponse à la fin et les bons pronostiqueurs gagnent des points.',
-    finale: 'Finale : compte à rebours, puis podium avec le classement final et des confettis. À mettre en dernier dans le programme.',
-    slot: 'Moment libre : l\'écran affiche ton message avec un décompte pendant que le DJ, un discours ou la danse prend la place d\'un jeu. En soirée automatique, la suite démarre toute seule à la fin du temps. Tu peux ajouter 5 minutes en direct.',
-    break: 'Pause : décompte affiché sur tous les écrans (buffet, bar…). En soirée automatique, la suite démarre à la fin du décompte.',
-    daily: 'Défi du jour : un défi affiché à tous (« fais un selfie avec un inconnu »). Chaque invité clique « J\'ai relevé le défi », tu valides et les points tombent.',
-    survey: 'Sondage : une ou plusieurs questions, chacun vote sur son téléphone, tu montres les résultats en barres quand tu veux.',
-    sponsors: 'Sponsors : affiche les logos et les messages de tes sponsors en plein écran.',
-    'casino-roulette': 'Roulette : chacun mise des jetons (couleur, pair/impair, numéro) pendant le temps des mises, puis tu lances. Les gains sont payés tout de suite en jetons (jamais convertibles en argent).',
-    'casino-blackjack': 'Blackjack : chaque joueur joue contre la banque (tirer / rester). 21 pour gagner, blackjack payé 3 pour 2.',
-    'casino-coin': 'Pile ou face : mise sur pile ou face, résultat immédiat, gain = la mise.',
-    'casino-hilo': 'Plus ou moins : une carte est tirée, on parie que la suivante sera plus haute ou plus basse.',
-    'casino-dice': 'Dés : deux dés, on parie moins de 7, 7 pile ou plus de 7.',
-    'casino-auction': 'Enchères : les invités enchérissent avec leurs jetons sur des lots ; le plus offrant remporte le lot quand le temps est écoulé.',
-    'casino-rich': 'Classement des fortunes : affiche les portefeuilles de jetons les mieux garnis.',
-    custom: 'Animation sur mesure : tu choisis la consigne, le type de réponse (écrire, choisir ou envoyer une photo) et comment les réponses s\'affichent en direct (post-its, liste, diaporama, histoire). Tu peux enchaîner plusieurs questions (import Excel/CSV possible).',
-    predfree: 'Prédictions libres : chaque invité écrit ses prédictions sur son téléphone ; elles apparaissent en direct sur l\'écran comme des post-its.',
-    story: 'Histoire collective : chacun ajoute un mot ou une phrase à son tour, et l\'histoire se construit en direct sur l\'écran.',
-    wordwall: 'Mur de messages modéré : les invités écrivent un message sur leur téléphone. Rien ne s\'affiche avant que tu l\'aies validé (boutons ✅ dans les contrôles, ou « Tout valider »). Tu peux effacer un message ou tout vider, et changer l\'affichage (post-its, liste, diaporama).',
-    photovote: 'Chasse photo avec votes : tu donnes un thème, chacun envoie une photo, tu ouvres le vote (photos numérotées, vote anonyme, pas pour sa propre photo), puis le podium s\'affiche et les 3 meilleures photos gagnent des points.',
-    openq: 'Question ouverte : tu poses une question (« Je n\'ai jamais… »), les réponses défilent avec le prénom de l\'auteur.',
-    photochal: 'Défi photo : tu lances un défi, chacun envoie une photo depuis son téléphone, elles apparaissent sur l\'écran.'
-  };
-  ANIMS.forEach((a) => { if (HOW[a.key]) a.how = HOW[a.key]; });
-  /* Explications « comment on joue » affichées sur l'écran et les téléphones avant chaque jeu (par mode, avec exceptions par jeu) */
-  const GH_MODE = {
-    choice: 'Une question apparaît avec plusieurs réponses.\nChoisis ta réponse sur ton téléphone avant la fin du chrono.\nBonne réponse = des points, et plus tu réponds vite, plus tu en gagnes !',
-    order: 'Des éléments apparaissent dans le désordre.\nSur ton téléphone, touche-les dans le bon ordre avant la fin du chrono.\nPlus tu es juste et rapide, plus tu marques.',
-    vote: 'Une question est posée à toute la salle.\nVote sur ton téléphone en touchant ta réponse (ou la personne choisie).\nLes résultats s\'affichent sur l\'écran géant.',
-    number: 'Tu dois trouver un nombre.\nTape ta proposition sur ton téléphone.\nLe plus proche de la bonne valeur gagne des points.',
-    submitvote: 'Chacun envoie sa proposition depuis son téléphone (réponse, photo ou dessin).\nEnsuite, tout le monde vote pour la meilleure.\nTu ne peux pas voter pour toi !',
-    text: 'Une énigme s\'affiche sur l\'écran.\nTape ta réponse sur ton téléphone, le plus vite possible.\nLe premier à trouver gagne le plus de points.',
-    perform: 'Un invité est tiré au sort et passe sur le devant de la scène.\nLes autres regardent, devinent ou votent selon le jeu.\nL\'animateur valide le résultat.',
-    draw: 'Un invité dessine sur son téléphone, tout le monde voit le dessin en direct sur l\'écran géant.\nLes autres devinent en tapant leur réponse.\nPlus tu trouves vite, plus tu gagnes de points.',
-    imposter: 'Chacun reçoit un mot secret sur son téléphone… sauf l\'imposteur, qui a un mot différent (ou aucun).\n1) Chacun donne UN mot d\'indice. 2) On débat à voix haute. 3) On vote pour désigner l\'imposteur.\nSi l\'imposteur est démasqué, ceux qui l\'ont trouvé gagnent des points ; sinon c\'est lui qui marque.',
-    reflex: 'Un jeu de réflexes sur ton téléphone.\nSuis bien la consigne affichée sur l\'écran géant.\nLe plus rapide (ou le plus précis) gagne.',
-    memory: 'Des cartes sont retournées face cachée.\nÀ ton tour, retrouve deux cartes identiques.\nLe joueur qui trouve le plus de paires gagne.',
-    bingo: 'Tu as une grille de titres sur ton téléphone.\nQuand le DJ joue un morceau de ta grille, touche la case.\nPremier à compléter sa ligne ou sa grille : crie BINGO !',
-    loto: 'Les boules de 1 à 90 sont tirées sur l\'écran géant.\nTon carton est sur ton téléphone : les numéros sortis se cochent tout seuls.\nQuine, double quine, carton plein : prévenez l\'animateur !',
-    karaoke: 'Les paroles défilent sur l\'écran géant : chante !\nÀ la fin, le public applaudit — l\'applaudimètre donne la note.',
-    chain: 'Chaque mot doit commencer par la dernière lettre du mot précédent.\nTape ton mot sur ton téléphone quand c\'est ton tour.\nPlus le mot est long, plus il rapporte.',
-    bid: 'Un défi est annoncé. Mise des points pour le relever !\nLe plus offrant doit réaliser le défi.\nRéussi : il gagne sa mise. Raté : il la perd.',
-    chairs: 'La musique joue, puis s\'arrête d\'un coup.\nAppuie vite sur ton téléphone pour t\'asseoir : il y a toujours une chaise de moins !\nLe dernier debout gagne.',
-    duel: 'Deux invités sont tirés au sort et s\'affrontent en direct.\nLes autres encouragent et regardent l\'écran géant.',
-    bomb: 'Une bombe passe de téléphone en téléphone.\nQuand tu la reçois, passe-la vite à quelqu\'un d\'autre !\nCelui qui la tient quand elle explose est éliminé.',
-    petitbac: 'Une lettre est tirée au sort et des catégories s\'affichent.\nTrouve un mot par catégorie qui commence par cette lettre.\nUne réponse que personne d\'autre n\'a trouvée vaut double !',
-    werewolf: 'Chacun découvre son rôle secret à son tour sur son téléphone (les autres ne voient rien).\nLa nuit, les loups dévorent quelqu\'un ; le jour, le village débat puis vote pour éliminer un suspect.\nLe village gagne s\'il élimine tous les loups.',
-    escape: 'Chaque équipe reçoit une série d\'énigmes sur ses téléphones.\nRésolvez-les ensemble, dans l\'ordre.\nLa première équipe à s\'échapper gagne !',
-    match: 'Une question, une réponse libre à taper.\nTu marques si quelqu\'un d\'autre a écrit la même chose que toi.\nPense comme les autres !',
-    top5: 'Un sondage a été fait : à toi de deviner les réponses les plus citées.\nTape tes propositions sur ton téléphone.\nChaque réponse du top trouvée rapporte des points.',
-    wordsearch: 'Une grille de lettres s\'affiche, avec des mots cachés.\nTape les mots que tu repères sur ton téléphone.\nChaque mot trouvé rapporte des points.',
-    hangman: 'Un mot est caché. Tout le monde propose des lettres.\nUne bonne lettre rapporte des points, une mauvaise coûte une vie au bonhomme.\nSauvez-le ensemble !'
-  };
-  const GH_KEY = {
-    imposteur: GH_MODE.imposter, menteur: 'Chacun reçoit le thème… sauf le menteur, qui ne le connaît pas !\n1) Chacun donne UN mot d\'indice. 2) On débat à voix haute. 3) On vote pour démasquer le menteur.\nLe menteur doit bluffer pour ne pas se faire repérer.',
-    tupreferes: 'Un dilemme, deux choix : touche celui que tu préfères sur ton téléphone.\nOn découvre comment la salle se répartit. Pas de points, juste pour rire !',
-    majorite: 'Une question, plusieurs choix : vote sur ton téléphone.\nTu gagnes des points si tu votes comme la majorité de la salle.\nLis bien la salle !',
-    quidenous: 'Une question du genre « qui est le plus… ? ».\nVote pour l\'invité qui correspond le mieux, sur ton téléphone.\nL\'élu gagne des points (et la gloire).',
-    quitteoudouble: 'Avant chaque question, tu choisis : jouer prudent ou tenter le quitte ou double !\nBonne réponse avec double : points doublés. Mauvaise réponse : tu perds ta mise.',
-    vraifaux: 'Des affirmations s\'affichent en rafale.\nRéponds « Vrai » ou « Faux » sur ton téléphone, le plus vite possible.',
-    plusoumoins: 'Un nombre mystère est caché.\nPropose un nombre : l\'appli te dit « plus grand » ou « plus petit ».\nLe premier à le trouver gagne !',
-    justenombre: 'Seul le nombre EXACT rapporte gros.\nSi personne ne le trouve, le plus proche touche un lot de consolation.',
-    bluff: 'Une question dont personne ne connaît la réponse.\n1) Invente une fausse réponse crédible sur ton téléphone. 2) Tout le monde vote pour la vraie.\nTu gagnes des points si on vote pour ta fausse réponse !',
-    actionverite: 'Un invité est tiré au sort et choisit sur son téléphone : Action ou Vérité ?\nUne carte du type choisi s\'affiche sur l\'écran géant.\nIl relève le défi (ou répond sincèrement !). L\'animateur valide.',
-    mime: 'Un invité reçoit un mot sur son téléphone et le mime, interdiction de parler !\nLes autres devinent à voix haute.\nL\'animateur valide quand le mot est trouvé.',
-    motinterdit: 'Fais deviner le mot affiché sur ton téléphone SANS dire les mots interdits.\nLe public surveille et crie « Interdit ! » si tu te trompes.',
-    tabous: 'Fais deviner le mot à ton équipe sans dire les mots tabous.\nL\'équipe adverse surveille et te stoppe si tu en dis un.',
-    timesup: 'Trois manches avec les mêmes cartes :\n1) décris avec des phrases, 2) un seul mot, 3) mime seulement.\nÀ jouer par équipes : chaque carte trouvée rapporte un point à l\'équipe.',
-    mimeequipes: 'Chaque équipe envoie un mimeur qui reçoit un mot sur son téléphone.\nSes coéquipiers devinent. L\'écran compte les points d\'équipe.',
-    course: 'Des épreuves physiques ou rigolotes.\nLa première équipe qui réussit marque. L\'animateur désigne le gagnant.',
-    tapotage: 'Quand le jeu démarre, tape sur ton écran le plus vite possible !\nChaque tape compte, jusqu\'à la fin du temps.',
-    reflexe: 'Attends que l\'écran devienne VERT… puis tape le plus vite possible !\nSi tu tapes trop tôt, tu es éliminé.',
-    chrono: 'Arrête le chrono pile sur le temps demandé, sans voir les secondes défiler.\nLe plus proche gagne.',
-    emojis: 'Des émojis s\'affichent : ils cachent un film, une chanson ou une expression.\nTape ta réponse sur ton téléphone, le plus vite possible.',
-    blindtest: 'Le DJ lance un morceau.\nTape le titre ou l\'artiste sur ton téléphone dès que tu le reconnais.\nLe premier à trouver marque le plus de points.',
-    photomystere: 'Une photo se dévoile peu à peu sur l\'écran.\nTape ce que tu vois dès que tu reconnais : plus tôt tu trouves, plus tu gagnes.',
-    imageeclair: 'Une image apparaît une fraction de seconde seulement.\nTouche ensuite ce que tu as vu sur ton téléphone !',
-    quiestce: 'Des indices tombent un par un.\nMoins il y en a quand tu réponds, plus tu gagnes de points : ose répondre tôt !',
-    photobebe: 'Chaque invité ajoute une photo de bébé depuis son téléphone.\nEnsuite on devine : qui est ce bébé ?',
-    devinequi: 'Des photos d\'enfance d\'invités s\'affichent.\nVote pour la personne que tu penses reconnaître.',
-    maries: 'Une question est posée aux mariés (ou au couple).\nLes invités devinent leur réponse sur leur téléphone ; l\'animateur donne la vraie réponse.',
-    mensonge: 'Un invité raconte une histoire : vraie ou inventée ?\nVote sur ton téléphone. À la fin, il dévoile la vérité.',
-    quiadit: 'Une phrase est affichée : qui l\'a dite parmi les invités ?\nVote pour l\'auteur sur ton téléphone.',
-    karaokebattle: 'Deux chanteurs s\'affrontent sur la même chanson.\nLe public vote sur son téléphone pour désigner le gagnant.',
-    memorygeant: 'Un grand memory est projeté sur l\'écran géant.\nÀ ton tour, retourne deux cartes depuis ton téléphone et retrouve les paires.',
-    memorysoiree: 'Un memory avec les photos des invités.\nÀ ton tour, retrouve deux cartes identiques.',
-    dessincollectif: 'Tout le monde dessine le même thème sur son téléphone.\nLa fresque s\'affiche sur l\'écran géant, puis on vote pour le meilleur dessin.',
-    defiphoto: 'Un défi photo est annoncé : prends la photo qui correspond avec ton téléphone.\nEnsuite tout le monde vote pour la meilleure.',
-    morpion: 'Duel de morpion entre deux invités tirés au sort.\nIls jouent depuis leur téléphone, le plateau est sur l\'écran géant.'
-  };
-  G.forEach((g) => { g.how = GH_KEY[g.key] || GH_MODE[g.mode] || ''; });
-  const GHA = {
-    wheel: 'La roue va tourner sur l\'écran géant.\nElle s\'arrête sur une case tirée au hasard : un gain, un gage ou un défi !',
-    raffle: 'Tombola ! Chaque invité connecté a un billet.\nÀ chaque tirage, un gagnant est tiré au hasard et son nom s\'affiche sur l\'écran avec son lot.',
-    finale: 'Place au classement final et au podium !\nRegardez l\'écran géant.',
-    slot: 'La machine à sous tourne sur l\'écran géant !\nUn invité tente sa chance : trois symboles identiques = jackpot.',
-    daily: 'Un défi express pour toute la salle.\nSuis la consigne sur l\'écran et réponds sur ton téléphone.',
-    survey: 'Un sondage express : réponds sur ton téléphone.\nLes résultats s\'affichent en direct sur l\'écran géant.',
-    predictions: 'Pronostique le résultat sur ton téléphone avant que ça se joue.\nSi tu as vu juste, tu gagnes des points !',
-    'casino-roulette': 'Mise des jetons sur un numéro, une couleur ou une série depuis ton téléphone.\nLa roulette tourne sur l\'écran géant : bonne chance !',
-    'casino-blackjack': 'Bats le croupier au blackjack depuis ton téléphone.\nApproche-toi de 21 sans le dépasser. Tu peux demander une carte ou rester.',
-    'casino-coin': 'Pile ou face ! Choisis ton côté et mise tes jetons.\nLa pièce est lancée sur l\'écran géant.',
-    'casino-hilo': 'Une carte est tirée : la suivante sera-t-elle plus haute ou plus basse ?\nEnchaîne les bonnes réponses pour multiplier ta mise.',
-    'casino-dice': 'Mise des jetons et devine le résultat des dés.\nLes dés sont lancés sur l\'écran géant.',
-    'casino-auction': 'Un lot est mis aux enchères : surenchéris avec tes jetons depuis ton téléphone.\nLe plus offrant remporte le lot !',
-    'casino-rich': 'Le jeu des plus riches : accumule un maximum de jetons.\nLe classement s\'affiche sur l\'écran géant.',
-    custom: 'Une animation spéciale préparée pour la soirée.\nSuis les consignes affichées sur l\'écran et réponds sur ton téléphone.',
-    predfree: 'Fais ton pronostic sur ton téléphone : choisis ton option ou écris ta réponse.\nLe résultat sera dévoilé plus tard.',
-    story: 'Une histoire collective : chacun ajoute une phrase depuis son téléphone.\nLes phrases s\'enchaînent sur l\'écran géant.',
-    wordwall: 'Écris un message depuis ton téléphone.\nIl apparaîtra sur l\'écran géant après validation par l\'animateur.',
-    openq: 'Une question ouverte : réponds librement sur ton téléphone.\nLes réponses s\'affichent sur l\'écran géant.',
-    photovote: 'Un thème est annoncé : prends et envoie ta photo depuis ton téléphone.\nEnsuite, tout le monde vote (anonymement) pour la meilleure. Podium et points !',
-    photochal: 'Un défi photo : prends la photo qui correspond au thème avec ton téléphone.\nElle s\'affiche sur l\'écran géant.'
-  };
-  ANIMS.forEach((a) => { if (GHA[a.key]) a.gh = GHA[a.key]; });
-  ['casino-roulette', 'casino-blackjack', 'casino-coin', 'casino-hilo', 'casino-dice', 'custom', 'predfree', 'story', 'wordwall'].forEach((k) => { const a = ANIMS.find((x) => x.key === k); if (!a) return; a.cfgf = (a.cfgf || []).slice(); const has = (n) => a.cfgf.some((f) => f.k === n);
-    if (!has('nbRounds')) a.cfgf.push({ k: 'nbRounds', l: '🔢 Nombre de manches (1 = une seule)', t: 'num', d: 1 });
-    if (!has('times')) a.cfgf.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 90, 60, 45 — la dernière valeur se répète. Vide = pas de limite (tu arrêtes toi-même)', t: 'text', d: '' }); });
-
-
-  const C = { FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  const C = { SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();
-
-
-/* Animations « les invités répondent » : un seul formulaire clair, des modèles prêts à l'emploi. */
-function guestAnims() {
-  const PV = { key: 'photovote', name: 'Chasse photo avec votes', emoji: '📸', desc: 'Un thème, chacun envoie sa photo, puis tout le monde vote (anonymement) : podium et points pour les meilleures photos.', how: 'Tu donnes un thème (« la photo la plus drôle de la soirée »). Chacun envoie une photo depuis son téléphone. Quand tu cliques « Ouvrir le vote », les photos s\'affichent numérotées sur l\'écran et chacun vote pour une photo (pas la sienne). « Voir les résultats » affiche le podium et donne des points aux 3 premières (le 1er reçoit la valeur indiquée, le 2e la moitié, le 3e le tiers).', cfgf: [{ k: 'prompt', l: 'Le thème / défi photo', t: 'text', ph: 'La photo la plus drôle de la soirée' }, { k: 'pts', l: 'Points pour la photo gagnante', t: 'num', d: 30 }], cfg: { prompt: 'La photo la plus drôle de la soirée', pts: 30 } };
-  const form = (o) => {
-    const f = [];
-    if (o.pickKind) f.push({ k: 'kind', l: '1. Que font les invités ?', t: 'chips', v: ['text', 'choice', 'photo'], o: ['✍️ Écrire', '🗳 Choisir', '📸 Photo'], ds: ['Un mot, une phrase…', 'Parmi tes propositions', 'Envoyer une photo'] });
-    f.push({ k: 'prompt', l: (o.pickKind ? '2. ' : '1. ') + 'Question ou consigne (affichée sur l\'écran et les téléphones)', t: 'text', ph: o.ph });
-    f.push({ k: 'questions', l: 'Plusieurs questions à la suite ? (facultatif)', t: 'qs', help: 'Importe un fichier Excel/CSV (colonne A = question, colonnes suivantes = choix) ou écris-les. Tu passes d\'une question à l\'autre en direct avec ▶. Laisse vide pour une seule question.' });
-    f.push({ k: 'options', l: 'Les réponses possibles', t: 'area', ph: 'Oui\nNon\nPeut-être', help: 'Écris une réponse par ligne (10 maximum).', when: (c) => c.kind === 'choice' });
-    if (o.layouts) f.push({ k: 'layout', l: 'Comment ça s\'affiche sur l\'écran ?', t: 'chips', v: o.layouts.map((x) => x[0]), o: o.layouts.map((x) => x[1]), ds: o.layouts.map((x) => x[2]), when: (c) => c.kind !== 'choice' });
-    f.push({ k: 'max', l: o.maxl || 'Combien de réponses par invité ?', t: 'num', d: o.max, when: (c) => c.kind !== 'choice' });
-    f.push({ k: 'anon', l: 'Afficher le prénom de l\'auteur', t: 'bool', inv: true, d: false });
-    f.push({ k: 'mod', l: 'Je valide chaque réponse avant qu\'elle s\'affiche', t: 'bool', d: false });
-    f.push({ k: 'label', l: 'Texte dans la case de saisie', t: 'text', ph: o.lab || 'Prédiction de {nom} : …', help: '{nom} est remplacé par le prénom de l\'invité.', adv: true, when: (c) => c.kind === 'text' || !c.kind });
-    f.push({ k: 'chars', l: 'Longueur maximale d\'une réponse (caractères)', t: 'num', d: o.chars || 160, adv: true, when: (c) => c.kind === 'text' || !c.kind });
-    return f;
-  };
-  const NP = [['notes', '🗒 Post-its', 'Notes colorées en vrac'], ['list', '📋 Liste', 'Une ligne par réponse'], ['slide', '🎞 Une par une', 'Diaporama avec l\'auteur']];
-  const mk = (key, name, emoji, desc, o, cfg) => ({ key, name, emoji, desc, guest: true, cfgf: form(o), cfg: Object.assign({ kind: 'text', layout: 'notes', max: o.max, chars: o.chars || 160, mod: false, anon: false, prompt: o.ph }, cfg || {}) });
-  return [
-    mk('custom', 'Animation sur mesure', '🧩', 'Invente ton propre jeu : les invités écrivent, choisissent ou envoient une photo, et tout s\'affiche en direct.', { pickKind: true, layouts: NP.concat([['story', '📖 Histoire', 'Les textes s\'enchaînent']]), max: 3, ph: 'Ex. : Ton souhait pour 2027' }),
-    mk('predfree', 'Prédictions libres', '🔮', 'Les invités écrivent leur prédiction (« Prédiction de Léa : … ») : elle apparaît en direct comme un post-it.', { layouts: NP, max: 3, ph: 'Ta prédiction pour l\'année qui vient' }),
-    mk('story', 'Histoire collective', '📖', 'Chacun ajoute un mot ou une phrase : l\'histoire se construit en direct sur l\'écran.', { max: 1, chars: 60, ph: 'Ajoute la suite de l\'histoire', lab: '{nom} : la suite…', maxl: 'Combien d\'ajouts par invité ?' }, { layout: 'story' }),
-    mk('wordwall', 'Mur de messages (modéré)', '💬', 'Les invités envoient un message : tu le valides (✅) avant qu\'il apparaisse en direct sur l\'écran, en post-its.', { layouts: NP, max: 3, chars: 120, ph: 'Laisse un message pour la soirée !', lab: '{nom} : …' }, { mod: true }),
-    mk('openq', 'Question ouverte', '❓', 'Pose une question (« Je n\'ai jamais… », « Ton meilleur souvenir… ») : les réponses défilent avec leur auteur.', { layouts: NP, max: 2, chars: 120, ph: 'Je n\'ai jamais…', lab: '{nom} : je n\'ai jamais…' }, { layout: 'slide' }),
-    PV,
-    mk('photochal', 'Défi photo libre', '📸', 'Les invités envoient une photo en réponse à ton défi : elles apparaissent en direct.', { layouts: [NP[0], NP[2]], max: 1, ph: 'Photo de ton plus beau sourire', maxl: 'Combien de photos par invité ?' }, { kind: 'photo' }),
-  ];
-}
