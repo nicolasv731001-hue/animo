@@ -418,13 +418,16 @@ R['anim:wheel'] = anim({
   },
   controls: (ev, st) => [{ a: 'spin', l: '🎡 Tourner la roue !', primary: 1 }].concat(st.cfg.target === 'random' ? [{ a: 'retarget', l: '🎲 Autre invité' }] : []),
   host(ev, st, a) {
-    if (a === 'spin' && st.shown && st.segs.length) { st.n++; st.spin = { id: st.n, idx: rnd(st.segs.length), startedAt: now(), dur: 5500, who: st.next }; st.shown = false; fx(ev, 'drum'); }
+    if (a === 'spin' && st.shown && st.segs.length && !(+st.cfg.nSpins > 0 && st.n >= +st.cfg.nSpins)) { st.n++; st.spin = { id: st.n, idx: rnd(st.segs.length), startedAt: now(), dur: 5500, who: st.next }; st.shown = false; fx(ev, 'drum'); }
     else if (a === 'retarget' && st.shown) retarget(ev, st);
   },
   play(ev, st) {
+    const lim = +st.cfg.nSpins > 0 ? +st.cfg.nSpins : 0, done = st.n - (st.shown ? 0 : 1);
     const bl = [{ t: 'wheel', segs: st.segs.map((s) => s.label), spin: st.spin ? { id: st.spin.id, idx: st.spin.idx, startedAt: st.spin.startedAt, dur: st.spin.dur } : null }];
     if (st.spin && st.shown) { const sg = st.segs[st.spin.idx]; bl.push({ t: 'title', text: '🎯 ' + sg.label, sub: st.spin.who ? pname(ev, st.spin.who) + (sg.pts ? ' ' + (sg.pts > 0 ? '+' : '') + sg.pts + ' pts' : '') : '' }); }
+    else if (lim && st.n >= lim) bl.push({ t: 'title', text: '🏁 Tous les tirages sont faits' });
     else if (st.next) bl.push({ t: 'title', text: 'C\'est à ' + pav(ev, st.next) + ' ' + pname(ev, st.next) + ' de tourner !' });
+    bl.push({ t: 'note', text: '🎡 ' + (lim ? 'Tirage ' + Math.min(st.n, lim) + ' / ' + lim + ' · ' + '●'.repeat(Math.max(0, done)) + '○'.repeat(Math.max(0, lim - done)) : st.n + ' tirage(s) effectué(s)') });
     return bl;
   }
 });

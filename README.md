@@ -363,3 +363,4 @@ Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bomb
 - **Mini‑jeux** (qui suis‑je, juste prix, pyramide, sondage) : champ « ⏱ Temps pour répondre » ; compte à rebours sur l'écran et les téléphones, révélation automatique à la fin.
 - **Programme** : les petits ronds ●●○○ après le nom d'un jeu = nombre de manches ; ● coloré = déjà jouée, ○ = à venir.
 - **Prévision de soirée** : barres 🟦 bleu = calme (< 50), 🟨 jaune = moyen (50‑67), 🟧 orange = chaud (≥ 68).
+- **Roue de la chance** : champ « Nombre de tirages » (0 = illimité). L'écran affiche « Tirage 2 / 5 ● ● ○ ○ ○ » (ou « N tirage(s) effectué(s) » sans limite) ; au dernier tirage la roue se bloque. Les ronds du programme se colorent à chaque tirage.
