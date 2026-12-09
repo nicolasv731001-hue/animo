@@ -305,4 +305,7 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   const b = mk(); eq.program.push(b); S.startCur(eq, b); const s1 = new Set(r1.map((r) => r.q)); assert(eq.live.cur.st.rs.every((r) => !s1.has(r.q)), 'quiz : pas de question déjà tirée dans un autre quiz'); }
 /* ---- prévision de la soirée ---- */
 { const ef = S.newEvent('FC'); assert(require('./extras2').forecast(ef) === null, 'prévision : rien si programme vide'); ef.program = ['quiz', 'quizcine', 'quizsport', 'imposteur'].map((k) => S.mkItem('game', k)); const f = require('./extras2').forecast(ef); assert(f && f.score >= 15 && f.score <= 98 && f.curve.length === 4 && f.tips.some((x) => /calmes/.test(x) || /style/.test(x) || /Commence/.test(x)), 'prévision : score + conseils ' + JSON.stringify(f && f.tips)); }
+/* ---- que mettre après ce jeu ---- */
+{ const ea = S.newEvent('AFT'); ea.program = ['quiz', 'imposteur'].map((k) => S.mkItem('game', k)); const Ha = { role: 'host' }; const r = S.hostAction(ea, 'after.suggest', { id: ea.program[0].id }, Ha); assert(r.list && r.list.length === 5 && !r.list.some((x) => x.key === 'quiz'), 'suggestions après un jeu');
+  const o = S.hostAction(ea, 'after.add', { id: ea.program[0].id, key: r.list[0].key, kind: r.list[0].kind }, Ha); assert(o.ok && ea.program[1].key === r.list[0].key && ea.program.length === 3, 'ajout juste après'); }
 console.log('test_extra4 OK'); process.exit(0);

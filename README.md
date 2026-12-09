@@ -332,3 +332,6 @@ L'animateur fixe le nombre total de questions (ex. 20) et la répartition en % f
 
 ### 🔮 Prévision de la soirée (onglet Programme)
 En haut du Programme : un % de chances de réussite, l'ambiance prévue (courbe d'énergie élément par élément) et des conseils (démarrage, fin, jeux calmes d'affilée, pauses, variété, durée, contenu manquant, nombre de joueurs). Avant le début, l'indicateur d'ambiance en direct affiche « Soirée pas encore commencée » au lieu de « énergie 0/100 ». Estimation automatique, pas une garantie.
+
+### 💡 Que mettre après ce jeu ?
+Chaque ligne du Programme a un bouton « 💡 Après ? » : 5 propositions (contraste d'énergie, changement de style, pause si ça fait longtemps, finale en fin de programme…) avec « ➕ Ajouter après » pour l'insérer juste derrière.

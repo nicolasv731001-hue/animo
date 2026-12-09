@@ -118,6 +118,13 @@
   }
 
   /* ---------- Programme ---------- */
+  async function afterBox(it) {
+    let r; try { r = await window._H.H('after.suggest', { id: it.id }); } catch (e) { return; } if (!r || r.err) { A.toast((r && r.err) || 'Impossible'); return; }
+    const old = document.getElementById('afterbox'); if (old) old.remove(); const box = el('div', 'card'); box.id = 'afterbox'; box.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9999;max-width:30em;width:92%;max-height:75vh;overflow:auto;box-shadow:0 10px 40px #000a;background:#1e2a5a';
+    box.appendChild(el('h3', null, '💡 Que mettre après ' + (r.after.emoji || '') + ' ' + r.after.title + ' ?'));
+    r.list.forEach((s) => { const c = el('div', 'pi'); c.append(el('span', null, s.emoji), el('span', 't', s.title), el('span', 'small muted', s.why), btn('➕ Ajouter après', async () => { const o = await window._H.H('after.add', { id: it.id, key: s.key, kind: s.kind }); if (o && !o.err) { box.remove(); window._H.paint(true); } else A.toast((o && o.err) || 'Erreur'); }, 'sm')); box.appendChild(c); });
+    box.appendChild(btn('Fermer', () => box.remove(), 'ghost')); document.body.appendChild(box);
+  }
   async function saveProg() { await A.api('/api/event', { e: CODE(), patch: { program: EVD().program } }); window._H.paint(true); }
   async function saveSponsors() { await A.api('/api/event', { e: CODE(), patch: { sponsors: EVD().sponsors } }); A.toast('Sponsors enregistrés'); }
   V.prog = (root) => {
@@ -125,6 +132,7 @@
     const E = EVD(), p = E.program, list = el('div');
     const add = (kind, key) => { const mk = (window.CATALOG.GAMES.concat(window.CATALOG.ANIMS)).find((x) => x.key === key && (kind === 'anim' ? window.CATALOG.ANIMS.includes(x) : window.CATALOG.GAMES.includes(x))); const it = { id: Math.random().toString(36).slice(2, 6), kind, key, title: mk.name, cfg: JSON.parse(JSON.stringify(mk.cfg || {})), rounds: JSON.parse(JSON.stringify(mk.sample || [])), on: true, auto: true, done: false }; p.push(it); saveProg(); };
     p.forEach((it, i) => { const def = defOf(it) || {}; const r = el('div', 'pi' + (it.done ? ' done' : '')); r.append(el('span', null, (it.cfg && it.cfg.emoji) || def.emoji || '❓'), el('span', 't', it.title + (def.lvl ? '  ' + lvlTxt(def.lvl) : '')), el('span', 'small muted', (it.rounds || []).length ? it.rounds.length + ' manche(s)' : ''),
+      btn('💡 Après ?', () => afterBox(it), 'ghost sm'),
       ...(it.kind === 'game' && def.schema ? [(() => { const c = it.cfg || (it.cfg = {}), v = c.practice == null || c.practice === '' ? null : +c.practice; const b = btn(v === null ? '🧪 Exemple : réglage général' : v === 0 ? '🧪 Sans exemple' : '🧪 ' + v + ' exemple' + (v > 1 ? 's' : ''), () => { const nx = v === null ? 1 : v === 1 ? 2 : v === 2 ? 0 : null; if (nx === null) delete c.practice; else c.practice = nx; saveProg(); }, v ? 'sm' : 'ghost sm'); b.title = 'Manche(s) d\'exemple qui ne comptent pas, avant le vrai jeu. Clique pour changer.'; return b; })()] : []),
       btn(it.on ? '✔ actif' : '⏸ off', () => { it.on = !it.on; saveProg(); }, 'ghost sm'), btn('↑', () => { if (i) { [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveProg(); } }, 'ghost sm'), btn('↓', () => { if (i < p.length - 1) { [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveProg(); } }, 'ghost sm'), btn('✏️', () => itemEditor(it, saveProg), 'sm'), btn('🗑', () => { p.splice(i, 1); saveProg(); }, 'danger sm')); list.appendChild(r); });
     if (!p.length) list.appendChild(el('div', 'muted', 'Programme vide : ajoute des jeux ci-dessous.'));

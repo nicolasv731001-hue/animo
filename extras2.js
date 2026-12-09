@@ -140,7 +140,36 @@ function forecast(ev) {
   const amb = avg >= 68 ? '🔥 Salle chaude' : avg >= 50 ? '🙂 Ambiance correcte' : '😴 Salle plutôt calme';
   return { score, label, ambiance: { label: amb, avg }, total: Math.round(total), tips, good, curve: rows.map((r) => ({ title: r.title, emoji: r.emoji, en: r.en, mins: r.mins })) };
 }
+
+/* ---------- « Que mettre après ce jeu ? » ---------- */
+function enOfDef(def, kind) {
+  const mode = def.mode || '';
+  if (def.key === 'break') return 20; if (def.key === 'slot') return 50; if (def.key === 'finale') return 92; if (['wheel', 'raffle'].includes(def.key)) return 68; if (kind === 'anim') return 50;
+  if (ACTIVE.has(mode)) return 85; if (def.cat === 'musique' || mode === 'bingo') return 75; if (def.cat === 'duels') return 72; if (CALM.has(mode)) return 42; return 55;
+}
+function afterSuggest(ev, id) {
+  const XT = require('./extras'), prog = ev.program || [], i = prog.findIndex((x) => x.id === id); if (i < 0) return { err: 'Élément introuvable' };
+  const find = (it) => it ? ((it.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === it.key) || {}) : null;
+  const prev = prog[i], pd = find(prev), nd = find(prog[i + 1]), pe = enOfDef(pd, prev.kind);
+  let since = 0; for (let k = i; k >= 0; k--) { if (prog[k].key === 'break') break; since += XT.defMins(prog[k]); }
+  const nPl = Math.max(1, allPlayers(ev).length), inProg = new Set(prog.map((x) => x.key));
+  const cand = C.GAMES.map((d) => ({ d, kind: 'game' })).concat(C.ANIMS.filter((d) => ['break', 'wheel', 'raffle', 'slot', 'finale'].includes(d.key)).map((d) => ({ d, kind: 'anim' })));
+  const out = cand.filter((c) => c.d.key !== prev.key && !(nd && c.d.key === (prog[i + 1] || {}).key)).map(({ d, kind }) => {
+    let s = 0; const why = []; const en = enOfDef(d, kind), mode = d.mode || '';
+    if (d.key === 'break') { if (since >= 60) { s += 9; why.push(Math.round(since) + ' min sans pause'); } else if (since >= 40) { s += 4; why.push('une pause se rapproche'); } else s -= 6; }
+    else if (d.key === 'finale') { s += i >= prog.length - 2 ? 6 : -8; if (i >= prog.length - 2) why.push('pour conclure la soirée'); }
+    else {
+      if (pe >= 70 && en < 60) { s += 4; why.push('on souffle après un jeu intense'); } else if (pe < 50 && en >= 65) { s += 5; why.push('on relance l\'énergie après un jeu calme'); } else if (Math.abs(pe - en) <= 12) s -= 1;
+      if (d.cat && pd.cat && d.cat !== pd.cat) { s += 3; why.push('change de style (' + d.cat + ')'); } else if (d.cat && d.cat === pd.cat) s -= 4;
+      if (mode && mode === pd.mode) s -= 3; if (nd && d.cat && d.cat === nd.cat) s -= 2;
+      if (['werewolf', 'imposter'].includes(mode) && nPl < 5) s -= 6;
+      if (!inProg.has(d.key)) s += 1.5; else s -= 2;
+    }
+    return { key: d.key, kind, title: d.name, emoji: d.emoji, score: s, why: why.slice(0, 2).join(' · ') || 'bon enchaînement' };
+  }).sort((a, b) => b.score - a.score).slice(0, 5);
+  return { after: { title: prev.title || pd.name, emoji: pd.emoji }, list: out };
+}
 function tick(ev) { return goalTick(ev, now()); }
 function onEnd(ev, cur, rec) { const def = (cur.kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === cur.key) || {}; rec.cat = def.cat || 'anim'; rec.mode = def.mode || ''; rec.key = cur.key; }
 function noteReact(ev) { (ev._rx = ev._rx || []).push(now()); if (ev._rx.length > 400) ev._rx.splice(0, ev._rx.length - 400); }
-module.exports = { forecast, init, goalHost, goalsView, goalsAll, goalTick: tick, onBreak, ambient, assist, onEnd, noteReact };
+module.exports = { afterSuggest, forecast, init, goalHost, goalsView, goalsAll, goalTick: tick, onBreak, ambient, assist, onEnd, noteReact };
