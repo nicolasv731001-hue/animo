@@ -18,7 +18,7 @@
   }
   function assistCard() {
     const a = HS().assist; if (!a) return null; const box = el('div');
-    const t = el('div', null, a.label + ' · énergie ' + a.score + '/100'); t.style.cssText = 'font-weight:900;font-size:1.2em'; box.append(t, el('div', 'small muted', a.why));
+    const t = el('div', null, a.fresh ? '🎬 Soirée pas encore commencée · ambiance mesurée dès le premier jeu' : a.label + ' · énergie ' + a.score + '/100'); t.style.cssText = 'font-weight:900;font-size:1.2em'; box.append(t, el('div', 'small muted', a.why));
     (a.suggestions || []).forEach((s) => { const c = el('div', 'card'); c.append(el('div', null, s.emoji + ' ' + s.title + (s.fromProg ? ' (au programme)' : ' (hors programme)')), el('div', 'small muted', s.why || '')); c.appendChild(btn('▶ Lancer', () => { if (s.id) H('launch', { id: s.id }); else H('launchAdhoc', { kind: s.kind, key: s.key }); }, 'sm')); box.appendChild(c); });
     box.appendChild(el('div', 'small muted', 'Suggestion automatique selon la participation récente, les réactions, le temps depuis la dernière pause et la variété des jeux. À toi de décider.'));
     return sect('🧭 Assistant : et maintenant ?', box);

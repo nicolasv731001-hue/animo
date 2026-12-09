@@ -329,3 +329,6 @@ Le loup-garou fonctionne pareil : chacun découvre son rôle à son tour (8 s po
 
 ### 🎲 Quiz : nombre de questions, % de difficulté, sans doublon
 L'animateur fixe le nombre total de questions (ex. 20) et la répartition en % facile/moyen/difficile (ou des nombres précis par niveau). Une question déjà tirée dans un quiz de la soirée n'est pas retirée dans les suivants (sauf si la banque est épuisée). Questions sans niveau : tirage simple du nombre demandé.
+
+### 🔮 Prévision de la soirée (onglet Programme)
+En haut du Programme : un % de chances de réussite, l'ambiance prévue (courbe d'énergie élément par élément) et des conseils (démarrage, fin, jeux calmes d'affilée, pauses, variété, durée, contenu manquant, nombre de joueurs). Avant le début, l'indicateur d'ambiance en direct affiche « Soirée pas encore commencée » au lieu de « énergie 0/100 ». Estimation automatique, pas une garantie.

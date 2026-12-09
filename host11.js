@@ -279,6 +279,19 @@
     const at = au ? '🤖 Auto : OUI' : '✋ Auto : NON'; if (a.textContent !== at) { a.textContent = at; a.className = 'btn sm autobtn ' + (au ? 'ok' : 'ghost'); a.title = au ? 'Soirée automatique : les jeux s\'enchaînent seuls. Clique pour repasser en manuel.' : 'Mode manuel : tu lances chaque jeu. Clique pour passer en automatique.'; }
     let k = b.querySelector('.tilesbtn'); if (!k) { k = btn('', () => window._H.toggleTiles && window._H.toggleTiles(), 'ghost sm'); k.classList.add('tilesbtn'); b.insertBefore(k, b.querySelector('.autobtn').nextSibling); }
     const open = window._H.tilesOpen && window._H.tilesOpen(), kt = open ? '🔒 Verrouiller les tuiles' : '🔓 Tuiles'; if (k.textContent !== kt) { k.textContent = kt; k.className = 'btn sm tilesbtn ' + (open ? 'ok' : 'ghost'); k.title = 'Déverrouiller pour déplacer / redimensionner les tuiles de cet onglet'; } }
+
+  /* ----- prévision de la soirée (onglet Programme) ----- */
+  function forecastCard() {
+    const f = HS().forecast; if (!f) return null; const box = el('div'), col = f.score >= 80 ? '#22c55e' : f.score >= 62 ? '#eab308' : '#f97316';
+    const top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:1em;flex-wrap:wrap';
+    const big = el('div', null, f.score + ' %'); big.style.cssText = 'font-size:2.4em;font-weight:900;color:' + col; const tx = el('div'); tx.append(el('div', null, f.label), el('div', 'small muted', f.ambiance.label + ' prévue · ' + f.total + ' min de programme')); top.append(big, tx); box.appendChild(top);
+    const bar = el('div'); bar.style.cssText = 'height:10px;border-radius:6px;background:rgba(255,255,255,.12);margin:.6em 0;overflow:hidden'; const fill = el('div'); fill.style.cssText = 'height:100%;width:' + f.score + '%;background:' + col; bar.appendChild(fill); box.appendChild(bar);
+    const cv = el('div'); cv.style.cssText = 'display:flex;align-items:flex-end;gap:3px;height:70px;margin:.5em 0'; f.curve.forEach((c) => { const b = el('div'); b.title = c.emoji + ' ' + c.title + ' · énergie ~' + c.en + ' · ' + c.mins + ' min'; b.style.cssText = 'flex:1;min-width:6px;border-radius:4px 4px 0 0;height:' + Math.max(8, c.en * 0.7) + 'px;background:' + (c.en >= 68 ? '#f97316' : c.en >= 50 ? '#eab308' : '#60a5fa'); cv.appendChild(b); }); box.append(el('div', 'small muted', 'Ambiance prévue au fil de la soirée (bleu = calme, orange = chaud) :'), cv);
+    f.good.forEach((g) => box.appendChild(el('div', 'small', '✅ ' + g))); f.tips.forEach((g) => box.appendChild(el('div', 'small', g)));
+    box.appendChild(el('div', 'small muted', 'Estimation automatique d\'après l\'ordre, la variété, les pauses, la durée et le nombre de joueurs. Ce n\'est pas une garantie : à toi de juger.'));
+    return sect('🔮 Prévision de la soirée', box);
+  }
+  const prog9 = V.prog; V.prog = (root) => { prog9(root); if (!isHost()) return; const c = forecastCard(); if (c) root.insertBefore(c, root.firstChild); };
   setInterval(() => { pvBtn(); pvTick(); modeBtns(); }, 1000);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();
