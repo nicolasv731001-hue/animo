@@ -320,10 +320,12 @@
   let tilesOpen = false; const TK = 'animo.tiles.v2';
   const loadT = (tab) => { try { return JSON.parse(localStorage.getItem(TK + '.f.' + tab) || '{}') || {}; } catch (e) { return {}; } };
   const saveT = (tab, m) => { try { localStorage.setItem(TK + '.f.' + tab, JSON.stringify(m)); } catch (e) { /* ignore */ } };
-  const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴▸]\s*$/, '').trim() : '');
+  const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴▸]\s*$/, '').replace(/\s*\(\d+\)\s*$/, '').trim() : '');
   /* Mise en page LIBRE : chaque tuile se place où on veut (x et largeur en % de la page, y et hauteur en px). */
   function tileGrid(root, tiles, tab) {
     if (root._tob) { root._tob.disconnect(); root._tob = null; }
+    const scs = []; { let p = root; while (p) { if (p.scrollTop > 0) scs.push([p, p.scrollTop]); p = p.parentElement; } const se = document.scrollingElement; if (se && se.scrollTop > 0 && !scs.some((x) => x[0] === se)) scs.push([se, se.scrollTop]); }
+    const keepScroll = () => { scs.forEach(([p, y]) => { if (Math.abs(p.scrollTop - y) > 2) p.scrollTop = y; }); };
     const M = loadT(tab), cv = el('div', 'tcanvas' + (tilesOpen ? ' open' : '')), bar = el('div', 'tbar'), warn = el('div', 'twarns');
     const toggleTiles = () => {
       if (tilesOpen) { const w = problems(); if (w.length && !confirm('⚠️ ' + w.length + ' problème(s) :\n\n' + w.join('\n') + '\n\nVerrouiller quand même ?')) return; }
@@ -370,7 +372,7 @@
     };
     tiles.forEach(addTile);
     const pending = all.filter((n) => !n._placed); shelf(pending);
-    fit();
+    fit(); keepScroll(); requestAnimationFrame(keepScroll); setTimeout(keepScroll, 150); setTimeout(keepScroll, 500);
     const ro = new ResizeObserver(() => fit()); all.forEach((n) => ro.observe(n)); root._ro && root._ro.disconnect(); root._ro = ro;
     const ob = new MutationObserver(() => {
       Array.from(root.children).forEach((k) => {

@@ -371,3 +371,4 @@ Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bomb
 - **Enchères** : nombre de lots et temps par lot (déjà là). **Classement des fortunes** : pas de manches (simple affichage).
 - **Durée estimée** : tient compte du nombre de manches et des temps.
 - **Tuiles de l'animateur** : une tuile qui grandit (ex. le programme quand tu ajoutes un jeu) pousse vers le bas celles qui sont en dessous dans sa colonne ; si elle rétrécit, elles remontent. Les positions que tu as placées à la main restent le point de départ.
+- **Tuiles** : la position mémorisée d'une tuile ne dépend plus du nombre affiché dans son titre (« Programme de la soirée (12) ») : ajouter un jeu ne la fait plus sauter tout en bas.
