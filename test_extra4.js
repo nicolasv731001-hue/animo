@@ -308,4 +308,8 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
 /* ---- que mettre après ce jeu ---- */
 { const ea = S.newEvent('AFT'); ea.program = ['quiz', 'imposteur'].map((k) => S.mkItem('game', k)); const Ha = { role: 'host' }; const r = S.hostAction(ea, 'after.suggest', { id: ea.program[0].id }, Ha); assert(r.list && r.list.length === 5 && !r.list.some((x) => x.key === 'quiz'), 'suggestions après un jeu');
   const o = S.hostAction(ea, 'after.add', { id: ea.program[0].id, key: r.list[0].key, kind: r.list[0].kind }, Ha); assert(o.ok && ea.program[1].key === r.list[0].key && ea.program.length === 3, 'ajout juste après'); }
+/* ---- buvette : catégories et sous-catégories ---- */
+{ const eb = S.newEvent('BARC'), Hb = { role: 'host' }; const Ab = (a, d) => S.hostAction(eb, a, d, Hb); const c1 = Ab('bar.cat', { name: 'Boissons' }), c2 = Ab('bar.cat', { name: 'Bières', parent: c1.id }), c3 = Ab('bar.cat', { name: 'X', parent: c2.id });
+  assert(eb.bar.cats.find((c) => c.id === c2.id).parent === c1.id && eb.bar.cats.find((c) => c.id === c3.id).parent === '', 'sous-catégorie sur un seul niveau'); Ab('bar.item', { name: 'Pils', price: 3, cat: c2.id }); Ab('bar.item', { name: 'Bad', price: 1, cat: 'zzz' }); assert(eb.bar.items[0].cat === c2.id && eb.bar.items[1].cat === '', 'article rangé / catégorie inconnue ignorée');
+  Ab('bar.catDel', { id: c2.id }); assert(eb.bar.items[0].cat === c1.id && !eb.bar.cats.some((c) => c.id === c2.id), 'suppression : les articles remontent'); }
 console.log('test_extra4 OK'); process.exit(0);

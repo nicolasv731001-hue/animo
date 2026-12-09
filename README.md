@@ -335,3 +335,6 @@ En haut du Programme : un % de chances de réussite, l'ambiance prévue (courbe 
 
 ### 💡 Que mettre après ce jeu ?
 Chaque ligne du Programme a un bouton « 💡 Après ? » : 5 propositions (contraste d'énergie, changement de style, pause si ça fait longtemps, finale en fin de programme…) avec « ➕ Ajouter après » pour l'insérer juste derrière.
+
+### 📁 Buvette : catégories et sous-catégories
+Onglet Buvette › Carte : « Catégories et sous-catégories » (créer, renommer, supprimer ; une sous-catégorie par catégorie) et un choix de catégorie à la création d'un article ; chaque article peut être déplacé depuis sa carte. La Caisse et le terminal du responsable de la buvette (bar.html) affichent les articles groupés (dossiers repliables dans la Caisse). Ces actions marchent aussi avec l'accès du responsable de la buvette.
