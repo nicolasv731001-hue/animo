@@ -181,3 +181,199 @@ Buvette : 🗑 sur chaque invité de la liste du portefeuille = supprime la pers
 Action ou vérité : réglage « Nombre de tours » (0 = automatique, une carte par tour, 12 maximum ; sinon jusqu'à 200 — les cartes déjà tirées reviennent quand toutes sont passées).
 
 Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, dessin, réflexes, enchères…) ont un réglage « 🔢 Nombre de manches » (0 = tout le contenu). Si tu demandes moins de manches que de questions, les premières sont jouées (ou un tirage au hasard avec « Ordre : mélangé ») ; si tu en demandes plus, le contenu est rejoué en boucle.
+
+## Reconnexion et sauvegardes
+- **Reconnexion** : un invité qui a fermé son navigateur se reconnecte avec le même pseudo + son n° de ticket (champ « Tu reviens ? » du formulaire) et retrouve sa place, ses points et ses jetons.
+- **Sauvegardes avant/après** (onglet Réglages › 💾) : « Sauvegarder maintenant », « Restaurer » en un clic (l'état actuel est sauvegardé avant), sauvegarde automatique toutes les 10 min en direct.
+
+## Copie sur le PC, alertes GitHub, médiathèque du PC
+- **Préparer › Outils & sécurité › 💻 Copie sur mon PC** (Chrome/Edge) : choisis un dossier ; toutes les photos envoyées par les invités y sont copiées (sous-dossiers par type) + `textes-invites.json` (livre d'or, mur, demandes, classement). Le serveur garde les envois tant qu'ils ne sont pas copiés : si la page était fermée, tout est récupéré à la reconnexion. Option « Ne plus mettre sur GitHub » : la photo copiée est supprimée de GitHub.
+- **Alertes GitHub** à 75/80/85/90/95 % (limite par défaut 1000 Mo, réglable avec `GH_LIMIT_MB`), voyant dans le bandeau du haut.
+- **Médiathèque du PC** : un seul dossier du PC pour tout : bouton « 📁 Choisir le dossier du PC » (Préparer › Sécurité › Copie sur mon PC, ou Animations › Médias du PC). Ce que les invités envoient y est enregistré automatiquement ; tout ce qu'il contient (y compris tes propres musiques/photos/vidéos) peut être diffusé. Aucun bouton sur l'écran projeté (même navigateur que la page Écran) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
+- Espace animateur réorganisé : Direct · Préparer · Animations (4 parties) · Buvette (5 parties : caisse & carte, clients, équipe, jetons, clôture) · Après.
+
+## Catalogue regroupé
+Les jeux proches sont regroupés en une seule carte avec choix de la variante (Quiz : 8 thèmes + intrus + avant/après ; Petit bac ; Dessin ; Mime ; Mot interdit ; Karaoké ; Ordre ; Devinette de nombre ; Photos ; Deviner qui ; Réflexes ; Memory ; Duel) : 69 jeux → 43 cartes. Les clés d'origine restent valables (programmes et sauvegardes existants inchangés).
+Sous-onglets : Préparer (Programme, Réglages, Équipes, Outils, Sécurité) · Animations (Jeux, Public, Musique, Accueil, Médias du PC) · Sport (Tournoi, Tableaux, Sondages, Classements, Inscriptions) · Buvette (Caisse, Carte, Clients, Personnel, Jetons, Clôture).
+
+## Soirées à thème prêtes à l'emploi
+À la création d'une soirée, choisis un modèle : Anniversaire adultes, Anniversaire enfants (sans alcool), Mariage, Entreprise / team-building, Années 80-90, Foot / match, Réveillon du Nouvel An, Halloween, Karaoké & blind test, Quiz de bar. Chacun apporte un programme chronométré, des questions et contenus déjà écrits (à adapter), l'heure de début, les équipes, le thème visuel et une carte de buvette avec prix, jetons et stocks. Fichier : `soirees.js`.
+
+## Outils pratiques (lot 1)
+- **Voyant santé** dans le bandeau (🟢/🟠/🔴 : réseau, téléphones, GitHub, copie PC, batterie du PC) ; clic = détail.
+- **↩ Annuler** (bouton ou Ctrl+Z) : annule les 8 dernières actions de l'animateur (jeu suivant, arrêt, points, exclusion…).
+- **Raccourcis** : Espace = étape suivante du jeu · N = jeu suivant · P = pause · S = stop · Ctrl+Z = annuler · ? = aide.
+- **⚡ Messages rapides** (onglet Direct) : un clic envoie « Le bar ferme dans 15 min », « Photo de groupe »… ; liste modifiable.
+- **✅ Checklist avant la soirée** (Préparer › Sécurité) : cases manuelles + vérifications automatiques.
+
+## Lot 2 – Esthétique & ambiance
+Effets d'écran (confettis, feux d'artifice, montée de classement), écran d'attente du lobby, tableau de carte de buvette projeté, sauvegardes automatiques et restauration, copie PC, médiathèque du PC, thèmes visuels.
+
+## Lot 3 – Buvette
+- **Commandes depuis le téléphone** : l'invité commande, le personnel voit le panneau (nouvelle → en préparation → prête → servie ; servie = débit des jetons ; annulation possible).
+- **Happy hour** (Buvette › Carte) : plage horaire, réduction en %, prix spécial par article ou exclusion ; bandeau côté bar et tableau de carte sur l'écran.
+- Carte projetée sur l'écran avec prix et prix happy hour.
+
+## Soirée casino (lot 4a)
+Jeux pilotés par l'animateur (aucune table à gérer), joués avec les **jetons du portefeuille** — jamais convertibles en argent : uniquement contre des lots ou des consommations.
+- **🎰 Roulette** : tu lances la roue sur l'écran (37 cases, rouge/noir/vert) ; les invités misent sur rouge/noir, pair/impair, manque/passe (×2), douzaines (×3) ou un numéro plein (×36). « Rien ne va plus » ferme les mises.
+- **🃏 Blackjack** : chaque invité joue contre la banque sur son téléphone (carte, rester, doubler ; blackjack payé 3 pour 2).
+- **🪙 Pile ou face · 🔼 Plus ou moins · 🎲 Dés** : paris rapides entre deux jeux (tu lances, l'écran montre les mises et le résultat).
+- **🔨 Enchères** : sur les lots de la tombola ou une liste « nom|mise de départ » ; une surenchère de dernière seconde prolonge le chrono ; « Adjugé ! » débite le gagnant.
+- **💰 Classement des fortunes** : les portefeuilles les mieux garnis en direct.
+- **Roue de la fortune** : l'animation « Roue de la chance » existante (cases libres).
+- **Soirée prête à l'emploi « Soirée casino »** (Création d'une soirée) : programme, 30 jetons offerts à l'arrivée, carte de la buvette en jetons, billets de tombola.
+- La mise maximale par pari se règle sur chaque jeu. Caisse : crédite les jetons depuis Buvette › Jetons (ou « crédit pour tous »).
+- Correctif : la sauvegarde manuelle (Préparer › Sécurité) échouait sur un identifiant manquant ; et `test_extra4.js` exécute désormais tous ses blocs.
+
+## QR codes partout
+- Bouton **📱 QR** dans le bandeau du haut : liens et QR de toutes les pages (invités, écran projeté, télécommande tablette, pilotage complet sur téléphone, page publique du tournoi, billetterie, inscriptions des équipes, récap). Clic sur un QR = agrandi, avec copier / ouvrir.
+- Chaque adresse affichée dans l'espace animateur (télécommande, page publique, etc.) a maintenant son petit bouton **📱 QR** à côté.
+
+## Correctifs
+- Les sous-onglets de Préparer (Réglages, Équipes, Outils, Sécurité…) ne réagissaient plus : une variable manquait dans la checklist. Corrigé (tous les sous-onglets testés, aucune erreur).
+- Sport : la 2e ligne d'onglets en double (Tournoi / Tableaux de marque / …) est supprimée ; il ne reste que la barre du haut.
+
+## 👁 Aperçu en direct
+Bouton **👁 Aperçu** dans le bandeau du haut : un panneau flottant (déplaçable, agrandissable avec ⛶, fermable) montre en temps réel **l'écran géant** (le vrai écran, en muet) et **l'écran d'un téléphone invité** (ce que voient les joueurs pendant le jeu ou dans la salle d'attente). Ouvert par défaut ; il ne clignote pas quand l'écran se met à jour.
+
+## Validation avant enregistrement
+Quand un invité envoie une photo pour le mur ou le livre d'or, tu reçois l'alerte (bip + boîte « à valider »). La photo n'est copiée dans le dossier du PC (et le texte dans `textes-invites.json`) **qu'après ta validation** ; refusée, elle n'est jamais copiée. Une fois validée, elle est diffusée sur l'écran (mur, livre d'or) et copiée dans le dossier dans les secondes qui suivent.
+
+## Livre d'or : valider, afficher, diaporama
+- Chaque message (texte et/ou photo) arrive **en attente** : tu le **valides ou le refuses**. Validé, il est enregistré dans le dossier du PC.
+- Ensuite tu décides s'il est **affiché sur l'écran** : bouton « 🙈 Masquer de l'écran / 📺 Afficher sur l'écran » sur chaque message (affiché par défaut une fois validé).
+- **🎞 Diaporama du livre d'or** (Animations › Public / livre d'or) : un message à la fois, en grand, avec **l'auteur (avatar + nom), son texte et sa photo**, qui défile toutes les X secondes (réglable) ; boutons ◀ ▶ pour avancer à la main, ⏹ pour revenir à la liste.
+
+## 📥 Envois des invités (tout passe par la même chaîne)
+Animations › Public › **Envois des invités** : livre d'or, photos du mur et du photomaton, dessins et photos de jeux, dédicaces. Pour chacun : **✔ Valider / ✖ Refuser** (validé = enregistré dans le dossier du PC), puis **📺 Afficher / 🙈 Masquer** sur l'écran. **🎞 Diaporama** avec choix de la source (tout, ou un seul type) : un envoi à la fois, en grand, avec le type, l'avatar et le nom de l'auteur, le texte et la photo ; ◀ ▶ pour avancer à la main.
+
+## Aperçu en direct : les vrais téléphones des joueurs
+Dans le panneau 👁 Aperçu, les **téléphones réels** (en direct, comme les joueurs les voient) des personnes en action s'affichent à côté de l'écran géant : les deux joueurs d'un **duel**, le **dessinateur**, le joueur dont c'est le **tour**. Bouton **📱 Choisir les téléphones** : mode automatique ou sélection manuelle de 1 à 4 invités. Les téléphones d'aperçu sont muets et non cliquables.
+Les dessins et photos faits **dans un jeu** n'ont jamais besoin de validation (seul le contenu libre — livre d'or, mur, dédicaces — passe par ta validation).
+
+## 🔮 Prédictions libres (texte des invités en direct)
+Nouvelle animation **Prédictions libres** (Animations › Jeux) : chaque invité écrit sa prédiction sur son téléphone (« Prédiction de Léa : … ») et elle apparaît **en direct sur l'écran comme un post-it**, avec l'auteur. Réglages : la consigne affichée, le nombre de prédictions par invité (3 par défaut), et « je valide chaque prédiction avant affichage » (désactivé par défaut puisque c'est dans un jeu). Dans la soirée « Réveillon », elle remplace le pronostic à choix.
+- Pendant le jeu, boutons **➖ / ➕** pour changer le nombre de prédictions autorisées par invité (réglable aussi avant, dans les réglages de l'animation).
+
+## 🧩 Animation sur mesure (jeux où les invités écrivent)
+Un moteur générique pour créer tes propres jeux de réponses libres. Dans le programme : ajoute « Animation sur mesure » (ou un des modèles prêts : 📖 Histoire collective, 💬 Mur de mots, ❓ Question ouverte « Je n'ai jamais… », 📸 Défi photo libre, 🔮 Prédictions libres) puis ✏️ pour régler :
+- **Emoji** au choix (ex. 🔮 pour les prédictions) — champ + boutons rapides, valable pour toute animation du programme ;
+- **Consigne**, **libellé du champ** (`Prédiction de {nom} : …`), nombre de réponses par invité, longueur max ;
+- **Type** : `text`, `choice` (un choix par ligne, résultats en barres) ou `photo` ;
+- **Validation** avant affichage (option) et **anonymat** (option) ;
+- **Affichage en direct** : `notes` (post-its), `list`, `story` (histoire collective), `slide` (une réponse à la fois avec l'auteur). Pendant le direct, les boutons de contrôle permettent de changer l'affichage, ➖/➕ le nombre de réponses, valider / tout valider, effacer.
+
+**Formulaire simplifié** : l'écran de configuration des animations « invités » est maintenant guidé — gros boutons pour « Que font les invités ? » (écrire / choisir / photo) et « Comment ça s'affiche ? » (post-its, liste, une par une, histoire), question libre, cases à cocher en français (prénom de l'auteur, validation), et les réglages techniques rangés dans « Options avancées ».
+
+**Emojis** : le sélecteur d'emoji de chaque animation propose maintenant ⭐ Favoris + 17 catégories (fête, visages, cœurs, sport, musique, food, animaux, Noël, mystère & magie, objets, symboles, trophées…), soit ~400 emojis, ou tape le tien.
+
+**Planning** : l'heure de début s'enregistre dès qu'on la change (avant, il fallait cliquer sur Enregistrer, sinon la liste gardait l'ancienne heure) ; « Recaler » devient « Démarrer maintenant » avec confirmation ; la liste affiche le début enregistré et la fin prévue.
+
+**Plusieurs questions + import** : dans l'animation sur mesure (et ses modèles), le champ « Plusieurs questions à la suite » accepte une question par ligne (« Question | choix A | choix B ») ou un import **Excel (.xlsx) / CSV** (colonne A = question, colonnes suivantes = choix ; modèle CSV téléchargeable). En direct : ◀ / ▶ pour passer d'une question à l'autre ; une question avec choix s'affiche en barres, sans choix les invités écrivent.
+
+**Bandeaux** : le texte défilant a un champ « Durée d'un passage (s) » (0 = automatique) ; les sponsors ont un réglage « Logos fixes / Bandeau qui défile en continu » avec la durée d'un tour et le rythme de changement (onglet Préparer → Programme → Sponsors). **Correctif emojis** : les identifiants d'emojis ne repartent plus de zéro quand un jeu démarre (les pluies d'emojis envoyées après un jeu étaient ignorées par l'écran déjà ouvert).
+
+**Aperçu de l'écran** : la carte « Aperçu de l'écran géant » (onglet Direct) affiche maintenant le vrai écran projeté en réduction (jeu, emojis, texte défilant, sponsors), comme l'aperçu flottant. Le message « Clique pour activer le son » n'apparaît plus dans les aperçus.
+
+## ⏰ Planning calculé + moments libres
+- **Durées calculées** : pour chaque jeu à manches (quiz, etc.), Animo calcule la durée = (nombre de questions × temps par question) + (pauses entre questions) + intro/fin, et le détail s'affiche sous chaque ligne (ex. « 15 manches × 20 s + 15 pauses de 10 s ≈ 7 min 46 »). Le bandeau du planning donne **début → fin prévue** et la durée totale. Tu peux forcer une durée à la main (par pas de 0,5 min) ; ↺ remet le calcul automatique.
+- **Pause entre deux manches** : champ réglable dans chaque jeu (soirée automatique), 6 s par défaut.
+- **Moments libres** (🎧 DJ, 💃 danse, 🎤 discours…) : « Ajouter un moment libre » dans le planning (emoji, message, durée). L'écran affiche le message avec un décompte ; en soirée automatique, la suite démarre toute seule à la fin du créneau (+5 min possible en direct).
+
+**Sponsors (logos fixes)** : le logo, le nom et le texte du sponsor s'affichent ensemble (3 sponsors à la fois).
+
+**Précision à la seconde** : plus aucun arrondi dans le planning — horaires affichés en hh:mm:ss (19:00:00 → 19:07:46), durées saisies en minutes:secondes (7:46) ou en minutes ; ↺ remet le calcul automatique.
+
+## Lot « fiabiliser / planning / ambiance » (1re partie)
+- **Retard en direct + ⚖️ Rattraper** : le bandeau du planning affiche le retard à la seconde ; « Rattraper » retire le temps de façon **équilibrée** (au prorata de la durée de chaque pause / moment libre à venir, jamais sous 40 % de la durée prévue) puis, s'il en manque, raccourcit les pauses entre manches des jeux (3 s minimum).
+- **🔔 Alerte avant un moment libre** (réglable, 2 min par défaut) : bandeau orange + bip « Place au DJ dans 1 min 40 s — préviens la personne ! ».
+- **📄 Exporter le déroulé (PDF)** : feuille imprimable minute par minute (début, fin, durée, détail du calcul) à donner au DJ / traiteur / co-animateur (Imprimer → Enregistrer en PDF).
+- **Bataille navale** : chaque équipe **place ses bateaux** sur son téléphone (choisir un bateau, toucher une case, 🔄 pivoter, 🎲 au hasard), **valide**, et la partie démarre quand les deux équipes sont prêtes (ou « Lancer la partie maintenant »). **Taille de grille (4 à 10) et nombre/longueur des bateaux réglables** (ex. 5×5 avec « 3,2,2 »).
+- **🕵️ Missions secrètes** : bouton rapide dans « Animations rapides » — chaque invité reçoit une mission secrète différente (missions par défaut, ou les tiennes dans Outils) et l'écran annonce « Regarde ton téléphone ».
+- **Roue / Tombola / Loto** : formulaires expliqués (format « texte ; points » (le « ; » ou le « | » marchent), ordre des lots…) ; en haut de chaque animation, un bloc **ℹ️ Comment ça marche** ; survol des boutons « Animations rapides » = explication.
+- La carte « Quiz express » (peu utile) a été retirée de l'onglet Programme ; l'import Excel/CSV reste dans chaque jeu.
+
+## Lot « soirée complète » (2e partie)
+- **Séparateur** : partout où l'on écrivait `texte | points` ou `Question | A | B | C`, on peut maintenant utiliser **« ; »** (le `|` marche toujours) — pratique si ton clavier n'a pas la barre verticale.
+- **🧱 Mur de messages modéré**, **📸 Chasse photo avec votes** (1er/2e/3e = points), animations sur mesure (questions libres, histoire collective, prédictions…) : dans « Animations ».
+- **Import Excel/CSV** pour tous les quiz, avec colonne **image** optionnelle.
+- **📊 Statistiques de fin de soirée** (top, équipes, envois, durée totale) + export CSV.
+- **💾 Mes mises en page** (onglet Préparer → Écran projeté) : enregistre la disposition de l'écran, ⭐ « par défaut » pour les nouvelles soirées.
+- **🧒 Mode enfants** (Préparer) : la buvette refuse les articles « interdit aux mineurs » pour tous, « Action ou vérité » et le casino sont ignorés (sautés en soirée automatique).
+- **🆘 Mode secours** (Direct → Animations rapides) : le jeu est **gelé**, écran et téléphones affichent « On revient » (message au choix) avec une musique douce sur l'écran ; **▶️ Reprendre** relance les chronos exactement là où ils étaient.
+- **💝 Cagnotte en jetons** (Préparer → Cagnotte) : coche « Les invités peuvent donner leurs jetons » + valeur d'un jeton en € ; les invités donnent 1/2/5 🪙 directement depuis leur portefeuille, la jauge monte.
+- **🎞️ Souvenir** : à la fin, chaque invité a un **lien personnel** (stats, ses photos du mur/photomaton, podium) et une **vidéo-souvenir** générée sur son téléphone (téléchargeable). L'animateur peut copier tous les liens (Liens & QR → Récap). Page générale : `/souvenir.html?e=CODE`.
+- **Buvette hors ligne** : synchro idempotente testée (aucun double débit, conflits signalés, pas de solde négatif).
+- **🎭 Répétition générale** : `node rehearsal.js 30 https://ton-service.onrender.com login code` simule 30 invités (inscription, quiz, mode secours, photos, dons, fin, souvenirs) et affiche ✅/❌ + latences. Crée puis supprime sa propre soirée.
+- Tuiles du Direct : le bouton **« 🔓 Déplacer / redimensionner les tuiles »** (en haut à droite) est plus visible ; verrouillé par défaut.
+- **Direct moins chargé** : l'onglet « En cours » ne garde que l'essentiel (régie, programme, écran, animations rapides, aperçu, joueurs, pronostics) ; messages, images, sons, emojis, défilement, notifications, karaoké, DJ et alertes sont dans le sous-onglet **📣 Envois & outils**. Et un clic sur un bouton ou une case **ne remonte plus en haut de l'écran** : la page reste où tu étais.
+- **Tuiles** : en mode « 🔓 Déplacer », on peut aussi attraper une tuile **par son titre** (pas seulement la petite pastille ⠿) ; ça marche au doigt sur tablette et jusqu'à 620 px de large.
+- **Barre du haut** : boutons **🤖 Auto : OUI/NON** (soirée automatique, un clic pour basculer) et **🔓 Tuiles** (déverrouiller le déplacement) à côté de « Écran ». Le panneau de contrôle du jeu affiche aussi « Automatique : OUI/Manuel ».
+- **Mini-jeux express** : phrase d'explication en haut de la carte et courte description de chaque type de mini-jeu sous le choix.
+- **Mini-jeux express** : si un jeu est en cours (il masquerait le mini-jeu), on te propose de l'arrêter ; un message confirme le lancement.
+- **😈 Action ou vérité** : bouton rapide dans « Animations rapides » (tirage d'un invité, il choisit Action ou Vérité sur son téléphone, la carte du bon type s'affiche sur l'écran géant).
+
+## 📖 Explication des jeux + manche d'exemple
+- **Avant chaque jeu et mini-jeu**, l'écran géant et les téléphones affichent « 📖 Comment on joue » (règles + comment on marque) avec un compte à rebours. Les textes sont écrits pour tous les jeux, animations et mini-jeux.
+- **Réglage général** : Préparer → « 📖 Explication des jeux » : durée de l'explication (secondes, 0 = aucune), « lancer automatiquement à la fin » (sinon l'animateur appuie sur ▶ Lancer, y compris en mode manuel), nombre de manches d'exemple (0 à 3).
+- **Par jeu** : Programme → ouvrir le jeu → options avancées : « Explication affichée avant le jeu » et « Manches d'exemple » (vide = réglage général).
+- **Pendant l'explication**, les contrôles proposent **+15 s d'explication** et **🧪 Faire un exemple d'abord** (même si rien n'était prévu).
+- **Manche d'exemple** : bandeau « 🧪 EXEMPLE — ça ne compte pas », aucun point (ni individuel, ni d'équipe), n'entre pas dans les stats ; puis écran « Maintenant, on joue pour de vrai ! ». Elle utilise une manche supplémentaire des exemples du jeu (si le jeu n'en a pas d'autre, la dernière manche est rejouée).
+- **Mini-jeux express** : même principe (explication, puis « ▶ Lancer maintenant » / « +15 s »), les réponses sont ignorées pendant l'explication.
+- Le **planning** tient compte de l'explication et des manches d'exemple dans les durées calculées.
+
+### 🎴 Imposteur / Menteur : carte découverte à son tour
+Par défaut, chaque joueur découvre sa carte seulement à son tour (bouton « Découvrir ma carte »), le chrono (réglable, 20 s) démarre à ce moment, il dit son indice à voix haute ; les autres ne voient rien. L'imposteur voit « tu es l'imposteur » + son mot. Bouton animateur « Joueur suivant ». Décochable dans les réglages du jeu.
+Le loup-garou fonctionne pareil : chacun découvre son rôle à son tour (8 s pour le mémoriser), puis la nuit commence.
+
+### 🎲 Quiz : nombre de questions, % de difficulté, sans doublon
+L'animateur fixe le nombre total de questions (ex. 20) et la répartition en % facile/moyen/difficile (ou des nombres précis par niveau). Une question déjà tirée dans un quiz de la soirée n'est pas retirée dans les suivants (sauf si la banque est épuisée). Questions sans niveau : tirage simple du nombre demandé.
+
+### 🔮 Prévision de la soirée (onglet Programme)
+En haut du Programme : un % de chances de réussite, l'ambiance prévue (courbe d'énergie élément par élément) et des conseils (démarrage, fin, jeux calmes d'affilée, pauses, variété, durée, contenu manquant, nombre de joueurs). Avant le début, l'indicateur d'ambiance en direct affiche « Soirée pas encore commencée » au lieu de « énergie 0/100 ». Estimation automatique, pas une garantie.
+
+### 💡 Que mettre après ce jeu ?
+Chaque ligne du Programme a un bouton « 💡 Après ? » : 5 propositions (contraste d'énergie, changement de style, pause si ça fait longtemps, finale en fin de programme…) avec « ➕ Ajouter après » pour l'insérer juste derrière.
+
+### 📁 Buvette : catégories et sous-catégories
+Onglet Buvette › Carte : « Catégories et sous-catégories » (créer, renommer, supprimer ; une sous-catégorie par catégorie) et un choix de catégorie à la création d'un article ; chaque article peut être déplacé depuis sa carte. La Caisse et le terminal du responsable de la buvette (bar.html) affichent les articles groupés (dossiers repliables dans la Caisse). Ces actions marchent aussi avec l'accès du responsable de la buvette.
+
+### 🖨 Imprimer la carte de la buvette
+Buvette › Carte › « Imprimer la carte… » : choix du titre, des prix (€ et/ou jetons), des emojis, 1 à 3 colonnes, et cases à cocher par catégorie, sous-catégorie ou article ; ouvre une page d'impression propre (catégories en titres, prix alignés).
+
+### ✏️ / ↔ Buvette : modifier et glisser les articles
+✏️ sur un article ouvre le formulaire pré-rempli (bouton « Modifier » / « Annuler »). Dans « Catégories et sous-catégories », glisse un article sur une catégorie, une sous-catégorie ou « Sans catégorie » pour le ranger (souris ; pas de glisser-déposer au doigt).
+
+### ☕ Pause à l'endroit voulu
+Chaque ligne du Programme a un bouton « ☕ Pause après » : durée en minutes, message oui/non (texte libre) et musique oui/non (morceau de la bibliothèque), insérée juste après cet élément. Les pauses automatiques (Outils) acceptent aussi plusieurs durées (10, 5, 15).
+
+### 🎧 Piloter VirtualDJ depuis Animo
+Prérequis : VirtualDJ 2023 ou plus récent (licence Pro) avec le plugin **Network Control** (Config › Extensions › Effets › Autres), dont tu notes le port et le mot de passe. Sur le PC de VirtualDJ :
+`node vdj-bridge.js --url https://TON-SITE.onrender.com --event CODE --login nico --code 1234 --vdj-port 80 --vdj-pass MOTDEPASSE`
+Le relais envoie toujours le titre en cours à Animo ET reçoit les ordres d'Animo (toutes les 1,5 s) pour les exécuter dans VirtualDJ. Dans Direct › Musique en cours : ▶ Lecture, ⏸ Pause, ⏹ Stop, ⏭ Suivant (automix_skip) et une commande VDJScript libre ; l'état du relais (🟢/🔴) et les derniers ordres s'affichent. Dans une pause (« ☕ Pause après » ou réglages de la pause) : « VirtualDJ au début / à la fin de la pause » = lancer, pause ou stop automatiquement.
+
+### 💣 La bombe : manches avec mèche mini-maxi
+Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bombe dure un temps aléatoire entre le mini et le maxi de la manche (secondes). Chaque manche = une bombe jusqu'à l'explosion ; le jeu s'arrête après la dernière manche (ou s'il ne reste qu'un joueur). Vide = comportement d'avant (un seul réglage mini/maxi, jusqu'au dernier survivant).
+
+## ⏱ Manches et temps par manche
+
+- **Jeux à manches** (quiz, vote, duel, etc.) : champ « Nombre de manches » + champ **« Temps manche par manche »** (ex. `30, 20, 15` : manche 1 = 30 s, manche 2 = 20 s, les suivantes 15 s ; vide = même temps partout). La durée estimée en tient compte.
+- **Bombe** : une mèche mini‑maxi par manche (`5-90, 10-80, 2-60`).
+- **Mini‑jeux** (qui suis‑je, juste prix, pyramide, sondage) : champ « ⏱ Temps pour répondre » ; compte à rebours sur l'écran et les téléphones, révélation automatique à la fin.
+- **Programme** : les petits ronds ●●○○ après le nom d'un jeu = nombre de manches ; ● coloré = déjà jouée, ○ = à venir.
+- **Prévision de soirée** : barres 🟦 bleu = calme (< 50), 🟨 jaune = moyen (50‑67), 🟧 orange = chaud (≥ 68).
+- **Roue de la chance** : champ « Nombre de tirages » (0 = illimité). L'écran affiche « Tirage 2 / 5 ● ● ○ ○ ○ » (ou « N tirage(s) effectué(s) » sans limite) ; au dernier tirage la roue se bloque. Les ronds du programme se colorent à chaque tirage.
+
+### Manches + temps par manche pour (presque) tout
+- **Tous les jeux** (mot mêlé, chaîne de mots, escape, pendu, memory, bingo musical, loto, karaoké, loup-garou, chaises, morpion, duel, course, imposteur, menteur, réflexe, chrono, tapotage, action ou vérité, time's up) : champs « Nombre de manches » et « ⏱ Temps manche par manche » (`60, 45, 30` : la dernière valeur se répète). Pour les jeux à moteur libre, une manche = la partie recommence (nouveau mot, nouvelle grille…) et les points s'additionnent ; bouton « ⏭ Manche suivante » côté animateur. Imposteur/menteur : le temps règle le débat.
+- **Casinos** (roulette, blackjack, pile ou face, plus ou moins, dés) et **animations participatives** (sur mesure, prédictions libres, histoire, mur de messages) : mêmes champs ; chaque manche est une session chronométrée (s'il y a plusieurs questions, la manche suivante passe à la question suivante).
+- **Enchères** : nombre de lots et temps par lot (déjà là). **Classement des fortunes** : pas de manches (simple affichage).
+- **Durée estimée** : tient compte du nombre de manches et des temps.
+- **Tuiles de l'animateur** : une tuile qui grandit (ex. le programme quand tu ajoutes un jeu) pousse vers le bas celles qui sont en dessous dans sa colonne ; si elle rétrécit, elles remontent. Les positions que tu as placées à la main restent le point de départ.
+- **Tuiles** : la position mémorisée d'une tuile ne dépend plus du nombre affiché dans son titre (« Programme de la soirée (12) ») : ajouter un jeu ne la fait plus sauter tout en bas.
+- **Pause avec diaporama** : dans « ☕ Pause après » (et dans les réglages d'une pause), coche ce qui doit défiler : photos du mur et du photomaton, dessins et photos des jeux (ex. « Dessine et devine »), livre d'or, dédicaces, et le **dossier du diaporama** (images que tu ajoutes toi-même avec « 📁 Ajouter des images »). Rien ne passe deux fois, même d'une pause à l'autre : seules les images pas encore montrées sont prises (« ↺ Revoir aussi ce qui est déjà passé » remet à zéro). La durée par image est calculée : durée de la pause ÷ nombre d'images (3 à 20 s) ; s'il y a trop d'images pour la pause, les premières passent et le reste est gardé pour la pause suivante ; on peut aussi fixer les secondes à la main. Seul ce qui est validé et « sur l'écran » défile. Le diaporama lit les copies gardées par le serveur (pas ton PC).
+- **Un dossier du PC par type d'envoi** (onglet 📋 Préparer › 🛟 Sécurité, carte « 💻 Copie sur mon PC » en bas de page ; raccourci dans la fenêtre « Pause après », Chrome / Edge) : photos, livre d'or, dessins, images de l'animateur, autres. Chaque type peut avoir son propre dossier ; sans dossier propre, il va dans le dossier général, rangé par type. Un dossier peut demander à être ré-autorisé après un redémarrage.
+- **Temps restant de la pause sur le téléphone de l'animateur** : pendant une pause, un bandeau fixe en haut de l'écran (quel que soit l'onglet) affiche « ☕ Pause — il reste 4:32 » ; il passe en orange sous 1 minute (vibration + message) et le titre de l'onglet affiche aussi le décompte. Le bandeau disparaît quand la pause se termine.
+- **Alertes de fin de pause pour l'animateur, même téléphone en veille** : pendant une pause, le bandeau garde l'écran allumé (si le navigateur le permet) et, à 1 minute, 30 s, 15 s, 5 s et à la fin, le téléphone vibre, bipe et annonce à voix haute (« Trente secondes… »). Pour être prévenu **téléphone verrouillé**, appuie une fois sur « 🔔 Activer l'alerte même téléphone verrouillé » (dans le bandeau de pause, ou dans Outils › « Alertes pour toi ») : le serveur envoie alors une notification à chaque seuil. Sur iPhone, ajoute d'abord le site à l'écran d'accueil.
+- **📱 QR « décompte de pause » pour l'animateur** : pendant une pause, le bandeau du haut a un bouton « 📱 QR » (aussi dans la fenêtre « Pause après » et dans Outils › « Alertes de pause sur mon téléphone »). Scanne-le une seule fois avec ton téléphone : la page `pause.html` affiche le décompte de chaque pause en grand (vert, orange à 1 min, rouge à la fin), garde l'écran allumé, bipe / parle / vibre à 1 min, 30 s, 15 s, 5 s et à la fin, et propose « 🔔 Prévenir même téléphone verrouillé » (notification). Le QR contient une clé propre à la soirée ; un mauvais QR est refusé.

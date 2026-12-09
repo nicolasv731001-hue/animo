@@ -215,10 +215,18 @@ R.werewolf = makeFree({
   start(ev, st) {
     const ps = shuffle(online(ev).map((p) => p.id)), n = ps.length, w = Math.max(1, Math.floor(n / 4));
     st.alive = ps.slice(); st.role = {}; ps.forEach((id, i) => { st.role[id] = i < w ? 'wolf' : (i === w && n >= 6 ? 'seer' : 'vill'); });
-    st.night = 0; st.members = ps.slice(); st.sub = 'role'; subTimer(st, 12);
+    st.night = 0; st.members = ps.slice(); st.sub = 'role'; st.turns = st.cfg.turns !== false; st.seen = {};
+    if (st.turns) { st.order = ps.slice(); st.ti = 0; st.rev = false; st.turnAt = now(); st.subEnds = 0; st.subTotal = 1; } else subTimer(st, 12);
   },
   tick(ev, st, t) {
     if (st.sub === 'wait') return false; const due = t >= st.subEnds;
+    if (st.sub === 'role' && st.turns) {
+      const adv = () => { st.ti++; st.rev = false; st.subEnds = 0; st.turnAt = now(); if (st.ti >= st.order.length) toNight(st); };
+      if (st.cfg.__skip) { st.cfg.__skip = false; adv(); return true; }
+      if (st.rev && t >= st.subEnds) { adv(); return true; }
+      if (!st.rev && t - st.turnAt > 30000) { adv(); return true; }
+      return false;
+    }
     if (st.sub === 'role' && due) { toNight(st); return true; }
     if (st.sub === 'night' && (due || wolfDone(st))) { resolveNight(ev, st); return true; }
     if (st.sub === 'dawn' && due) { if (!checkWin(ev, st)) { st.sub = 'day'; subTimer(st, +st.cfg.day || 90); } return true; }
@@ -227,11 +235,20 @@ R.werewolf = makeFree({
     if (st.sub === 'lynch' && due) { if (!checkWin(ev, st)) toNight(st); return true; }
     return false;
   },
-  controls: (ev, st) => (st.sub === 'day' ? [{ a: 'tovote', l: '🗳 Passer au vote', primary: 1 }] : st.sub === 'role' ? [{ a: 'skip', l: '🌙 Lancer la nuit' }] : []),
-  host(ev, st, a) { if (a === 'tovote' && st.sub === 'day') { st.sub = 'vote'; st.votes = {}; subTimer(st, +st.cfg.vote || 30); } else if (a === 'skip' && st.sub === 'role') toNight(st); },
+  controls: (ev, st) => (st.sub === 'day' ? [{ a: 'tovote', l: '🗳 Passer au vote', primary: 1 }] : st.sub === 'role' ? (st.turns ? [{ a: 'skipturn', l: '⏭ Joueur suivant', primary: 1 }] : []).concat([{ a: 'skip', l: '🌙 Lancer la nuit' }]) : []),
+  host(ev, st, a) { if (a === 'skipturn' && st.sub === 'role' && st.turns) st.cfg.__skip = true; else if (a === 'tovote' && st.sub === 'day') { st.sub = 'vote'; st.votes = {}; subTimer(st, +st.cfg.vote || 30); } else if (a === 'skip' && st.sub === 'role') toNight(st); },
   play(ev, st, role, pid) {
     const r = st.role[pid], alive = st.alive.includes(pid), bl = [], aliveChips = { t: 'chips', items: st.alive.map((id) => ({ label: pav(ev, id) + ' ' + pname(ev, id) })) };
     const T = { role: '🎭 Découvrez votre rôle', night: '🌙 La nuit tombe…', dawn: '🌅 Le jour se lève', day: '☀️ Débat du village', vote: '🗳 Vote du village', lynch: '⚖️ Le village a tranché' }[st.sub];
+    if (st.turns && st.sub === 'role') {
+      const cur = st.order[Math.min(st.ti, st.order.length - 1)], me = role === 'player' && pid === cur, RL0 = { wolf: '🐺 Loup-garou', seer: '🔮 Voyante', vill: '🧑‍🌾 Villageois' };
+      bl.push({ t: 'title', text: '🎭 Rôle de ' + pname(ev, cur) + ' (' + Math.min(st.ti + 1, st.order.length) + '/' + st.order.length + ')' });
+      if (me && !st.rev) bl.push({ t: 'big', text: '🎴' }, { t: 'text', text: 'À toi ! Les autres ne voient rien. Découvre ton rôle, tu le mémorises, puis il se cache.' }, { t: 'btns', send: 'flip', items: [{ id: '1', label: '👁 Découvrir mon rôle' }] });
+      else if (me) { const rr = st.role[pid]; bl.push(secLeft(st), { t: 'secret', title: 'Ton rôle', text: RL0[rr], sub: rr === 'wolf' ? 'Loups : ' + names(ev, Object.keys(st.role).filter((k) => st.role[k] === 'wolf')) : '' }, { t: 'btns', send: 'done', items: [{ id: '1', label: '✅ J\'ai mémorisé' }] }); }
+      else bl.push({ t: 'big', text: st.rev ? '🤫' : '🎴' }, { t: 'note', text: pname(ev, cur) + (st.rev ? ' découvre son rôle…' : ' va découvrir son rôle…') }, ...(role === 'player' && st.seen[pid] ? [{ t: 'text', text: 'Tu connais ton rôle. Chut ! 🤐' }] : []));
+      bl.push({ t: 'chips', items: st.order.map((id, i) => ({ label: (i < st.ti ? '✅ ' : i === st.ti ? '🎤 ' : '') + pname(ev, id) })) });
+      return bl;
+    }
     bl.push({ t: 'title', text: T }, secLeft(st));
     if (st.msg && (st.sub === 'dawn' || st.sub === 'lynch')) bl.push({ t: 'text', text: st.msg });
     if (role === 'player' && r) {
@@ -249,6 +266,7 @@ R.werewolf = makeFree({
     return bl;
   },
   act(ev, st, pid, a, d) {
+    if (st.turns && st.sub === 'role') { if (pid !== st.order[st.ti]) return; if (a === 'flip' && !st.rev) { st.rev = true; st.seen[pid] = 1; subTimer(st, Math.max(3, +st.cfg.turnSecs || 8)); } else if (a === 'done' && st.rev) st.subEnds = now(); return; }
     if (!st.alive.includes(pid)) return;
     if (a === 'wolf' && st.sub === 'night' && st.role[pid] === 'wolf' && st.alive.includes(d.id) && st.role[d.id] !== 'wolf') st.wv[pid] = { id: d.id };
     else if (a === 'seer' && st.sub === 'night' && st.role[pid] === 'seer' && !st.seerSeen && st.alive.includes(d.id)) st.seerSeen = { id: d.id, role: st.role[d.id] };
@@ -318,11 +336,12 @@ function resolveChairs(ev, st) {
 
 // ============ LA BOMBE ============
 R.bomb = makeFree({
+  ownRounds: () => true,
   init(ev, st) { st.alive = []; st.out = []; st.sub = 'wait'; },
-  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; newBomb(st); },
+  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; st.mi = 0; st.fz = parseFuses(st.cfg.fuses); newBomb(st); },
   tick(ev, st, t) {
     if (st.sub === 'live' && t >= st.boom) { const h = st.holder; st.alive = st.alive.filter((x) => x !== h); st.out.push(h); st.sub = 'boom'; st.msg = '💥 BOUM ! ' + pname(ev, h) + ' est éliminé(e) !'; st.until = t + 3500; fx(ev, 'buzzer'); return true; }
-    if (st.sub === 'boom' && t >= st.until) { if (st.alive.length <= 1) R.bomb._finish(ev, st); else newBomb(st); return true; }
+    if (st.sub === 'boom' && t >= st.until) { if (st.alive.length <= 1 || (st.fz.length && st.mi >= st.fz.length)) R.bomb._finish(ev, st); else newBomb(st); return true; }
     return false;
   },
   finish(ev, st) { const pts = +st.cfg.pts || 25, order = st.alive.concat(st.out.slice().reverse()); order.slice(0, 3).forEach((id, i) => award(ev, st, id, placePts(pts, i), 'bombe')); },
@@ -330,7 +349,7 @@ R.bomb = makeFree({
     const bl = [];
     if (st.sub === 'boom') bl.push({ t: 'big', text: '💥' }, { t: 'title', text: st.msg });
     else {
-      bl.push({ t: 'big', text: '💣' }, { t: 'title', text: pname(ev, st.holder) + ' tient la bombe !' });
+      bl.push({ t: 'big', text: '💣' }, { t: 'title', text: pname(ev, st.holder) + ' tient la bombe !' }); if (st.fz.length) bl.push({ t: 'note', text: 'Manche ' + st.mi + ' / ' + st.fz.length });
       if (role === 'player' && pid === st.holder) bl.push({ t: 'pick', title: '🔥 Passe-la VITE à…', send: 'pass', players: st.alive.filter((id) => id !== pid && id !== st.last).map((id) => ({ id, name: pname(ev, id), av: pav(ev, id) })) });
       else if (role === 'player') bl.push({ t: 'note', text: st.alive.includes(pid) ? 'Ne la garde pas ! 😬' : 'Tu es éliminé(e)' });
     }
@@ -340,7 +359,9 @@ R.bomb = makeFree({
   act(ev, st, pid, a, d) { if (a === 'pass' && st.sub === 'live' && pid === st.holder && d.id !== pid && d.id !== st.last && st.alive.includes(d.id)) { st.last = pid; st.holder = d.id; fx(ev, 'whoosh'); } },
   info: (ev, st) => ({ n: (st.alive || []).length, who: [] })
 });
-function newBomb(st) { st.sub = 'live'; st.holder = pick(st.alive); st.last = null; st.boom = now() + ((+st.cfg.fuseMin || 15) + rnd(Math.max(1, (+st.cfg.fuseMax || 40) - (+st.cfg.fuseMin || 15)))) * 1000; }
+/* « 5-90, 10-80, 2-60 » : une manche par couple mini-maxi (secondes) ; la manche = une bombe, jusqu'à l'explosion */
+function parseFuses(s) { return String(s || '').split(/[,;\n]+/).map((x) => x.match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|à|a|\/)\s*(\d+(?:[.,]\d+)?)/)).filter(Boolean).map((m) => { const a = Math.max(1, +String(m[1]).replace(',', '.')), b = Math.max(1, +String(m[2]).replace(',', '.')); return { min: Math.min(a, b), max: Math.max(a, b) }; }).slice(0, 30); }
+function newBomb(st) { st.sub = 'live'; st.holder = pick(st.alive); st.last = null; const f = (st.fz || [])[st.mi || 0], mn = f ? f.min : (+st.cfg.fuseMin || 15), mx = f ? f.max : (+st.cfg.fuseMax || 40); st.mi = (st.mi || 0) + 1; st.boom = now() + (mn + Math.random() * Math.max(0, mx - mn)) * 1000; }
 
 // ============ ESCAPE GAME ============
 function unitKey(ev, st, pid) { const p = ev.players[pid]; return st.cfg.teams && teamCount(ev) > 0 && p.team != null ? 't' + p.team : 'p' + pid; }
@@ -389,7 +410,7 @@ function anim(h) {
   }));
   return f;
 }
-const parseSegs = (arr) => (arr || []).map((s) => { const m = String(s).split('|'); return { label: m[0].trim(), pts: parseInt(m[1], 10) || 0 }; }).filter((s) => s.label);
+const parseSegs = (arr) => (arr || []).map((s) => { const m = String(s).split(/[|;]/); return { label: m[0].trim(), pts: parseInt(m[1], 10) || 0 }; }).filter((s) => s.label);
 
 R['anim:wheel'] = anim({
   init(ev, st) { st.segs = parseSegs(st.cfg.segs); st.spin = null; st.shown = true; st.n = 0; retarget(ev, st); },
@@ -398,13 +419,16 @@ R['anim:wheel'] = anim({
   },
   controls: (ev, st) => [{ a: 'spin', l: '🎡 Tourner la roue !', primary: 1 }].concat(st.cfg.target === 'random' ? [{ a: 'retarget', l: '🎲 Autre invité' }] : []),
   host(ev, st, a) {
-    if (a === 'spin' && st.shown && st.segs.length) { st.n++; st.spin = { id: st.n, idx: rnd(st.segs.length), startedAt: now(), dur: 5500, who: st.next }; st.shown = false; fx(ev, 'drum'); }
+    if (a === 'spin' && st.shown && st.segs.length && !(+st.cfg.nSpins > 0 && st.n >= +st.cfg.nSpins)) { st.n++; st.spin = { id: st.n, idx: rnd(st.segs.length), startedAt: now(), dur: 5500, who: st.next }; st.shown = false; fx(ev, 'drum'); }
     else if (a === 'retarget' && st.shown) retarget(ev, st);
   },
   play(ev, st) {
+    const lim = +st.cfg.nSpins > 0 ? +st.cfg.nSpins : 0, done = st.n - (st.shown ? 0 : 1);
     const bl = [{ t: 'wheel', segs: st.segs.map((s) => s.label), spin: st.spin ? { id: st.spin.id, idx: st.spin.idx, startedAt: st.spin.startedAt, dur: st.spin.dur } : null }];
     if (st.spin && st.shown) { const sg = st.segs[st.spin.idx]; bl.push({ t: 'title', text: '🎯 ' + sg.label, sub: st.spin.who ? pname(ev, st.spin.who) + (sg.pts ? ' ' + (sg.pts > 0 ? '+' : '') + sg.pts + ' pts' : '') : '' }); }
+    else if (lim && st.n >= lim) bl.push({ t: 'title', text: '🏁 Tous les tirages sont faits' });
     else if (st.next) bl.push({ t: 'title', text: 'C\'est à ' + pav(ev, st.next) + ' ' + pname(ev, st.next) + ' de tourner !' });
+    bl.push({ t: 'note', text: '🎡 ' + (lim ? 'Tirage ' + Math.min(st.n, lim) + ' / ' + lim + ' · ' + '●'.repeat(Math.max(0, done)) + '○'.repeat(Math.max(0, lim - done)) : st.n + ' tirage(s) effectué(s)') });
     return bl;
   }
 });
@@ -463,12 +487,32 @@ function galleryItems(ev) {
   return out.slice(-80);
 }
 
+/* pause avec diaporama : jamais deux fois la même image (même d'une pause à l'autre), durée par image calculée d'après la durée de la pause et le nombre d'images */
+function brkQueue(ev, st) {
+  const c = st.cfg, src = []; ['wall', 'gal', 'gb', 'ded', 'lib'].forEach((k) => { if (c['slide' + k[0].toUpperCase() + k.slice(1)] || String(c.slides || '').split(',').includes(k) || c.slides === 'all') src.push(k); });
+  if (!src.length) return { q: [], per: 0 };
+  let E; try { E = require('./extras3'); } catch (x) { return { q: [], per: 0 }; }
+  const seen = ev.slideSeen || (ev.slideSeen = {}), mine = new Set(); let list = E.envShown(ev, 'all').filter((i) => src.includes(i.s) && (i.img || i.text) && !seen[i.s + ':' + i.id] && !mine.has(i.s + ':' + i.id) && mine.add(i.s + ':' + i.id));
+  const D = Math.max(5, +c.time || 60), fixed = Math.round(+c.slideSecs || 0), n = list.length; if (!n) return { q: [], per: 0 };
+  let per = fixed >= 3 ? Math.min(60, fixed) : Math.max(3, Math.min(20, Math.floor(D / n))); const cap = Math.max(1, Math.floor(D / per)); list = list.slice(0, cap); if (!(fixed >= 3)) per = Math.max(3, Math.min(20, Math.floor(D / list.length)));
+  list.forEach((i) => { seen[i.s + ':' + i.id] = 1; });
+  return { q: list.map((i) => ({ src: i.img ? '/m/' + i.img : '', title: ((i.av || '') + ' ' + (i.name || '')).trim(), sub: i.text || '' })), per };
+}
 R['anim:break'] = anim({
+  bigTimer: true,
+  init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; st.idx = 0; const b = brkQueue(ev, st); st.sq = b.q; st.per = b.per; st.nextAt = now() + (b.per || 8) * 1000; },
+  duration: (st) => +st.cfg.time,
+  tick(ev, st, t) { if (st.sq && st.idx < st.sq.length && t >= st.nextAt) { st.idx++; st.nextAt = t + st.per * 1000; return true; } return false; },
+  controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
+  play: (ev, st, role) => (() => { if (!st.sq || st.idx >= st.sq.length) return null; return [{ t: 'slides', items: [st.sq[st.idx]], secs: st.per, key: 'b' + st.idx }, { t: 'note', text: 'Image ' + (st.idx + 1) + ' / ' + st.sq.length }].concat(st.cfg.noMsg ? [] : [{ t: 'note', text: (st.cfg.text || 'Pause !') + ' — on reprend dans…' }], st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : []); })() || (st.cfg.noMsg ? [{ t: 'big', text: '🍽️' }] : [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }]).concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
+});
+
+R['anim:slot'] = anim({
   bigTimer: true,
   init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; },
   duration: (st) => +st.cfg.time,
   controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
-  play: (ev, st, role) => [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }].concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
+  play: (ev, st, role) => [{ t: 'big', text: st.emoji || '🎧' }, { t: 'title', text: st.cfg.text || st.name || 'Moment libre' }].concat(st.cfg.sub ? [{ t: 'note', text: st.cfg.sub }] : [])
 });
 
 R['anim:daily'] = anim({

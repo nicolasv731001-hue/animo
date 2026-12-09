@@ -127,7 +127,7 @@ const R = makeRounds({
     if (c.length < 2) { st.duel = null; return; }
     const s = shuffle(c); st.pair = [s[0].id, s[1].id]; st.used[s[0].id] = st.used[s[1].id] = 1;
     st.duel = create(ev, rd.kind || 'pfc', st.pair[0], st.pair[1], true); st.cfg.time = st.cfg.time || 120;
-    st.endsAt = now() + 120000; st.total = 120;
+    { const T = require('./lib').roundTime(st) || 120; st.endsAt = now() + T * 1000; st.total = T; }
   },
   tick(ev, st) { if (st.duel && st.duel.over && st.endsAt > now() + 300) { st.endsAt = now() + 300; return true; } return false; },
   controls: () => [{ a: 'redo', l: '🎲 Autres joueurs' }],
@@ -147,7 +147,7 @@ const R = makeRounds({
 });
 R._startRoundKeep = function (ev, st, rd) {
   const c = online(ev); if (c.length < 2) return; const s = shuffle(c);
-  st.duel = create(ev, rd.kind || 'pfc', s[0].id, s[1].id, true); st.endsAt = now() + 120000; st.total = 120;
+  st.duel = create(ev, rd.kind || 'pfc', s[0].id, s[1].id, true); { const T = require('./lib').roundTime(st) || 120; st.endsAt = now() + T * 1000; st.total = T; }
 };
 
 module.exports = { create, act, blocks, corner, cornerAct, cornerBlocks, cornerTick, engine: R };
