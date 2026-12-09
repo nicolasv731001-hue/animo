@@ -523,23 +523,47 @@ E.imposter = makeRounds({
     const ps = online(ev).map((p) => p.id); st.members = shuffle(ps); const k = st.cfg.imps || (ps.length > 8 ? 2 : 1);
     st.imps = st.members.slice(0, Math.min(k, Math.max(1, ps.length - 1)));
     st.words = {}; ps.forEach((id) => { st.words[id] = st.imps.includes(id) ? (st.cfg.liar ? null : (rd.b || '???')) : rd.a; });
-    st.sub = 'clue'; st.clues = {}; st.votes = {}; const t = +st.cfg.clue || 40; st.total = t; st.endsAt = now() + t * 1000;
+    st.sub = 'clue'; st.clues = {}; st.votes = {}; st.seen = {};
+    st.turns = st.cfg.turns !== false;
+    if (st.turns) { st.order = shuffle(st.members.slice()); st.ti = 0; st.rev = false; st.turnAt = now(); st.endsAt = 0; st.total = 0; return; }
+    const t = +st.cfg.clue || 40; st.total = t; st.endsAt = now() + t * 1000;
   },
+  hold: (ev, st) => !!(st.turns && st.sub === 'clue'),
   tick(ev, st, t) {
+    if (st.turns && st.sub === 'clue') {
+      const adv = () => { st.ti++; st.rev = false; st.endsAt = 0; st.total = 0; st.turnAt = now(); if (st.ti >= st.order.length) toSub(st, 'talk', +st.cfg.talk || 90); };
+      if (st.rev && st.endsAt && t >= st.endsAt) { adv(); return true; }
+      if (!st.rev && t - st.turnAt > 30000) { adv(); return true; } /* joueur absent : on passe */
+      if (st.cfg.__skip) { st.cfg.__skip = false; adv(); return true; }
+      return false;
+    }
     if (st.sub === 'clue' && (t >= st.endsAt || (t - st.startedAt > 2000 && Object.keys(st.clues).length >= st.members.length))) { toSub(st, 'talk', +st.cfg.talk || 90); return true; }
     if (st.sub === 'talk' && t >= st.endsAt) { toSub(st, 'vote', +st.cfg.vote || 30); return true; }
     if (st.sub === 'vote' && t - st.startedAt > 2000 && Object.keys(st.votes).length >= st.members.length) { st.endsAt = t; return true; }
     return false;
   },
-  controls: (ev, st) => (st.sub === 'clue' ? [{ a: 'sub', l: '⏭ Passer au débat' }] : st.sub === 'talk' ? [{ a: 'sub', l: '🗳 Passer au vote', primary: 1 }] : []),
-  host(ev, st, a) { if (a === 'sub') { if (st.sub === 'clue') toSub(st, 'talk', +st.cfg.talk || 90); else if (st.sub === 'talk') toSub(st, 'vote', +st.cfg.vote || 30); } },
+  controls: (ev, st) => (st.sub === 'clue' ? (st.turns ? [{ a: 'skipturn', l: '⏭ Joueur suivant', primary: 1 }] : []).concat([{ a: 'sub', l: '⏭ Passer au débat' }]) : st.sub === 'talk' ? [{ a: 'sub', l: '🗳 Passer au vote', primary: 1 }] : []),
+  host(ev, st, a) { if (a === 'skipturn' && st.turns && st.sub === 'clue') { st.cfg.__skip = true; return; } if (a === 'sub') { if (st.sub === 'clue') toSub(st, 'talk', +st.cfg.talk || 90); else if (st.sub === 'talk') toSub(st, 'vote', +st.cfg.vote || 30); } },
   play(ev, st, rd, role, pid) {
     const bl = [], cl = st.members.filter((id) => st.clues[id]).map((id) => ({ label: pname(ev, id) + ' : ' + st.clues[id] }));
-    const title = { clue: '✍️ Donne UN mot en indice', talk: '🗣 Débattez ! Qui est l\'imposteur ?', vote: '🗳 Vote pour le suspect' }[st.sub];
+    const title = { clue: st.turns ? '🎭 Tour de ' + pname(ev, st.order[Math.min(st.ti, st.order.length - 1)]) + ' (' + Math.min(st.ti + 1, st.order.length) + '/' + st.order.length + ')' : '✍️ Donne UN mot en indice', talk: '🗣 Débattez ! Qui est l\'imposteur ?', vote: '🗳 Vote pour le suspect' }[st.sub];
     bl.push({ t: 'q', text: title });
+    if (st.turns && st.sub === 'clue') {
+      const cur = st.order[st.ti], me = role === 'player' && pid === cur, w = st.words[cur], mine = st.words[pid];
+      if (me) {
+        if (!st.rev) bl.push({ t: 'big', text: '🎴' }, { t: 'text', text: 'C\'est ton tour ! Les autres ne voient rien. Découvre ta carte : ton chrono démarre.' }, { t: 'btns', title: '', send: 'flip', items: [{ id: '1', label: '👁 Découvrir ma carte' }] });
+        else bl.push({ t: 'secret', title: 'Ta carte', text: w === null ? 'Tu es l\'imposteur ! Aucun mot : bluffe 😈' : (st.imps.includes(cur) ? '🥸 TU ES L\'IMPOSTEUR !\nTon mot : ' + (w || '???') : w), sub: 'Dis ton indice à voix haute avant la fin du chrono' }, { t: 'btns', title: '', send: 'done', items: [{ id: '1', label: '✅ J\'ai donné mon indice' }] });
+      } else {
+        bl.push({ t: 'big', text: st.rev ? '🗣' : '🎴' }, { t: 'note', text: st.rev ? pname(ev, cur) + ' donne son indice à voix haute…' : pname(ev, cur) + ' va découvrir sa carte…' });
+        if (role === 'player' && st.words[pid] !== undefined) { const before = st.order.indexOf(pid) - st.ti; if (before > 0) bl.push({ t: 'text', text: 'Ta carte sera dévoilée à ton tour (' + before + ' joueur' + (before > 1 ? 's' : '') + ' avant toi).' }); else if (st.seen[pid]) bl.push({ t: 'text', text: 'Ton indice est donné. Écoute bien les autres !' }); }
+      }
+      bl.push({ t: 'chips', items: st.order.map((id, i) => ({ label: (i < st.ti ? '✅ ' : i === st.ti ? '🎤 ' : '') + pname(ev, id), cls: i < st.ti ? 'ok' : '' })) });
+      return bl;
+    }
     if (role === 'player') {
       const w = st.words[pid];
       if (w === undefined) bl.push({ t: 'note', text: 'Tu observes cette manche 👀' });
+      else if (st.turns && !st.seen[pid]) bl.push({ t: 'note', text: 'Tu n\'as pas découvert ta carte (tour passé).' });
       else bl.push({ t: 'secret', title: 'Ton mot secret', text: w === null ? 'Aucun mot ! Bluffe 😈' : w, sub: st.cfg.liar && w === null ? 'Tu es le menteur : fais semblant de connaître le thème' : '' });
       if (st.sub === 'clue' && w !== undefined) { bl.push({ t: 'input', kind: 'text', ph: 'Ton indice (1 mot)', send: 'clue', sent: !!st.clues[pid], btn: 'Envoyer', keep: 'ic' + st.r }); }
       if (st.sub === 'vote' && w !== undefined) bl.push({ t: 'pick', title: 'Qui est l\'imposteur ?', players: st.members.filter((id) => id !== pid).map((id) => ({ id, name: pname(ev, id), av: pav(ev, id) })), send: 'vote', sel: (st.votes[pid] || {}).id });
@@ -554,6 +578,12 @@ E.imposter = makeRounds({
       { t: 'bars', title: 'Votes', rows: Object.entries(r.counts || {}).sort((a, b) => b[1] - a[1]).map(([id, n], i) => ({ label: pname(ev, id), val: n, max: Math.max(...Object.values(r.counts)), hot: st.imps.includes(id) })) }].concat(role === 'player' ? [mineFb(st, pid)] : []);
   },
   act(ev, st, pid, a, d) {
+    if (st.turns && st.sub === 'clue') {
+      if (pid !== st.order[st.ti]) return;
+      if (a === 'flip' && !st.rev) { st.rev = true; st.seen[pid] = 1; const secs = Math.max(5, +st.cfg.turnSecs || 20); st.total = secs; st.endsAt = now() + secs * 1000; }
+      else if (a === 'done' && st.rev) { st.endsAt = now(); }
+      return;
+    }
     if (a === 'clue' && st.sub === 'clue' && st.words[pid] !== undefined) { const w = String(d.text || '').trim().split(/\s+/)[0].slice(0, 24); if (w && !st.clues[pid]) st.clues[pid] = w; }
     else if (a === 'vote' && st.sub === 'vote' && st.words[pid] !== undefined && d.id !== pid && st.members.includes(d.id)) st.votes[pid] = { id: d.id };
   },

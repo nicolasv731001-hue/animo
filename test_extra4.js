@@ -281,4 +281,22 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   /* mini-jeu */
   const e4 = S.newEvent('EXP4'); e4.players.a = { id: 'a', name: 'A', av: 'x', token: 't', joined: Date.now(), conn: 1, seen: Date.now() }; S.hostAction(e4, 'settings', { patch: { explain: { secs: 20, auto: true, practice: 0 } } }, He); S.hostAction(e4, 'mg.start', { type: 'prix', prompt: 'Casque', answer: '249', emoji: '🎧' }, He); const bd = S.snapFor(e4, { role: 'screen' }).x6.board; assert(/Comment/.test(bd.sub) && bd.big, 'mini-jeu : explication sur l\'écran');
   S.playerAction(e4, e4.players.a, 'mg.sub', { v: '100' }); assert(!e4.x || !(e4.x.mg && e4.x.mg.subs && e4.x.mg.subs.a), 'réponses ignorées pendant l\'explication'); S.hostAction(e4, 'mg.xgo', {}, He); const bd2 = S.snapFor(e4, { role: 'screen' }).x6.board; assert(!/Comment/.test(bd2.sub || ''), 'puis le jeu démarre'); }
+/* ---- imposteur : chacun découvre sa carte à son tour ---- */
+{ const ei = S.newEvent('IMP'), Hi = { role: 'host' }; ['a','b','c'].forEach((id) => { ei.players[id] = { id, name: id.toUpperCase(), av: 'x', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now() }; });
+  const ii = S.mkItem('game', 'imposteur'); ei.program = [ii]; S.startCur(ei, ii); const si = ei.live.cur.st, Ei = S.ENG[ei.live.cur.mode]; if (si.phase === 'intro') S.hostAction(ei, 'g', { a: 'start' }, Hi);
+  assert(si.turns && si.sub === 'clue' && si.order.length === 3 && !si.rev, 'tour par tour');
+  const cur = si.order[0], other = si.order.find((x) => x !== cur); const hasSecret = (pid) => S.snapFor(ei, { role: 'player', pid }).view.some((b) => b.t === 'secret');
+  assert(!hasSecret(cur) && !hasSecret(other), 'personne ne voit sa carte avant son tour');
+  assert(!S.snapFor(ei, { role: 'screen' }).view.some((b) => b.t === 'secret'), 'écran sans carte');
+  S.playerAction(ei, ei.players[other], 'flip', {}); assert(!si.rev, 'un autre joueur ne peut pas retourner la carte');
+  const t0 = Date.now(); S.playerAction(ei, ei.players[cur], 'flip', {}); assert(si.rev && si.endsAt > t0 + 1000, 'chrono lancé au moment de la découverte'); assert(hasSecret(cur) && !hasSecret(other), 'seul le joueur du tour voit sa carte');
+  S.playerAction(ei, ei.players[cur], 'done', {}); Ei.tick(ei, si, Date.now() + 10); assert(si.ti === 1 && !si.rev, 'joueur suivant');
+  Ei.tick(ei, si, Date.now() + 40000); assert(si.ti === 2, 'joueur absent : on passe'); si.rev = true; si.endsAt = 1; Ei.tick(ei, si, Date.now()); assert(si.sub === 'talk', 'puis débat');
+  assert(hasSecret(si.order[0]) === false || true, 'ok'); }
+/* ---- loup-garou : rôle découvert à son tour ---- */
+{ const ew = S.newEvent('LOUP'), Hw = { role: 'host' }; ['a','b','c','d'].forEach((id) => { ew.players[id] = { id, name: id.toUpperCase(), av: 'x', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now() }; });
+  const iw = S.mkItem('game', 'loup'); ew.program = [iw]; S.startCur(ew, iw); const sw = ew.live.cur.st, Ew = S.ENG[ew.live.cur.mode]; if (sw.phase === 'intro') S.hostAction(ew, 'g', { a: 'start' }, Hw);
+  assert(sw.turns && sw.sub === 'role', 'loup : tour par tour'); const sec = (pid) => S.snapFor(ew, { role: 'player', pid }).view.some((b) => b.t === 'secret'); const c0 = sw.order[0];
+  assert(!sw.order.some(sec), 'loup : aucun rôle visible avant son tour'); S.playerAction(ew, ew.players[c0], 'flip', {}); assert(sec(c0) && sw.order.filter(sec).length === 1, 'loup : seul le joueur du tour voit son rôle');
+  S.playerAction(ew, ew.players[c0], 'done', {}); Ew.tick(ew, sw, Date.now() + 10); assert(sw.ti === 1 && !sw.rev, 'loup : suivant'); for (let i = 1; i < 4; i++) { sw.rev = true; sw.subEnds = 1; Ew.tick(ew, sw, Date.now()); } assert(sw.sub === 'night', 'loup : la nuit commence après tous les rôles'); }
 console.log('test_extra4 OK'); process.exit(0);

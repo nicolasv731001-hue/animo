@@ -348,7 +348,7 @@
     sample: [{ word: 'Pizza', forbid: lines('fromage|Italie|pâte') }, { word: 'Plage', forbid: lines('sable|mer|soleil') }, { word: 'Anniversaire', forbid: lines('gâteau|bougie|cadeau') }]
   });
   g('imposteur', 'L\'imposteur', '🥸', 'fun', 3, 'imposter', 'Tout le monde reçoit un mot… sauf l\'imposteur qui a un mot proche. Donne un indice, débusque-le !', {
-    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 },
+    schema: 'pair', cfgf: [{ k: 'turns', l: 'Chacun découvre sa carte à son tour (les autres ne voient rien) — sinon tout le monde en même temps', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps par joueur pour donner son indice à voix haute (s)', t: 'num', d: 20 }, { k: 'clue', l: 'Temps pour les indices (s) — si « à son tour » est décoché', t: 'num', d: 40, adv: true }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { turns: true, turnSecs: 20, clue: 40, talk: 90, vote: 30, pts: 15 },
     sample: [{ a: 'Chat', b: 'Chien' }, { a: 'Café', b: 'Thé' }, { a: 'Plage', b: 'Piscine' }]
   });
   g('tapotage', 'Course de tapotage', '👆', 'fun', 2, 'reflex', 'Tape sur ton écran le plus vite possible pendant le temps imparti !', {
@@ -368,7 +368,7 @@
     sample: [{ q: 'Trouve le nombre entre 1 et 100', answer: 42 }, { q: 'Trouve le nombre entre 1 et 1000', answer: 777 }]
   });
   g('loup', 'Loup-garou express', '🐺', 'fun', 4, 'werewolf', 'Version express : les loups dévorent la nuit, le village débat et vote le jour. Rôles secrets sur téléphone.', {
-    schema: 'none', cfgf: [{ k: 'night', l: 'Durée de la nuit (s)', t: 'num', d: 25 }, { k: 'day', l: 'Durée du débat (s)', t: 'num', d: 90 }, PTS(20)], cfg: { night: 25, day: 90, vote: 30, pts: 20 }
+    schema: 'none', cfgf: [{ k: 'turns', l: 'Chacun découvre son rôle à son tour (les autres ne voient rien)', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps pour mémoriser son rôle (s)', t: 'num', d: 8 }, { k: 'night', l: 'Durée de la nuit (s)', t: 'num', d: 25 }, { k: 'day', l: 'Durée du débat (s)', t: 'num', d: 90 }, PTS(20)], cfg: { turns: true, turnSecs: 8, night: 25, day: 90, vote: 30, pts: 20 }
   });
   g('mensonge', 'Mensonge ou vérité', '🤥', 'fun', 3, 'vote', 'Un invité raconte une histoire. Vraie ou inventée ? Le public vote, l\'invité dévoile la vérité.', {
     schema: 'prompt', cfgf: [TIME(30), PTS(10)], cfg: { time: 30, pts: 10 }, fixed: { scoring: 'truth', opts: ['Vérité', 'Mensonge'] },
@@ -390,7 +390,7 @@
     schema: 'none', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10 }, auto: 'photos', fixed: { optsFrom: 'players', scoring: 'truth', photoKind: 'enfance' }
   });
   g('menteur', 'Le menteur du groupe', '🎭', 'fun', 4, 'imposter', 'Un menteur ne connaît pas le thème et doit bluffer. Le groupe doit le démasquer.', {
-    schema: 'pair', cfgf: [{ k: 'clue', l: 'Temps pour les indices (s)', t: 'num', d: 40 }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { clue: 40, talk: 90, vote: 30, pts: 15 }, fixed: { liar: true },
+    schema: 'pair', cfgf: [{ k: 'turns', l: 'Chacun découvre sa carte à son tour (les autres ne voient rien) — sinon tout le monde en même temps', t: 'bool', d: true }, { k: 'turnSecs', l: 'Temps par joueur pour donner son indice à voix haute (s)', t: 'num', d: 20 }, { k: 'clue', l: 'Temps pour les indices (s) — si « à son tour » est décoché', t: 'num', d: 40, adv: true }, { k: 'talk', l: 'Temps de débat (s)', t: 'num', d: 90 }, { k: 'vote', l: 'Temps de vote (s)', t: 'num', d: 30 }, PTS(15)], cfg: { turns: true, turnSecs: 20, clue: 40, talk: 90, vote: 30, pts: 15 }, fixed: { liar: true },
     sample: [{ a: 'Plage' }, { a: 'Restaurant' }, { a: 'Cinéma' }]
   });
   g('encheres', 'Enchères amusantes', '🔨', 'fun', 2, 'bid', 'Mise des points sur un défi : le plus offrant doit le réaliser ! Réussi, il gagne la mise ; raté, il la perd.', {
@@ -590,7 +590,7 @@
     duel: 'Deux invités sont tirés au sort et s\'affrontent en direct.\nLes autres encouragent et regardent l\'écran géant.',
     bomb: 'Une bombe passe de téléphone en téléphone.\nQuand tu la reçois, passe-la vite à quelqu\'un d\'autre !\nCelui qui la tient quand elle explose est éliminé.',
     petitbac: 'Une lettre est tirée au sort et des catégories s\'affichent.\nTrouve un mot par catégorie qui commence par cette lettre.\nUne réponse que personne d\'autre n\'a trouvée vaut double !',
-    werewolf: 'Chacun reçoit un rôle secret sur son téléphone.\nLa nuit, les loups dévorent quelqu\'un ; le jour, le village débat puis vote pour éliminer un suspect.\nLe village gagne s\'il élimine tous les loups.',
+    werewolf: 'Chacun découvre son rôle secret à son tour sur son téléphone (les autres ne voient rien).\nLa nuit, les loups dévorent quelqu\'un ; le jour, le village débat puis vote pour éliminer un suspect.\nLe village gagne s\'il élimine tous les loups.',
     escape: 'Chaque équipe reçoit une série d\'énigmes sur ses téléphones.\nRésolvez-les ensemble, dans l\'ordre.\nLa première équipe à s\'échapper gagne !',
     match: 'Une question, une réponse libre à taper.\nTu marques si quelqu\'un d\'autre a écrit la même chose que toi.\nPense comme les autres !',
     top5: 'Un sondage a été fait : à toi de deviner les réponses les plus citées.\nTape tes propositions sur ton téléphone.\nChaque réponse du top trouvée rapporte des points.',

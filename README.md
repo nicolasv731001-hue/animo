@@ -322,3 +322,7 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 - **Manche d'exemple** : bandeau « 🧪 EXEMPLE — ça ne compte pas », aucun point (ni individuel, ni d'équipe), n'entre pas dans les stats ; puis écran « Maintenant, on joue pour de vrai ! ». Elle utilise une manche supplémentaire des exemples du jeu (si le jeu n'en a pas d'autre, la dernière manche est rejouée).
 - **Mini-jeux express** : même principe (explication, puis « ▶ Lancer maintenant » / « +15 s »), les réponses sont ignorées pendant l'explication.
 - Le **planning** tient compte de l'explication et des manches d'exemple dans les durées calculées.
+
+### 🎴 Imposteur / Menteur : carte découverte à son tour
+Par défaut, chaque joueur découvre sa carte seulement à son tour (bouton « Découvrir ma carte »), le chrono (réglable, 20 s) démarre à ce moment, il dit son indice à voix haute ; les autres ne voient rien. L'imposteur voit « tu es l'imposteur » + son mot. Bouton animateur « Joueur suivant ». Décochable dans les réglages du jeu.
+Le loup-garou fonctionne pareil : chacun découvre son rôle à son tour (8 s pour le mémoriser), puis la nuit commence.

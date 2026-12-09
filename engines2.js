@@ -215,10 +215,18 @@ R.werewolf = makeFree({
   start(ev, st) {
     const ps = shuffle(online(ev).map((p) => p.id)), n = ps.length, w = Math.max(1, Math.floor(n / 4));
     st.alive = ps.slice(); st.role = {}; ps.forEach((id, i) => { st.role[id] = i < w ? 'wolf' : (i === w && n >= 6 ? 'seer' : 'vill'); });
-    st.night = 0; st.members = ps.slice(); st.sub = 'role'; subTimer(st, 12);
+    st.night = 0; st.members = ps.slice(); st.sub = 'role'; st.turns = st.cfg.turns !== false; st.seen = {};
+    if (st.turns) { st.order = ps.slice(); st.ti = 0; st.rev = false; st.turnAt = now(); st.subEnds = 0; st.subTotal = 1; } else subTimer(st, 12);
   },
   tick(ev, st, t) {
     if (st.sub === 'wait') return false; const due = t >= st.subEnds;
+    if (st.sub === 'role' && st.turns) {
+      const adv = () => { st.ti++; st.rev = false; st.subEnds = 0; st.turnAt = now(); if (st.ti >= st.order.length) toNight(st); };
+      if (st.cfg.__skip) { st.cfg.__skip = false; adv(); return true; }
+      if (st.rev && t >= st.subEnds) { adv(); return true; }
+      if (!st.rev && t - st.turnAt > 30000) { adv(); return true; }
+      return false;
+    }
     if (st.sub === 'role' && due) { toNight(st); return true; }
     if (st.sub === 'night' && (due || wolfDone(st))) { resolveNight(ev, st); return true; }
     if (st.sub === 'dawn' && due) { if (!checkWin(ev, st)) { st.sub = 'day'; subTimer(st, +st.cfg.day || 90); } return true; }
@@ -227,11 +235,20 @@ R.werewolf = makeFree({
     if (st.sub === 'lynch' && due) { if (!checkWin(ev, st)) toNight(st); return true; }
     return false;
   },
-  controls: (ev, st) => (st.sub === 'day' ? [{ a: 'tovote', l: '🗳 Passer au vote', primary: 1 }] : st.sub === 'role' ? [{ a: 'skip', l: '🌙 Lancer la nuit' }] : []),
-  host(ev, st, a) { if (a === 'tovote' && st.sub === 'day') { st.sub = 'vote'; st.votes = {}; subTimer(st, +st.cfg.vote || 30); } else if (a === 'skip' && st.sub === 'role') toNight(st); },
+  controls: (ev, st) => (st.sub === 'day' ? [{ a: 'tovote', l: '🗳 Passer au vote', primary: 1 }] : st.sub === 'role' ? (st.turns ? [{ a: 'skipturn', l: '⏭ Joueur suivant', primary: 1 }] : []).concat([{ a: 'skip', l: '🌙 Lancer la nuit' }]) : []),
+  host(ev, st, a) { if (a === 'skipturn' && st.sub === 'role' && st.turns) st.cfg.__skip = true; else if (a === 'tovote' && st.sub === 'day') { st.sub = 'vote'; st.votes = {}; subTimer(st, +st.cfg.vote || 30); } else if (a === 'skip' && st.sub === 'role') toNight(st); },
   play(ev, st, role, pid) {
     const r = st.role[pid], alive = st.alive.includes(pid), bl = [], aliveChips = { t: 'chips', items: st.alive.map((id) => ({ label: pav(ev, id) + ' ' + pname(ev, id) })) };
     const T = { role: '🎭 Découvrez votre rôle', night: '🌙 La nuit tombe…', dawn: '🌅 Le jour se lève', day: '☀️ Débat du village', vote: '🗳 Vote du village', lynch: '⚖️ Le village a tranché' }[st.sub];
+    if (st.turns && st.sub === 'role') {
+      const cur = st.order[Math.min(st.ti, st.order.length - 1)], me = role === 'player' && pid === cur, RL0 = { wolf: '🐺 Loup-garou', seer: '🔮 Voyante', vill: '🧑‍🌾 Villageois' };
+      bl.push({ t: 'title', text: '🎭 Rôle de ' + pname(ev, cur) + ' (' + Math.min(st.ti + 1, st.order.length) + '/' + st.order.length + ')' });
+      if (me && !st.rev) bl.push({ t: 'big', text: '🎴' }, { t: 'text', text: 'À toi ! Les autres ne voient rien. Découvre ton rôle, tu le mémorises, puis il se cache.' }, { t: 'btns', send: 'flip', items: [{ id: '1', label: '👁 Découvrir mon rôle' }] });
+      else if (me) { const rr = st.role[pid]; bl.push(secLeft(st), { t: 'secret', title: 'Ton rôle', text: RL0[rr], sub: rr === 'wolf' ? 'Loups : ' + names(ev, Object.keys(st.role).filter((k) => st.role[k] === 'wolf')) : '' }, { t: 'btns', send: 'done', items: [{ id: '1', label: '✅ J\'ai mémorisé' }] }); }
+      else bl.push({ t: 'big', text: st.rev ? '🤫' : '🎴' }, { t: 'note', text: pname(ev, cur) + (st.rev ? ' découvre son rôle…' : ' va découvrir son rôle…') }, ...(role === 'player' && st.seen[pid] ? [{ t: 'text', text: 'Tu connais ton rôle. Chut ! 🤐' }] : []));
+      bl.push({ t: 'chips', items: st.order.map((id, i) => ({ label: (i < st.ti ? '✅ ' : i === st.ti ? '🎤 ' : '') + pname(ev, id) })) });
+      return bl;
+    }
     bl.push({ t: 'title', text: T }, secLeft(st));
     if (st.msg && (st.sub === 'dawn' || st.sub === 'lynch')) bl.push({ t: 'text', text: st.msg });
     if (role === 'player' && r) {
@@ -249,6 +266,7 @@ R.werewolf = makeFree({
     return bl;
   },
   act(ev, st, pid, a, d) {
+    if (st.turns && st.sub === 'role') { if (pid !== st.order[st.ti]) return; if (a === 'flip' && !st.rev) { st.rev = true; st.seen[pid] = 1; subTimer(st, Math.max(3, +st.cfg.turnSecs || 8)); } else if (a === 'done' && st.rev) st.subEnds = now(); return; }
     if (!st.alive.includes(pid)) return;
     if (a === 'wolf' && st.sub === 'night' && st.role[pid] === 'wolf' && st.alive.includes(d.id) && st.role[d.id] !== 'wolf') st.wv[pid] = { id: d.id };
     else if (a === 'seer' && st.sub === 'night' && st.role[pid] === 'seer' && !st.seerSeen && st.alive.includes(d.id)) st.seerSeen = { id: d.id, role: st.role[d.id] };
