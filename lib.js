@@ -119,11 +119,20 @@ function makeRounds(h) {
   }
   /* série de questions : toutes les N manches, pause « point sur le score » */
   const LV = { facile: 1, moyen: 2, difficile: 3 };
-function filterRounds(st) {
+function filterRounds(st, ev) {
   let c = st.cfg || {}; const th = norm(c.fTheme || ''), lv = c.fLevel || ''; let rs = st.rs;
   if (th || lv) { const f = rs.filter((r) => (!th || norm(r.theme || '') === th) && (!lv || r.level === lv)); if (f.length) rs = f; }
-  const nE = Math.max(0, Math.round(+c.nEasy || 0)), nM = Math.max(0, Math.round(+c.nMid || 0)), nH = Math.max(0, Math.round(+c.nHard || 0));
-  if (nE + nM + nH > 0) { const lvl = (r) => r.level === 'facile' ? 'facile' : r.level === 'difficile' ? 'difficile' : 'moyen'; const pickN = (k, n) => shuffle(rs.filter((r) => lvl(r) === k)).slice(0, n); rs = pickN('facile', nE).concat(pickN('moyen', nM), pickN('difficile', nH)); if (!c.order) rs = rs.slice(); if (!c.order || c.order === 'level') c = Object.assign({}, c, { order: 'level' }); }
+  let nE = Math.max(0, Math.round(+c.nEasy || 0)), nM = Math.max(0, Math.round(+c.nMid || 0)), nH = Math.max(0, Math.round(+c.nHard || 0)); const nT = Math.max(0, Math.round(+c.nTotal || 0));
+  if (nE + nM + nH === 0 && nT > 0) { const pe = Math.max(0, +c.pctEasy || 0), pm = Math.max(0, +c.pctMid || 0), ph = Math.max(0, +c.pctHard || 0), sm = pe + pm + ph || 1; nH = Math.round(nT * ph / sm); nE = Math.round(nT * pe / sm); nM = Math.max(0, nT - nE - nH); }
+  const tot = nE + nM + nH;
+  if (tot > 0) {
+    const used = ev ? (ev.usedQ || (ev.usedQ = {})) : {}, key = (r) => norm(String(r.q || r.word || r.prompt || '')), lvl = (r) => r.level === 'facile' ? 'facile' : r.level === 'difficile' ? 'difficile' : 'moyen';
+    const fresh = (list) => shuffle(list.filter((r) => !used[key(r)])).concat(shuffle(list.filter((r) => used[key(r)])));
+    let out;
+    if (!rs.some((r) => r.level)) out = fresh(rs).slice(0, tot);
+    else { const pickN = (k, n) => fresh(rs.filter((r) => lvl(r) === k)).slice(0, n); out = pickN('facile', nE).concat(pickN('moyen', nM), pickN('difficile', nH)); if (out.length < tot) out = out.concat(fresh(rs.filter((r) => !out.includes(r))).slice(0, tot - out.length)); if (!c.order || c.order === 'level') c = Object.assign({}, c, { order: 'level' }); }
+    out.forEach((r) => { const k = key(r); if (k) used[k] = 1; }); rs = out;
+  }
   if (c.order === 'level') rs = rs.map((r, i) => [r, i]).sort((a, b) => (LV[a[0].level] || 2) - (LV[b[0].level] || 2) || a[1] - b[1]).map((x) => x[0]); else if (c.order === 'mix') rs = shuffle(rs.slice());
   st.rs = rs;
 }
@@ -142,9 +151,9 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
       const cfg = Object.assign({ time: 20 }, game.cfg || {}, item.cfg || {});
       const fixed = game.fixed || {};
       const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: cfg.emoji || game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null, how: game.gh || (game.mode ? game.how : '') || '', exs: (game.sample || []).slice(0, 8), fixedR: fixed };
-      filterRounds(st);
+      filterRounds(st, ev);
       if (h.init) h.init(ev, st, item);
-      if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r));
+      if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r)); filterRounds(st, ev);
       { const nb = Math.min(200, Math.round(+st.cfg.nbRounds || 0)); if (nb > 0 && st.rs.length) { if (nb <= st.rs.length) st.rs = st.rs.slice(0, nb); else { let out = st.rs.slice(); while (out.length < nb) out = out.concat(shuffle(st.rs.slice())); st.rs = out.slice(0, nb); } } }
       { const pr = explainCfg(ev, st).practice; if (pr > 0) addPractice(ev, st, pr); }
       introStart(ev, st);

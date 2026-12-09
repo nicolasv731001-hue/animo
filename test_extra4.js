@@ -299,4 +299,8 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   assert(sw.turns && sw.sub === 'role', 'loup : tour par tour'); const sec = (pid) => S.snapFor(ew, { role: 'player', pid }).view.some((b) => b.t === 'secret'); const c0 = sw.order[0];
   assert(!sw.order.some(sec), 'loup : aucun rôle visible avant son tour'); S.playerAction(ew, ew.players[c0], 'flip', {}); assert(sec(c0) && sw.order.filter(sec).length === 1, 'loup : seul le joueur du tour voit son rôle');
   S.playerAction(ew, ew.players[c0], 'done', {}); Ew.tick(ew, sw, Date.now() + 10); assert(sw.ti === 1 && !sw.rev, 'loup : suivant'); for (let i = 1; i < 4; i++) { sw.rev = true; sw.subEnds = 1; Ew.tick(ew, sw, Date.now()); } assert(sw.sub === 'night', 'loup : la nuit commence après tous les rôles'); }
+/* ---- quiz : nombre total + % de difficulté, sans doublon d'un quiz à l'autre ---- */
+{ const eq = S.newEvent('QDUP'); const mk = () => { const it = S.mkItem('game', 'quiz'); it.cfg = Object.assign({}, it.cfg, { nTotal: 20, pctEasy: 30, pctMid: 30, pctHard: 40 }); it.rounds = []; for (let i = 0; i < 60; i++) it.rounds.push({ q: 'q' + i, opts: ['a', 'b'], correct: 0, level: ['facile', 'moyen', 'difficile'][i % 3] }); return it; };
+  const a = mk(); eq.program = [a]; S.startCur(eq, a); const r1 = eq.live.cur.st.rs; assert(r1.length === 20 && r1.filter((r) => r.level === 'difficile').length === 8, 'quiz : 20 questions, 40 % difficiles');
+  const b = mk(); eq.program.push(b); S.startCur(eq, b); const s1 = new Set(r1.map((r) => r.q)); assert(eq.live.cur.st.rs.every((r) => !s1.has(r.q)), 'quiz : pas de question déjà tirée dans un autre quiz'); }
 console.log('test_extra4 OK'); process.exit(0);

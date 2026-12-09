@@ -326,3 +326,6 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 ### 🎴 Imposteur / Menteur : carte découverte à son tour
 Par défaut, chaque joueur découvre sa carte seulement à son tour (bouton « Découvrir ma carte »), le chrono (réglable, 20 s) démarre à ce moment, il dit son indice à voix haute ; les autres ne voient rien. L'imposteur voit « tu es l'imposteur » + son mot. Bouton animateur « Joueur suivant ». Décochable dans les réglages du jeu.
 Le loup-garou fonctionne pareil : chacun découvre son rôle à son tour (8 s pour le mémoriser), puis la nuit commence.
+
+### 🎲 Quiz : nombre de questions, % de difficulté, sans doublon
+L'animateur fixe le nombre total de questions (ex. 20) et la répartition en % facile/moyen/difficile (ou des nombres précis par niveau). Une question déjà tirée dans un quiz de la soirée n'est pas retirée dans les suivants (sauf si la banque est épuisée). Questions sans niveau : tirage simple du nombre demandé.
