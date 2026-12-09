@@ -19,10 +19,10 @@
     const h = await PCFS.saved('copy'); if (h) { P.dir = h; P.state = (await PCFS.queryOnly(h, true)) ? 'ok' : 'perm'; }
     for (const [c] of CATS) { const d = await PCFS.saved('copy:' + c); if (d) P.cat[c] = { dir: d, state: (await PCFS.queryOnly(d, true)) ? 'ok' : 'perm', done: 0 }; }
   }
-  async function chooseCat(c) { try { const d = await PCFS.pick('copy:' + c, true); P.cat[c] = { dir: d, state: 'ok', done: 0 }; P.err = ''; sync(); } catch (e) { /* annulé */ } window._H.paint(true); chip(); }
+  async function chooseCat(c) { try { const d = await PCFS.pick('copy:' + c, true); P.cat[c] = { dir: d, state: 'ok', done: 0 }; P.err = ''; sync(); } catch (e) { if (e && e.name !== 'AbortError') { P.err = 'Impossible d\'ouvrir le sélecteur de dossier : ' + (e.message || e); A.toast(P.err); } } window._H.paint(true); chip(); }
   async function reauthCat(c) { const x = P.cat[c]; if (x && await PCFS.perm(x.dir, true)) { x.state = 'ok'; sync(); } window._H.paint(true); chip(); }
   async function forgetCat(c) { await PCFS.forget('copy:' + c); delete P.cat[c]; window._H.paint(true); chip(); }
-  async function choose() { try { P.dir = await PCFS.pick('copy', true); P.state = 'ok'; P.err = ''; sync(); } catch (e) { /* annulé */ } window._H.paint(true); chip(); }
+  async function choose() { try { P.dir = await PCFS.pick('copy', true); P.state = 'ok'; P.err = ''; sync(); } catch (e) { if (e && e.name !== 'AbortError') { P.err = 'Impossible d\'ouvrir le sélecteur de dossier : ' + (e.message || e); A.toast(P.err); } } window._H.paint(true); chip(); }
   async function reauth() { if (P.dir && await PCFS.perm(P.dir, true)) { P.state = 'ok'; sync(); } window._H.paint(true); chip(); }
   async function sync() {
     const anyCat = Object.values(P.cat).some((x) => x.state === 'ok'); if (P.busy || !CODE() || !((P.state === 'ok' && P.dir) || anyCat)) return; P.busy = true;
