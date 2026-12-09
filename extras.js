@@ -112,7 +112,7 @@ function durInfo(it) {
   if (g && rs.length && g.schema) {
     const n = rs.length, tf = +cfg.timeForce > 0 ? +cfg.timeForce : 0, pause = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6, ser = Math.round(+cfg.series || 0), bsec = cfg.breakSecs != null ? +cfg.breakSecs : 12;
     const hasN = (v) => v !== undefined && v !== null && v !== '', isec = hasN(cfg.introSecs) ? +cfg.introSecs : hasN(EXPL.secs) ? +EXPL.secs : 20, prc = Math.max(0, Math.min(3, Math.round(hasN(cfg.practice) ? +cfg.practice : +EXPL.practice || 0)));
-    let tot = (isec > 0 ? isec : 3.5) + 12, play = 0; if (prc > 0) tot += prc * ((cfg.time != null ? +cfg.time : 20) + pause) + 4; rs.forEach((r) => { play += tf || (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20)); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
+    let tot = (isec > 0 ? isec : 3.5) + 12, play = 0; if (prc > 0) tot += prc * ((cfg.time != null ? +cfg.time : 20) + pause) + 4; const tl = String(cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0); rs.forEach((r, ri) => { play += tf || (tl.length ? tl[Math.min(ri, tl.length - 1)] : (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20))); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
     const per = tf || (rs[0] && rs[0].time != null ? +rs[0].time : (cfg.time != null ? +cfg.time : 20));
     return { secs: tot, txt: n + ' manche(s) × ' + per + ' s + ' + n + ' pause(s) de ' + pause + ' s' + (nb ? ' + ' + nb + ' pause(s) score' : '') + ' + intro/fin ≈ ' + fmtDur(tot) };
   }

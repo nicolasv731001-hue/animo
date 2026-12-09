@@ -123,7 +123,8 @@ function makeRounds(h) {
     st.r++;
     if (st.r >= st.rs.length) { return finish(ev, st); }
     st.rd = st.rs[st.r]; st.ans = {}; st.fb = {}; st.res = null; st.sub = null; st.rg = {};
-    const t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : st.rd.time != null ? +st.rd.time : (st.cfg.time != null ? +st.cfg.time : 20);
+    const tl = String(st.cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0), ri = Math.max(0, st.r - (st.nPr || 0)), tt = tl.length && st.r >= (st.nPr || 0) ? tl[Math.min(ri, tl.length - 1)] : 0;
+    const t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : tt > 0 ? tt : st.rd.time != null ? +st.rd.time : (st.cfg.time != null ? +st.cfg.time : 20);
     st.startedAt = now(); st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0;
     setPhase(st, 'play');
     if (h.start) h.start(ev, st, st.rd);

@@ -211,7 +211,7 @@ const mgWait = (m) => !!(m && m.until && now() < m.until);
 const online = (ev) => PL(ev).filter((p) => !p.bot && L.isOnline(p));
 function mgStart(ev, d) {
   const type = d.type; if (!MG_TYPES[type]) return { err: 'Mini-jeu inconnu' };
-  const m = { id: rid(3), type, state: 'open', prompt: clean(d.prompt, 160), subs: {}, pts: Math.max(1, Math.min(1000, +d.pts || 50)), res: null, t0: now() };
+  const m = { id: rid(3), type, state: 'open', prompt: clean(d.prompt, 160), subs: {}, pts: Math.max(1, Math.min(1000, +d.pts || 50)), res: null, t0: now() }; { const lim = Math.round(+d.limit || 0); if (lim > 0 && ['qui', 'prix', 'pyramide', 'sondage'].includes(type)) m.limit = Math.min(600, Math.max(5, lim)); }
   if (type === 'qui') { m.answer = clean(d.answer, 60); m.hints = String(d.hints || '').split(/\r?\n/).map((x) => clean(x, 100)).filter(Boolean).slice(0, 10); if (!m.answer || !m.hints.length) return { err: "Réponse et au moins un indice (un par ligne) requis" }; m.shown = 1; m.found = []; m.prompt = m.prompt || 'Qui suis-je ?'; }
   if (type === 'prix') { m.answer = +String(d.answer).replace(',', '.'); if (!(m.answer > 0)) return { err: 'Prix juste requis' }; m.emoji = clean(d.emoji, 4) || '🎁'; if (!m.prompt) return { err: "Nom de l'objet requis" }; m.pts = Math.max(1, +d.pts || 100); }
   if (type === 'pyramide' && !m.prompt) return { err: 'Thème requis' };
@@ -272,12 +272,13 @@ function mgHost(ev, a, d) {
 }
 function mgTick(ev, t) {
   { const m0 = mg(ev); if (m0 && m0.until && !m0.hold && t >= m0.until) { m0.until = 0; return true; } }
+  { const m1 = mg(ev); if (m1 && m1.limit && m1.state === 'open' && !mgWait(m1)) { if (!m1.limitAt) { m1.limitAt = t + m1.limit * 1000; return true; } if (t >= m1.limitAt) { m1.limit = 0; m1.limitAt = 0; try { mgHost(ev, 'mg.reveal', {}); } catch (x) { /* */ } return true; } } }
   const m = mg(ev); if (!m || m.type !== 'doigts' || m.state !== 'run' || t < m.endAt) return false;
   m.state = 'reveal'; const arr = Object.entries(m.subs).sort((a, b) => b[1].v - a[1].v); [m.pts, Math.round(m.pts * 0.6), Math.round(m.pts * 0.4)].forEach((g, i) => { if (arr[i]) L.award(ev, null, arr[i][0], g, 'Course de doigts'); });
   m.res = { lines: arr.slice(0, 8).map(([pid, s], i) => ({ l: ['🥇 ', '🥈 ', '🥉 '][i] || '' + nm(ev, pid), r: s.v + ' taps' })).map((x, i) => (i < 3 ? { l: x.l + nm(ev, arr[i][0]), r: x.r } : x)) }; return true;
 }
 function mgView(ev, p) {
-  const m = mg(ev); if (!m) return null; const mine = m.subs[p.id], base = { id: m.id, type: m.type, state: m.state, prompt: m.prompt, name: MG_TYPES[m.type] };
+  const m = mg(ev); if (!m) return null; const mine = m.subs[p.id], base = { id: m.id, type: m.type, state: m.state, prompt: m.prompt, name: MG_TYPES[m.type], limitAt: m.limit && m.state === 'open' ? m.limitAt || 0 : 0 };
   if (mgWait(m)) return Object.assign(base, { explain: { how: MG_HOW[m.type] || '', hold: !!m.hold, until: m.until } });
   if (m.type === 'qui') return Object.assign(base, { hints: m.hints.slice(0, m.shown), found: m.found.includes(p.id), res: m.state === 'reveal' ? m.res : null });
   if (m.type === 'prix') return Object.assign(base, { emoji: m.emoji, mine: mine ? mine.v : null, res: m.res });
@@ -293,6 +294,7 @@ function mgBoard(ev) {
   const m = mg(ev); if (!m) return null; const n = Object.keys(m.subs).length, b = { title: MG_TYPES[m.type], sub: m.prompt, lines: [], big: '' };
   if (mgWait(m)) { b.sub = '📖 Comment on joue'; b.big = MG_HOW[m.type] || ''; b.note = m.hold ? 'L\'animateur lance la partie dans un instant…' : 'La partie démarre automatiquement'; if (!m.hold) b.until = m.until; return b; }
   if (m.state === 'reveal' || m.state === 'done') { b.lines = (m.res && m.res.lines) || []; b.note = m.res && m.res.note; if (m.type === 'prix') b.big = '🎯 ' + m.answer + ' €'; return b; }
+  if (m.limit && m.limitAt && m.state === 'open') b.limitAt = m.limitAt;
   if (m.type === 'qui') { b.big = m.hints.slice(0, m.shown).map((h, i) => (i + 1) + '. ' + h).join('\n'); b.lines = m.found.slice(0, 6).map((id) => ({ l: nm(ev, id), r: '+' + m.subs[id].pts })); }
   else if (m.type === 'prix') { b.big = m.emoji + ' ' + m.prompt; b.note = n + ' prix saisi(s)'; }
   else if (m.type === 'pyramide') b.note = Object.values(m.subs).reduce((a, s) => a + s.v.length, 0) + ' mots donnés par ' + n + ' joueur(s)';

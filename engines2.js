@@ -337,10 +337,10 @@ function resolveChairs(ev, st) {
 // ============ LA BOMBE ============
 R.bomb = makeFree({
   init(ev, st) { st.alive = []; st.out = []; st.sub = 'wait'; },
-  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; newBomb(st); },
+  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; st.mi = 0; st.fz = parseFuses(st.cfg.fuses); newBomb(st); },
   tick(ev, st, t) {
     if (st.sub === 'live' && t >= st.boom) { const h = st.holder; st.alive = st.alive.filter((x) => x !== h); st.out.push(h); st.sub = 'boom'; st.msg = '💥 BOUM ! ' + pname(ev, h) + ' est éliminé(e) !'; st.until = t + 3500; fx(ev, 'buzzer'); return true; }
-    if (st.sub === 'boom' && t >= st.until) { if (st.alive.length <= 1) R.bomb._finish(ev, st); else newBomb(st); return true; }
+    if (st.sub === 'boom' && t >= st.until) { if (st.alive.length <= 1 || (st.fz.length && st.mi >= st.fz.length)) R.bomb._finish(ev, st); else newBomb(st); return true; }
     return false;
   },
   finish(ev, st) { const pts = +st.cfg.pts || 25, order = st.alive.concat(st.out.slice().reverse()); order.slice(0, 3).forEach((id, i) => award(ev, st, id, placePts(pts, i), 'bombe')); },
@@ -348,7 +348,7 @@ R.bomb = makeFree({
     const bl = [];
     if (st.sub === 'boom') bl.push({ t: 'big', text: '💥' }, { t: 'title', text: st.msg });
     else {
-      bl.push({ t: 'big', text: '💣' }, { t: 'title', text: pname(ev, st.holder) + ' tient la bombe !' });
+      bl.push({ t: 'big', text: '💣' }, { t: 'title', text: pname(ev, st.holder) + ' tient la bombe !' }); if (st.fz.length) bl.push({ t: 'note', text: 'Manche ' + st.mi + ' / ' + st.fz.length });
       if (role === 'player' && pid === st.holder) bl.push({ t: 'pick', title: '🔥 Passe-la VITE à…', send: 'pass', players: st.alive.filter((id) => id !== pid && id !== st.last).map((id) => ({ id, name: pname(ev, id), av: pav(ev, id) })) });
       else if (role === 'player') bl.push({ t: 'note', text: st.alive.includes(pid) ? 'Ne la garde pas ! 😬' : 'Tu es éliminé(e)' });
     }
@@ -358,7 +358,9 @@ R.bomb = makeFree({
   act(ev, st, pid, a, d) { if (a === 'pass' && st.sub === 'live' && pid === st.holder && d.id !== pid && d.id !== st.last && st.alive.includes(d.id)) { st.last = pid; st.holder = d.id; fx(ev, 'whoosh'); } },
   info: (ev, st) => ({ n: (st.alive || []).length, who: [] })
 });
-function newBomb(st) { st.sub = 'live'; st.holder = pick(st.alive); st.last = null; st.boom = now() + ((+st.cfg.fuseMin || 15) + rnd(Math.max(1, (+st.cfg.fuseMax || 40) - (+st.cfg.fuseMin || 15)))) * 1000; }
+/* « 5-90, 10-80, 2-60 » : une manche par couple mini-maxi (secondes) ; la manche = une bombe, jusqu'à l'explosion */
+function parseFuses(s) { return String(s || '').split(/[,;\n]+/).map((x) => x.match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|à|a|\/)\s*(\d+(?:[.,]\d+)?)/)).filter(Boolean).map((m) => { const a = Math.max(1, +String(m[1]).replace(',', '.')), b = Math.max(1, +String(m[2]).replace(',', '.')); return { min: Math.min(a, b), max: Math.max(a, b) }; }).slice(0, 30); }
+function newBomb(st) { st.sub = 'live'; st.holder = pick(st.alive); st.last = null; const f = (st.fz || [])[st.mi || 0], mn = f ? f.min : (+st.cfg.fuseMin || 15), mx = f ? f.max : (+st.cfg.fuseMax || 40); st.mi = (st.mi || 0) + 1; st.boom = now() + (mn + Math.random() * Math.max(0, mx - mn)) * 1000; }
 
 // ============ ESCAPE GAME ============
 function unitKey(ev, st, pid) { const p = ev.players[pid]; return st.cfg.teams && teamCount(ev) > 0 && p.team != null ? 't' + p.team : 'p' + pid; }

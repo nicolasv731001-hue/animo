@@ -352,3 +352,14 @@ Chaque ligne du Programme a un bouton « ☕ Pause après » : durée en minutes
 Prérequis : VirtualDJ 2023 ou plus récent (licence Pro) avec le plugin **Network Control** (Config › Extensions › Effets › Autres), dont tu notes le port et le mot de passe. Sur le PC de VirtualDJ :
 `node vdj-bridge.js --url https://TON-SITE.onrender.com --event CODE --login nico --code 1234 --vdj-port 80 --vdj-pass MOTDEPASSE`
 Le relais envoie toujours le titre en cours à Animo ET reçoit les ordres d'Animo (toutes les 1,5 s) pour les exécuter dans VirtualDJ. Dans Direct › Musique en cours : ▶ Lecture, ⏸ Pause, ⏹ Stop, ⏭ Suivant (automix_skip) et une commande VDJScript libre ; l'état du relais (🟢/🔴) et les derniers ordres s'affichent. Dans une pause (« ☕ Pause après » ou réglages de la pause) : « VirtualDJ au début / à la fin de la pause » = lancer, pause ou stop automatiquement.
+
+### 💣 La bombe : manches avec mèche mini-maxi
+Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bombe dure un temps aléatoire entre le mini et le maxi de la manche (secondes). Chaque manche = une bombe jusqu'à l'explosion ; le jeu s'arrête après la dernière manche (ou s'il ne reste qu'un joueur). Vide = comportement d'avant (un seul réglage mini/maxi, jusqu'au dernier survivant).
+
+## ⏱ Manches et temps par manche
+
+- **Jeux à manches** (quiz, vote, duel, etc.) : champ « Nombre de manches » + champ **« Temps manche par manche »** (ex. `30, 20, 15` : manche 1 = 30 s, manche 2 = 20 s, les suivantes 15 s ; vide = même temps partout). La durée estimée en tient compte.
+- **Bombe** : une mèche mini‑maxi par manche (`5-90, 10-80, 2-60`).
+- **Mini‑jeux** (qui suis‑je, juste prix, pyramide, sondage) : champ « ⏱ Temps pour répondre » ; compte à rebours sur l'écran et les téléphones, révélation automatique à la fin.
+- **Programme** : les petits ronds ●●○○ après le nom d'un jeu = nombre de manches ; ● coloré = déjà jouée, ○ = à venir.
+- **Prévision de soirée** : barres 🟦 bleu = calme (< 50), 🟨 jaune = moyen (50‑67), 🟧 orange = chaud (≥ 68).
