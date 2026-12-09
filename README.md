@@ -370,4 +370,4 @@ Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bomb
 - **Casinos** (roulette, blackjack, pile ou face, plus ou moins, dés) et **animations participatives** (sur mesure, prédictions libres, histoire, mur de messages) : mêmes champs ; chaque manche est une session chronométrée (s'il y a plusieurs questions, la manche suivante passe à la question suivante).
 - **Enchères** : nombre de lots et temps par lot (déjà là). **Classement des fortunes** : pas de manches (simple affichage).
 - **Durée estimée** : tient compte du nombre de manches et des temps.
-- **Tuiles de l'animateur** : une tuile qui grandit ne pousse plus les autres ; positions et hauteurs sont figées dès le premier affichage (le contenu défile dans la tuile ; redimensionne avec 🔓 Tuiles).
+- **Tuiles de l'animateur** : une tuile qui grandit (ex. le programme quand tu ajoutes un jeu) pousse vers le bas celles qui sont en dessous dans sa colonne ; si elle rétrécit, elles remontent. Les positions que tu as placées à la main restent le point de départ.

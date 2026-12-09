@@ -342,7 +342,11 @@
       all.forEach((n) => { if (n.scrollHeight > n.clientHeight + 6 || n.scrollWidth > n.clientWidth + 6) { out.push('• ' + nm(n) + ' est trop petite : une partie du contenu est cachée'); bad.add(n); } });
       bad.forEach((n) => n.classList.add('twarn')); return out; };
     let wt = 0; const showWarn = () => { cancelAnimationFrame(wt); wt = requestAnimationFrame(() => { const w = problems(); warn.textContent = ''; if (w.length) { warn.appendChild(el('div', 'twtitle', '⚠️ ' + w.length + ' problème(s) de disposition')); w.slice(0, 8).forEach((x) => warn.appendChild(el('div', 'small', x))); } else if (tilesOpen) warn.appendChild(el('div', 'small', '✅ Aucune tuile ne se chevauche, tout le contenu est visible.')); }); };
-    const fit = () => { showWarn(); let bt = 0; all.forEach((n) => { bt = Math.max(bt, (parseFloat(n.style.top) || 0) + n.offsetHeight); }); cv.style.height = Math.ceil(bt + 12) + 'px'; };
+    const settle = () => { /* une tuile qui grandit pousse vers le bas celles qui sont en dessous (même colonne) ; si elle rétrécit, elles remontent */
+      all.forEach((n) => { if (n._st !== n.style.top) n._by = parseFloat(n.style.top) || 0; });
+      const ord = all.slice().sort((a, b) => a._by - b._by || a.offsetLeft - b.offsetLeft), done = [];
+      ord.forEach((n) => { let y = n._by; done.forEach((o) => { const ox = Math.min(n.offsetLeft + n.offsetWidth, o.offsetLeft + o.offsetWidth) - Math.max(n.offsetLeft, o.offsetLeft); if (ox > 20) { const ob = (parseFloat(o.style.top) || 0) + o.offsetHeight + 12; if (ob > y && (parseFloat(o.style.top) || 0) <= y + 2 + (o.offsetHeight) && o._by <= n._by) y = Math.max(y, ob); } }); n.style.top = y + 'px'; n._st = n.style.top; done.push(n); }); };
+    const fit = () => { settle(); showWarn(); let bt = 0; all.forEach((n) => { bt = Math.max(bt, (parseFloat(n.style.top) || 0) + n.offsetHeight); }); cv.style.height = Math.ceil(bt + 12) + 'px'; };
     const put = (n) => { const c = M[n._tk]; if (!c) return; n.style.left = c.x + '%'; n.style.width = c.w + '%'; n.style.top = c.y + 'px'; if (c.h) { n.style.height = c.h + 'px'; n.style.overflow = 'auto'; } else { n.style.height = ''; n.style.overflow = ''; } };
     const freeze = () => { const cw = cv.clientWidth || 1; all.forEach((n) => { const c = M[n._tk] || {}; M[n._tk] = { x: Math.round((n.offsetLeft / cw) * 1000) / 10, w: Math.round((n.offsetWidth / cw) * 1000) / 10, y: n.offsetTop, h: c.h || 0, z: c.z || 0 }; }); saveT(tab, M); };
     const shelf = (list) => { /* placement automatique en rangées pour les tuiles sans position mémorisée */
@@ -366,8 +370,6 @@
     };
     tiles.forEach(addTile);
     const pending = all.filter((n) => !n._placed); shelf(pending);
-    /* une tuile qui grandit (article, jeu ajouté…) ne pousse plus les autres : on fige position + hauteur au premier affichage, le contenu défile dans la tuile */
-    if (pending.length) { pending.forEach((n) => { const c = M[n._tk] || {}; M[n._tk] = { x: parseFloat(n.style.left) || 0, w: parseFloat(n.style.width) || 30, y: parseInt(n.style.top, 10) || 0, h: Math.max(/Programme|Planning|Caisse|Carte|Joueurs/.test(n._tk) ? 460 : 260, Math.min(620, n.offsetHeight)), z: c.z || 0 }; n._placed = false; put(n); }); pending.forEach((n) => { n._placed = false; }); const keep = {}; pending.forEach((n) => { keep[n._tk] = M[n._tk]; }); shelf(pending); pending.forEach((n) => { const c = M[n._tk]; c.x = parseFloat(n.style.left) || 0; c.y = parseInt(n.style.top, 10) || 0; c.w = parseFloat(n.style.width) || c.w; }); saveT(tab, M); }
     fit();
     const ro = new ResizeObserver(() => fit()); all.forEach((n) => ro.observe(n)); root._ro && root._ro.disconnect(); root._ro = ro;
     const ob = new MutationObserver(() => {
