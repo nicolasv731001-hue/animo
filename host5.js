@@ -127,6 +127,14 @@
   });
 
   /* ---------- Buvette ---------- */
+  /* sélecteur d'emojis réutilisable (favoris buvette + toutes les catégories) */
+  function emojiPanel(inp) {
+    const BAR = ['🍹', '🍺', '🍻', '🍷', '🥂', '🍸', '🍾', '🥃', '🧉', '🥤', '☕', '🍵', '💧', '🧃', '🍋', '🥜', '🥨', '🍟', '🍕', '🌭', '🍔', '🥪', '🍿', '🍫', '🍪', '🍰', '🧁', '🍦', '🍇', '🍎', '🧀', '🥖', '🍡', '🎂', '🎁', '🔞'];
+    const wrap = el('div'), tg = btn('😀 Choisir un emoji', () => { pn.style.display = pn.style.display === 'none' ? '' : 'none'; }, 'ghost sm'), pn = el('div'); pn.style.display = 'none';
+    const cs = [{ name: '🍹 Buvette', e: BAR }].concat(((window.CATALOG || {}).EMOJI_CATS || []).map((c) => ({ name: c.name, e: c.list || c.e || c.emojis || [] }))), tb = el('div', 'btnrow'), grid = el('div', 'btnrow'); grid.style.cssText = 'max-height:7em;overflow:auto';
+    const show = (c) => { grid.textContent = ''; c.e.forEach((e) => grid.appendChild(btn(e, () => { inp.value = e; inp.dispatchEvent(new Event('input')); pn.style.display = 'none'; }, 'ghost sm'))); };
+    cs.forEach((c) => tb.appendChild(btn(c.name, () => show(c), 'ghost sm'))); show(cs[0]); pn.append(tb, grid); wrap.append(tg, pn); return wrap;
+  }
   V.bar = (root) => {
     const b = X().bar || { items: [], sales: [], vouchers: [] }, tot = (s) => s.filter((x) => x.pay === 'cash').reduce((a, x) => a + x.qty * x.price, 0);
     const grid = el('div'), cats = b.cats || [], cardOf = {}, GS = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(10em,1fr));gap:.6em', catOpts = [['', '— Sans catégorie —']].concat(cats.filter((c) => !c.parent).flatMap((c) => [[c.id, (c.emoji || '') + ' ' + c.name]].concat(cats.filter((y) => y.parent === c.id).map((y) => [y.id, '   ↳ ' + (y.emoji || '') + ' ' + y.name]))));
@@ -140,11 +148,12 @@
     const nm = input('bn', 'Article (ex : Bière)'), pr = input('bp', 'Prix', { type: 'number', min: 0, step: 0.5 }), jt = input('bj', 'Jetons', { type: 'number', min: 0, v: 1 }), em = input('be', 'Emoji', { v: '🍺' }), sk = input('bk', 'Stock (vide = illimité)', { type: 'number', min: 0 }), nm18 = check('bn18', '🔞 Interdit aux mineurs', { v: false }), bcs = select('bcat', catOpts, { v: '' }); em.style.width = '5em';
     { const cb = el('div'), ce = input('ce', 'Emoji', { v: '🍹' }), cn = input('cn', 'Nom (ex : Boissons, Cocktails, Snacks)'), cp = select('cp', [['', '📁 Catégorie principale']].concat(cats.filter((c) => !c.parent).map((c) => [c.id, '↳ sous-catégorie de ' + (c.emoji || '') + ' ' + c.name])), { v: '' }); ce.style.width = '5em';
       cb.appendChild(row(ce, cn, cp, btn('➕ Créer', async () => { if (!cn.value.trim()) { A.toast('Donne un nom'); return; } await H('bar.cat', { name: cn.value, emoji: ce.value, parent: cp.value }); D.cn = ''; cn.value = ''; })));
+      cb.appendChild(emojiPanel(ce));
       const line = (c, sub) => { const r = el('div', 'pi'); if (sub) r.style.marginLeft = '1.5em'; r.append(el('span', null, c.emoji || '📁'), el('span', 't', (sub ? '↳ ' : '') + c.name), el('span', 'small muted', b.items.filter((i) => i.cat === c.id).length + ' article(s)'), btn('✏️', () => { const n = prompt('Nouveau nom', c.name); if (n) H('bar.cat', { id: c.id, name: n, emoji: c.emoji }); }, 'ghost sm'), btn('🗑', () => { if (confirm('Supprimer « ' + c.name + ' » ? Les articles et sous-catégories remontent d\'un niveau.')) H('bar.catDel', { id: c.id }); }, 'danger sm')); return r; };
       cats.filter((c) => !c.parent).forEach((c) => { cb.appendChild(line(c, false)); cats.filter((y) => y.parent === c.id).forEach((y) => cb.appendChild(line(y, true))); });
       cb.appendChild(el('div', 'small muted', 'Crée des catégories (ex : Boissons) puis des sous-catégories (ex : Bières, Softs). Les articles se rangent depuis leur carte ou à la création. Le terminal du responsable de la buvette affiche cette organisation.'));
       root.appendChild(sect('📁 Catégories et sous-catégories', cb)); }
-    root.appendChild(sect('➕ Nouvel article', row(em, nm, pr, jt, sk, bcs, btn('Ajouter', async () => { await H('bar.item', { name: nm.value, price: pr.value, jt: jt.value, emoji: em.value, stock: sk.value, noMinor: !!D.bn18, cat: bcs.value }); D.bn = D.bp = D.bk = ''; }))), nm18);
+    root.appendChild(sect('➕ Nouvel article', emojiPanel(em), row(em, nm, pr, jt, sk, bcs, btn('Ajouter', async () => { await H('bar.item', { name: nm.value, price: pr.value, jt: jt.value, emoji: em.value, stock: sk.value, noMinor: !!D.bn18, cat: bcs.value }); D.bn = D.bp = D.bk = ''; }))), nm18);
     const vl = input('vl', 'Libellé (ex : 1 boisson offerte)', { v: 'Une boisson offerte' }), vn = input('vn', 'Nombre', { type: 'number', min: 1, max: 200, v: 10 }), rd = input('vr', 'Code du bon à valider'), vs = el('div');
     const free = b.vouchers.filter((v) => !v.used);
     vs.append(row(vl, vn, btn('Créer des bons', async () => { const r = await H('bar.vouchers', { label: vl.value, n: +vn.value }); A.toast(r.made.length + ' bons créés'); })), row(rd, btn('✔ Valider le bon', async () => { try { const r = await H('bar.redeem', { code: rd.value }); A.toast('✔ ' + r.label); D.vr = ''; rd.value = ''; } catch (e) { /* toast déjà affiché */ } }, 'ok')),

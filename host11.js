@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const { H, el, btn, check, sect, row } = window._H;
+  const chk = (label, val, on) => { const k = 'c11_' + label; window._H.D[k] = !!val; return check(k, label, { on }); };
   const V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE;
   const HS = () => (SNAP() || {}).host || {}, X6 = () => HS().x6 || {}, ST = () => HS().settings || {};
   const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
@@ -54,7 +55,7 @@
     const st = P.state === 'ok' ? '✅ Dossier actif — ' + P.done + ' fichier(s) copié(s) depuis l\'ouverture' + (P.last ? ' (dernier : ' + P.last + ')' : '') + (P.pend ? ' · ' + P.pend + ' en attente' : '') : P.state === 'perm' ? '⚠️ Dossier mémorisé : clique « Réactiver » pour l\'autoriser' : P.state === 'unsupported' ? '❌ Ce navigateur ne sait pas écrire dans un dossier : utilise Chrome ou Edge sur ton PC' : 'Aucun dossier choisi';
     box.appendChild(el('div', 'small', st)); if (P.err) box.appendChild(el('div', 'small', '⚠️ ' + P.err));
     box.appendChild(row(btn(P.dir ? '📁 Changer de dossier' : '📁 Choisir le dossier', choose), P.state === 'perm' ? btn('🔓 Réactiver', reauth, 'ok') : '', btn('⟳ Copier maintenant', sync, 'ghost')));
-    box.appendChild(check('Ne plus mettre les nouvelles photos sur GitHub (copie sur le PC uniquement)', !!ST().pcOnly, (v) => H('settings', { patch: { pcOnly: v } })));
+    box.appendChild(chk('Ne plus mettre les nouvelles photos sur GitHub (copie sur le PC uniquement)', !!ST().pcOnly, (v) => H('settings', { patch: { pcOnly: v } })));
     box.appendChild(el('div', 'small muted', "Avec cette option, une photo copiée sur le PC est supprimée de GitHub pour libérer la place. Elle reste visible sur l'écran tant que le serveur tourne ; après un redémarrage de Render, seules les copies de ton PC la contiennent."));
     box.appendChild(el('div', 'small', sto && sto.gh ? '📊 GitHub : ' + sto.ghPct + ' % utilisé (' + sto.ghUsedMb + ' / ' + sto.ghLimMb + ' Mo). Alertes à 75, 80, 85, 90 et 95 %.' : '📊 GitHub non configuré (pas de quota à surveiller).'));
     return sect('💻 Copie sur mon PC (photos et envois des invités)', box);
@@ -162,10 +163,10 @@
     const box = el('div'), h = ST().happy || {}, W = HS().wallet; box.appendChild(el('div', 'small muted', "Réduction automatique des jetons entre deux heures (arrondie à l'entier, 1 jeton minimum). Tu peux fixer un prix précis ou exclure un article ci-dessous."));
     const fr = el('input'), to = el('input'), pc = el('input'); fr.type = to.type = 'time'; fr.value = h.from || '18:00'; to.value = h.to || '19:30'; pc.type = 'number'; pc.min = 0; pc.max = 90; pc.value = h.pct == null ? 30 : h.pct; pc.style.width = '5em';
     const save = (on) => act('happy.set', { on, from: fr.value, to: to.value, pct: +pc.value, tz: new Date().getTimezoneOffset() });
-    box.appendChild(row(check('Happy hour activée', !!h.on, (v) => save(v)), el('span', 'small', 'de'), fr, el('span', 'small', 'à'), to, el('span', 'small', '−'), pc, el('span', 'small', '%'), btn('💾 Enregistrer', () => save(!!h.on), 'ghost sm')));
+    box.appendChild(row(chk('Happy hour activée', !!h.on, (v) => save(v)), el('span', 'small', 'de'), fr, el('span', 'small', 'à'), to, el('span', 'small', '−'), pc, el('span', 'small', '%'), btn('💾 Enregistrer', () => save(!!h.on), 'ghost sm')));
     const bi = ((HS().x || {}).bar || {}).items || [];
-    if (bi.length) { box.appendChild(el('div', 'small', 'Prix happy hour par article (laisser vide = réduction %) :')); bi.forEach((it) => { const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.placeholder = '🪙'; inp.style.width = '4.5em'; inp.value = it.hjt == null ? '' : it.hjt; box.appendChild(row(el('span', null, (it.emoji || '🍹') + ' ' + it.name + ' (' + (it.jt == null ? 1 : it.jt) + ' 🪙)'), inp, check('Exclu', !!it.noHappy, (v) => act('happy.item', { id: it.id, hjt: inp.value, noHappy: v })), btn('OK', () => act('happy.item', { id: it.id, hjt: inp.value, noHappy: !!it.noHappy }), 'ghost sm'))); }); }
-    box.appendChild(check('📺 Afficher le menu de la buvette (avec les stocks) sur l\'écran projeté', !!ST().barBoard, (v) => act('happy.board', { on: v })));
+    if (bi.length) { box.appendChild(el('div', 'small', 'Prix happy hour par article (laisser vide = réduction %) :')); bi.forEach((it) => { const inp = el('input'); inp.type = 'number'; inp.min = 0; inp.placeholder = '🪙'; inp.style.width = '4.5em'; inp.value = it.hjt == null ? '' : it.hjt; box.appendChild(row(el('span', null, (it.emoji || '🍹') + ' ' + it.name + ' (' + (it.jt == null ? 1 : it.jt) + ' 🪙)'), inp, chk('Exclu', !!it.noHappy, (v) => act('happy.item', { id: it.id, hjt: inp.value, noHappy: v })), btn('OK', () => act('happy.item', { id: it.id, hjt: inp.value, noHappy: !!it.noHappy }), 'ghost sm'))); }); }
+    box.appendChild(chk('📺 Afficher le menu de la buvette (avec les stocks) sur l\'écran projeté', !!ST().barBoard, (v) => act('happy.board', { on: v })));
     return sect('🎉 Happy hour & menu à l\'écran', box);
   }
   (window._barCards = window._barCards || []).push(happyCard);

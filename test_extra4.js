@@ -312,4 +312,7 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
 { const eb = S.newEvent('BARC'), Hb = { role: 'host' }; const Ab = (a, d) => S.hostAction(eb, a, d, Hb); const c1 = Ab('bar.cat', { name: 'Boissons' }), c2 = Ab('bar.cat', { name: 'Bières', parent: c1.id }), c3 = Ab('bar.cat', { name: 'X', parent: c2.id });
   assert(eb.bar.cats.find((c) => c.id === c2.id).parent === c1.id && eb.bar.cats.find((c) => c.id === c3.id).parent === '', 'sous-catégorie sur un seul niveau'); Ab('bar.item', { name: 'Pils', price: 3, cat: c2.id }); Ab('bar.item', { name: 'Bad', price: 1, cat: 'zzz' }); assert(eb.bar.items[0].cat === c2.id && eb.bar.items[1].cat === '', 'article rangé / catégorie inconnue ignorée');
   Ab('bar.catDel', { id: c2.id }); assert(eb.bar.items[0].cat === c1.id && !eb.bar.cats.some((c) => c.id === c2.id), 'suppression : les articles remontent'); }
+/* ---- durée estimée : tient compte du nombre de questions tirées ---- */
+{ const ed = S.newEvent('DUR'); const it = S.mkItem('game', 'quizcine'); it.rounds = []; for (let i = 0; i < 200; i++) it.rounds.push({ q: 'q' + i, opts: ['a', 'b'], correct: 0 }); it.cfg = Object.assign({}, it.cfg, { nTotal: 10 }); ed.program = [it];
+  const XT = require('./extras'); assert(/^10 manche/.test(XT.durInfo(it).txt), 'durée : 10 manches et non 200'); const hx = S.snapFor(ed, { role: 'host' }).host.x; assert(hx.nRounds[it.id] === 10, 'nombre de manches jouées exposé'); }
 console.log('test_extra4 OK'); process.exit(0);

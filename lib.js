@@ -107,6 +107,17 @@ function addPractice(ev, st, n) {
   ex = ex.slice(0, n).map((r) => Object.assign({}, r, { practice: true })); while (ex.length < n) ex.push(ex[0]);
   st.rs = ex.concat(st.rs); st.nPr = (st.nPr || 0) + ex.length;
 }
+/* aperçu des manches réellement jouées (même logique que filterRounds + nbRounds) : sert à estimer la durée */
+function previewRounds(cfg, rs) {
+  const c = cfg || {}, th = norm(c.fTheme || ''), lv = c.fLevel || ''; rs = (rs || []).slice();
+  if (th || lv) { const f = rs.filter((r) => (!th || norm(r.theme || '') === th) && (!lv || r.level === lv)); if (f.length) rs = f; }
+  let nE = Math.max(0, Math.round(+c.nEasy || 0)), nM = Math.max(0, Math.round(+c.nMid || 0)), nH = Math.max(0, Math.round(+c.nHard || 0)); const nT = Math.max(0, Math.round(+c.nTotal || 0));
+  if (nE + nM + nH === 0 && nT > 0) { const pe = Math.max(0, +c.pctEasy || 0), pm = Math.max(0, +c.pctMid || 0), ph = Math.max(0, +c.pctHard || 0), sm = pe + pm + ph || 1; nH = Math.round(nT * ph / sm); nE = Math.round(nT * pe / sm); nM = Math.max(0, nT - nE - nH); }
+  const tot = nE + nM + nH;
+  if (tot > 0) { if (!rs.some((r) => r.level)) rs = rs.slice(0, tot); else { const lvl = (r) => r.level === 'facile' ? 'facile' : r.level === 'difficile' ? 'difficile' : 'moyen', pk = (k, n) => rs.filter((r) => lvl(r) === k).slice(0, n); let out = pk('facile', nE).concat(pk('moyen', nM), pk('difficile', nH)); if (out.length < tot) out = out.concat(rs.filter((r) => !out.includes(r)).slice(0, tot - out.length)); rs = out; } }
+  const nb = Math.min(200, Math.round(+c.nbRounds || 0)); if (nb > 0 && rs.length) { const out = []; while (out.length < nb) out.push(rs[out.length % rs.length]); rs = out; }
+  return rs;
+}
 function makeRounds(h) {
   function startRound(ev, st) {
     st.r++;
@@ -273,4 +284,4 @@ function makeFree(h) {
   };
 }
 
-module.exports = { C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };
+module.exports = { previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };

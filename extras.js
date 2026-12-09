@@ -108,7 +108,7 @@ const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s %
 let EXPL = {}; /* réglage « explication des jeux » de la soirée en cours de calcul */
 function durInfo(it) {
   if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
-  const g = C.GAMES.find((x) => x.key === it.key), rs = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg);
+  const g = C.GAMES.find((x) => x.key === it.key), rs0 = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg), rs = require('./lib').previewRounds(cfg, rs0);
   if (g && rs.length && g.schema) {
     const n = rs.length, tf = +cfg.timeForce > 0 ? +cfg.timeForce : 0, pause = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6, ser = Math.round(+cfg.series || 0), bsec = cfg.breakSecs != null ? +cfg.breakSecs : 12;
     const hasN = (v) => v !== undefined && v !== null && v !== '', isec = hasN(cfg.introSecs) ? +cfg.introSecs : hasN(EXPL.secs) ? +EXPL.secs : 20, prc = Math.max(0, Math.min(3, Math.round(hasN(cfg.practice) ? +cfg.practice : +EXPL.practice || 0)));
@@ -251,7 +251,7 @@ function host(ev, a, d, sess) {
 function hostData(ev) {
   return {
     bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
-    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), nRounds: Object.fromEntries(ev.program.filter((q) => q.kind === 'game').map((q) => { const g = C.GAMES.find((d) => d.key === q.key); return [q.id, require('./lib').previewRounds(Object.assign({}, g && g.cfg, q.cfg), (q.rounds && q.rounds.length) ? q.rounds : []).length]; })), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
     stats: partyStats(ev), badges: badges(ev)
   };
 }
