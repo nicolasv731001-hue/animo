@@ -341,3 +341,6 @@ Onglet Buvette › Carte : « Catégories et sous-catégories » (créer, renomm
 
 ### 🖨 Imprimer la carte de la buvette
 Buvette › Carte › « Imprimer la carte… » : choix du titre, des prix (€ et/ou jetons), des emojis, 1 à 3 colonnes, et cases à cocher par catégorie, sous-catégorie ou article ; ouvre une page d'impression propre (catégories en titres, prix alignés).
+
+### ✏️ / ↔ Buvette : modifier et glisser les articles
+✏️ sur un article ouvre le formulaire pré-rempli (bouton « Modifier » / « Annuler »). Dans « Catégories et sous-catégories », glisse un article sur une catégorie, une sous-catégorie ou « Sans catégorie » pour le ranger (souris ; pas de glisser-déposer au doigt).
