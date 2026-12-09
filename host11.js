@@ -8,23 +8,31 @@
   const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
   const safe = (t) => String(t || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'x';
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' };
-  const P = { dir: null, state: 'none', done: 0, pend: 0, last: '', busy: false, lastTxt: '', err: '' };
+  const P = { dir: null, state: 'none', done: 0, pend: 0, last: '', busy: false, lastTxt: '', err: '', cat: {} };
+  /* un dossier par type d'envoi (facultatif) : sinon tout va dans le dossier général, rangé par type */
+  const CATS = [['photos', '📸 Photos (mur, photomaton, défis photo, avatars…)'], ['gb', '📖 Livre d\'or'], ['draw', '🎨 Dessins (« Dessine et devine »…)'], ['host', '🖼 Images ajoutées par l\'animateur (dossier du diaporama…)'], ['other', '💌 Autres envois']];
+  const catOf = (k) => { k = String(k || ''); return /^gb/.test(k) ? 'gb' : /draw|dess|sketch/.test(k) ? 'draw' : /^host/.test(k) ? 'host' : /wall|photo|mur|booth|chal|selfie|avatar|baby|bebe|enfan/.test(k) || !k ? 'photos' : 'other'; };
 
   /* ----- copie des envois sur le PC ----- */
   async function init() {
     if (!window.PCFS || !PCFS.supported()) { P.state = 'unsupported'; return; }
     const h = await PCFS.saved('copy'); if (h) { P.dir = h; P.state = (await PCFS.queryOnly(h, true)) ? 'ok' : 'perm'; }
+    for (const [c] of CATS) { const d = await PCFS.saved('copy:' + c); if (d) P.cat[c] = { dir: d, state: (await PCFS.queryOnly(d, true)) ? 'ok' : 'perm', done: 0 }; }
   }
+  async function chooseCat(c) { try { const d = await PCFS.pick('copy:' + c, true); P.cat[c] = { dir: d, state: 'ok', done: 0 }; P.err = ''; sync(); } catch (e) { /* annulé */ } window._H.paint(true); chip(); }
+  async function reauthCat(c) { const x = P.cat[c]; if (x && await PCFS.perm(x.dir, true)) { x.state = 'ok'; sync(); } window._H.paint(true); chip(); }
+  async function forgetCat(c) { await PCFS.forget('copy:' + c); delete P.cat[c]; window._H.paint(true); chip(); }
   async function choose() { try { P.dir = await PCFS.pick('copy', true); P.state = 'ok'; P.err = ''; sync(); } catch (e) { /* annulé */ } window._H.paint(true); chip(); }
   async function reauth() { if (P.dir && await PCFS.perm(P.dir, true)) { P.state = 'ok'; sync(); } window._H.paint(true); chip(); }
   async function sync() {
-    if (P.busy || P.state !== 'ok' || !P.dir || !CODE()) return; P.busy = true;
+    const anyCat = Object.values(P.cat).some((x) => x.state === 'ok'); if (P.busy || !CODE() || !((P.state === 'ok' && P.dir) || anyCat)) return; P.busy = true;
     try {
       const r = await A.api('/api/pcsync?e=' + CODE()), name = safe((window._H.EVD && window._H.EVD.name) || CODE()) + '-' + CODE(), ok = [];
       P.pend = r.pend || 0;
       for (const m of r.media) {
-        const ext = EXT[m.mime] || 'bin', path = name + '/' + safe(m.k) + '/' + safe(m.by) + '_' + m.id + '.' + ext;
-        try { if (!(await PCFS.exists(P.dir, path))) { const f = await fetch('/m/' + m.id); if (!f.ok) continue; await PCFS.write(P.dir, path, await f.blob()); } ok.push(m.id); } catch (e) { P.err = 'Écriture impossible : ' + (e.message || e); P.state = 'perm'; break; }
+        const ext = EXT[m.mime] || 'bin', cx = P.cat[catOf(m.k)], own = cx && cx.state === 'ok', dir = own ? cx.dir : (P.state === 'ok' ? P.dir : null);
+        if (!dir) continue; const path = own ? name + '/' + safe(m.by) + '_' + m.id + '.' + ext : name + '/' + safe(m.k) + '/' + safe(m.by) + '_' + m.id + '.' + ext;
+        try { if (!(await PCFS.exists(dir, path))) { const f = await fetch('/m/' + m.id); if (!f.ok) continue; await PCFS.write(dir, path, await f.blob()); } ok.push(m.id); if (own) cx.done++; } catch (e) { P.err = 'Écriture impossible : ' + (e.message || e); if (own) cx.state = 'perm'; else P.state = 'perm'; break; }
       }
       if (ok.length) { await A.api('/api/pcsync/ack?e=' + CODE(), { ids: ok }); P.done += ok.length; P.last = new Date().toLocaleTimeString('fr-FR'); P.pend = Math.max(0, P.pend - ok.length); }
       const txt = JSON.stringify(r.texts); if (txt !== P.lastTxt && P.state === 'ok') { await PCFS.write(P.dir, name + '/textes-invites.json', new Blob([txt], { type: 'application/json' })); P.lastTxt = txt; }
@@ -55,6 +63,9 @@
     const st = P.state === 'ok' ? '✅ Dossier actif — ' + P.done + ' fichier(s) copié(s) depuis l\'ouverture' + (P.last ? ' (dernier : ' + P.last + ')' : '') + (P.pend ? ' · ' + P.pend + ' en attente' : '') : P.state === 'perm' ? '⚠️ Dossier mémorisé : clique « Réactiver » pour l\'autoriser' : P.state === 'unsupported' ? '❌ Ce navigateur ne sait pas écrire dans un dossier : utilise Chrome ou Edge sur ton PC' : 'Aucun dossier choisi';
     box.appendChild(el('div', 'small', st)); if (P.err) box.appendChild(el('div', 'small', '⚠️ ' + P.err));
     box.appendChild(row(btn(P.dir ? '📁 Changer de dossier' : '📁 Choisir le dossier', choose), P.state === 'perm' ? btn('🔓 Réactiver', reauth, 'ok') : '', btn('⟳ Copier maintenant', sync, 'ghost')));
+    { const cb = el('div', 'card'); cb.append(el('b', null, '🗂 Un dossier différent pour chaque type (facultatif)'), el('div', 'small muted', 'Choisis où ranger chaque type d\'envoi : par exemple les photos dans un dossier, le livre d\'or dans un autre, les dessins dans un troisième. Un type sans dossier va dans le dossier général ci-dessus (rangé par type). Navigateur Chrome ou Edge ; il faudra parfois ré-autoriser un dossier après un redémarrage.'));
+      CATS.forEach(([c, l]) => { const x = P.cat[c]; cb.appendChild(row(el('span', null, l + ' : ' + (!x ? 'dossier général' : x.state === 'ok' ? '✅ dossier choisi (' + (x.dir.name || '') + ', ' + x.done + ' copié(s))' : '⚠️ à ré-autoriser')), btn(x ? '📁 Changer' : '📁 Choisir un dossier', () => chooseCat(c), 'ghost sm'), x && x.state === 'perm' ? btn('🔓 Réactiver', () => reauthCat(c), 'ok sm') : '', x ? btn('✖ Retirer', () => forgetCat(c), 'ghost sm') : '')); });
+      box.appendChild(cb); }
     box.appendChild(chk('Ne plus mettre les nouvelles photos sur GitHub (copie sur le PC uniquement)', !!ST().pcOnly, (v) => H('settings', { patch: { pcOnly: v } })));
     box.appendChild(el('div', 'small muted', "Avec cette option, une photo copiée sur le PC est supprimée de GitHub pour libérer la place. Elle reste visible sur l'écran tant que le serveur tourne ; après un redémarrage de Render, seules les copies de ton PC la contiennent."));
     box.appendChild(el('div', 'small', sto && sto.gh ? '📊 GitHub : ' + sto.ghPct + ' % utilisé (' + sto.ghUsedMb + ' / ' + sto.ghLimMb + ' Mo). Alertes à 75, 80, 85, 90 et 95 %.' : '📊 GitHub non configuré (pas de quota à surveiller).'));

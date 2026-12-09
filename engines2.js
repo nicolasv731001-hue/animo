@@ -487,12 +487,24 @@ function galleryItems(ev) {
   return out.slice(-80);
 }
 
+/* pause avec diaporama : jamais deux fois la même image (même d'une pause à l'autre), durée par image calculée d'après la durée de la pause et le nombre d'images */
+function brkQueue(ev, st) {
+  const c = st.cfg, src = []; ['wall', 'gal', 'gb', 'ded', 'lib'].forEach((k) => { if (c['slide' + k[0].toUpperCase() + k.slice(1)] || String(c.slides || '').split(',').includes(k) || c.slides === 'all') src.push(k); });
+  if (!src.length) return { q: [], per: 0 };
+  let E; try { E = require('./extras3'); } catch (x) { return { q: [], per: 0 }; }
+  const seen = ev.slideSeen || (ev.slideSeen = {}), mine = new Set(); let list = E.envShown(ev, 'all').filter((i) => src.includes(i.s) && (i.img || i.text) && !seen[i.s + ':' + i.id] && !mine.has(i.s + ':' + i.id) && mine.add(i.s + ':' + i.id));
+  const D = Math.max(5, +c.time || 60), fixed = Math.round(+c.slideSecs || 0), n = list.length; if (!n) return { q: [], per: 0 };
+  let per = fixed >= 3 ? Math.min(60, fixed) : Math.max(3, Math.min(20, Math.floor(D / n))); const cap = Math.max(1, Math.floor(D / per)); list = list.slice(0, cap); if (!(fixed >= 3)) per = Math.max(3, Math.min(20, Math.floor(D / list.length)));
+  list.forEach((i) => { seen[i.s + ':' + i.id] = 1; });
+  return { q: list.map((i) => ({ src: i.img ? '/m/' + i.img : '', title: ((i.av || '') + ' ' + (i.name || '')).trim(), sub: i.text || '' })), per };
+}
 R['anim:break'] = anim({
   bigTimer: true,
-  init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; },
+  init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; st.idx = 0; const b = brkQueue(ev, st); st.sq = b.q; st.per = b.per; st.nextAt = now() + (b.per || 8) * 1000; },
   duration: (st) => +st.cfg.time,
+  tick(ev, st, t) { if (st.sq && st.idx < st.sq.length && t >= st.nextAt) { st.idx++; st.nextAt = t + st.per * 1000; return true; } return false; },
   controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
-  play: (ev, st, role) => (st.cfg.noMsg ? [{ t: 'big', text: '🍽️' }] : [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }]).concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
+  play: (ev, st, role) => (() => { if (!st.sq || st.idx >= st.sq.length) return null; return [{ t: 'slides', items: [st.sq[st.idx]], secs: st.per, key: 'b' + st.idx }, { t: 'note', text: 'Image ' + (st.idx + 1) + ' / ' + st.sq.length }].concat(st.cfg.noMsg ? [] : [{ t: 'note', text: (st.cfg.text || 'Pause !') + ' — on reprend dans…' }], st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : []); })() || (st.cfg.noMsg ? [{ t: 'big', text: '🍽️' }] : [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }]).concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
 });
 
 R['anim:slot'] = anim({

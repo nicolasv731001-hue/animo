@@ -7,6 +7,7 @@
   window.PCFS = {
     supported: sup,
     async saved(name) { try { return (await tx('readonly', (s) => s.get(name))) || null; } catch (e) { return null; } },
+    async forget(name) { try { await tx('readwrite', (s) => s.delete(name)); } catch (e) { /* */ } },
     async perm(h, write) { if (!h) return false; const o = { mode: write ? 'readwrite' : 'read' }; try { if ((await h.queryPermission(o)) === 'granted') return true; return (await h.requestPermission(o)) === 'granted'; } catch (e) { return false; } },
     async queryOnly(h, write) { try { return (await h.queryPermission({ mode: write ? 'readwrite' : 'read' })) === 'granted'; } catch (e) { return false; } },
     async pick(name, write) { const h = await window.showDirectoryPicker({ mode: write ? 'readwrite' : 'read', id: name }); try { await tx('readwrite', (s) => s.put(h, name)); } catch (e) { /* non mémorisé */ } return h; },
