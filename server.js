@@ -128,12 +128,14 @@ function startCur(ev, item) {
   ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }
+  try { XT.vdjAuto(ev, item, 'start'); } catch (e) { /* */ }
   if (ev.settings.pushAuto !== false && item.id !== 'adhoc-x') PUSH.notify(allPlayers(ev).filter((p) => p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: (def.emoji || '🎮') + ' ' + (item.title || def.name) + ' commence !', url: '/play.html?e=' + ev.code, tag: 'game' }).catch(() => {});
   dirty(ev); return true;
 }
 function endCur(ev, done) {
   const c = ev.live.cur; if (!c) return;
   const it = ev.program.find((x) => x.id === c.itemId); if (it && done !== false) it.done = true;
+  try { XT.vdjAuto(ev, it, 'end'); } catch (e) { /* */ }
   try { XT.onEnd(ev, c); const h = (ev.hist || [])[(ev.hist || []).length - 1]; if (h) X2.onEnd(ev, c, h); } catch (e) { /* */ }
   Object.keys(ev.duels).forEach((k) => { if (ev.duels[k].main) delete ev.duels[k]; });
   ev.live.cur = null; ev.live.lobby = 'ranking'; dirty(ev); saveLater();
@@ -320,7 +322,7 @@ const ACCS = ['🎩', '👑', '🕶️', '🎀', '🧢', '🎧', '🌸', '🎓']
 const okAv = (s) => typeof s === 'string' && (C.AVATARS.includes(s) || ACCS.some((a) => s.startsWith(a) && C.AVATARS.includes(s.slice(a.length))));
 function hostAction(ev, a, d, sess) {
   const live = ev.live, cur = live.cur, isHost = sess.role === 'host';
-  if (/^(bots|plan|bar|trk|rehearsal)[.]/.test(a)) { const r = XT.host(ev, a, d || {}, sess); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(bots|plan|bar|trk|rehearsal|vdj)[.]/.test(a)) { const r = XT.host(ev, a, d || {}, sess); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (!isHost && !COHOST_OK.has(a) && !/^(board|poll|rank)\./.test(a)) return { err: 'Droit insuffisant (animateur uniquement)' };
   d = d || {};
   if (a === 'undo') { const r = X6.undo(ev); if (r.err) return r; dirty(ev); saveLater(); return r; }

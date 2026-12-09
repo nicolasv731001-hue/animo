@@ -236,9 +236,29 @@ function partyStats(ev) {
 }
 
 /* ---------- Routage des actions animateur ---------- */
+
+/* ---------- Pilotage de VirtualDJ (via le relais sur le PC : plugin « Network Control ») ---------- */
+const VDJ_PRESETS = { play: 'play', pause: 'pause', stop: 'stop', next: 'automix_skip', playpause: 'play_pause' };
+const VDJ_LABEL = { play: '▶ Lecture', pause: '⏸ Pause', stop: '⏹ Stop', next: '⏭ Morceau suivant', playpause: '⏯ Lecture/Pause' };
+function vdjQueue(ev, cmd, script) {
+  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 }); const sc = String(script || VDJ_PRESETS[cmd] || '').trim().slice(0, 200); if (!sc) return null;
+  const c = { id: ++v.seq, script: sc, label: VDJ_LABEL[cmd] || ('📜 ' + sc), t: Date.now(), sent: false }; v.q.push(c); if (v.q.filter((q) => !q.done).length > 50) { const i = v.q.findIndex((q) => !q.done); v.q.splice(i, 1); } return c;
+}
+function vdjAuto(ev, item, when) { const k = when === 'start' ? 'vdjStart' : 'vdjEnd', cmd = item && item.cfg && item.cfg[k]; if (cmd && VDJ_PRESETS[cmd]) vdjQueue(ev, cmd); }
+function vdjHost(ev, a, d) {
+  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 });
+  if (a === 'vdj.cmd') { const c = vdjQueue(ev, String(d.cmd || ''), d.cmd === 'script' ? d.script : ''); return c ? { ok: true, id: c.id } : { err: 'Commande vide' }; }
+  if (a === 'vdj.poll') {
+    v.bridgeAt = Date.now(); (Array.isArray(d.ack) ? d.ack : []).slice(0, 20).forEach((k) => { const c = v.q.find((x) => x.id === +k.id); if (c) { c.res = String(k.res || '').slice(0, 80); c.tries = (c.tries || 0) + 1; if (k.ok || c.tries >= 5) { c.done = true; c.ok = !!k.ok; v.log.unshift({ t: Date.now(), label: c.label, ok: !!k.ok, res: c.res + (k.ok ? '' : ' (abandonné après 5 essais)') }); } else c.sent = false; /* VirtualDJ injoignable : on réessaie */ } }); v.log = v.log.slice(0, 8);
+    v.q.forEach((c) => { if (c.sent && !c.done && Date.now() - (c.sentAt || 0) > 20000) c.sent = false; }); const out = v.q.filter((c) => !c.sent && !c.done); out.forEach((c) => { c.sent = true; c.sentAt = Date.now(); }); v.q = v.q.filter((c) => !c.done || Date.now() - c.t < 600000); return { ok: true, cmds: out.map((c) => ({ id: c.id, script: c.script })) };
+  }
+  if (a === 'vdj.clear') { v.q = v.q.filter((c) => c.done); return { ok: true }; }
+  return { err: 'Action VirtualDJ inconnue' };
+}
 function host(ev, a, d, sess) {
   const isHost = sess.role === 'host';
   if (/^bar\./.test(a)) return barHost(ev, a, d);
+  if (/^vdj\./.test(a)) return vdjHost(ev, a, d);
   if (/^trk\./.test(a)) return trkHost(ev, a, d);
   if (a === 'plan.rebase') return planHost(ev, a, d);
   if (!isHost) return { err: 'Droit insuffisant (animateur uniquement)' };
@@ -251,8 +271,8 @@ function host(ev, a, d, sess) {
 function hostData(ev) {
   return {
     bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
-    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), nRounds: Object.fromEntries(ev.program.filter((q) => q.kind === 'game').map((q) => { const g = C.GAMES.find((d) => d.key === q.key); return [q.id, require('./lib').previewRounds(Object.assign({}, g && g.cfg, q.cfg), (q.rounds && q.rounds.length) ? q.rounds : []).length]; })), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), vdj: (() => { const v = ev.vdj || {}; return { bridge: Date.now() - (v.bridgeAt || 0) < 8000, log: (v.log || []).slice(0, 5), pending: (v.q || []).filter((c) => !c.done).length }; })(), nRounds: Object.fromEntries(ev.program.filter((q) => q.kind === 'game').map((q) => { const g = C.GAMES.find((d) => d.key === q.key); return [q.id, require('./lib').previewRounds(Object.assign({}, g && g.cfg, q.cfg), (q.rounds && q.rounds.length) ? q.rounds : []).length]; })), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
     stats: partyStats(ev), badges: badges(ev)
   };
 }
-module.exports = { init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };
+module.exports = { vdjAuto, init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };

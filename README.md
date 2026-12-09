@@ -347,3 +347,8 @@ Buvette › Carte › « Imprimer la carte… » : choix du titre, des prix (€
 
 ### ☕ Pause à l'endroit voulu
 Chaque ligne du Programme a un bouton « ☕ Pause après » : durée en minutes, message oui/non (texte libre) et musique oui/non (morceau de la bibliothèque), insérée juste après cet élément. Les pauses automatiques (Outils) acceptent aussi plusieurs durées (10, 5, 15).
+
+### 🎧 Piloter VirtualDJ depuis Animo
+Prérequis : VirtualDJ 2023 ou plus récent (licence Pro) avec le plugin **Network Control** (Config › Extensions › Effets › Autres), dont tu notes le port et le mot de passe. Sur le PC de VirtualDJ :
+`node vdj-bridge.js --url https://TON-SITE.onrender.com --event CODE --login nico --code 1234 --vdj-port 80 --vdj-pass MOTDEPASSE`
+Le relais envoie toujours le titre en cours à Animo ET reçoit les ordres d'Animo (toutes les 1,5 s) pour les exécuter dans VirtualDJ. Dans Direct › Musique en cours : ▶ Lecture, ⏸ Pause, ⏹ Stop, ⏭ Suivant (automix_skip) et une commande VDJScript libre ; l'état du relais (🟢/🔴) et les derniers ordres s'affichent. Dans une pause (« ☕ Pause après » ou réglages de la pause) : « VirtualDJ au début / à la fin de la pause » = lancer, pause ou stop automatiquement.

@@ -288,6 +288,13 @@
     const post = async (b) => { try { await A.api('/api/np', Object.assign({ e: CODE() }, b)); } catch (e) { A.toast(e.message || 'Erreur'); } };
     const t = el('input'), a = el('input'); t.placeholder = 'Titre (saisie manuelle)'; a.placeholder = 'Artiste (facultatif)';
     box.append(t, a, row(btn('Afficher', () => { if (t.value.trim()) { post({ title: t.value, artist: a.value, show: true }); A.toast('Morceau affiché ✔'); t.value = ''; a.value = ''; } }, 'sm'), btn('Effacer', () => post({ title: '', artist: '' }), 'ghost sm'), btn('Masquer / afficher', () => post({ show: !(n) }), 'ghost sm')));
+    { const vx = ((HS().x || {}).vdj) || {}, st = el('div', 'small'); st.textContent = vx.bridge ? '🟢 Relais VirtualDJ connecté : tu peux piloter la platine d\'ici.' : '🔴 Relais non connecté : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README) pour piloter la platine.'; box.appendChild(st);
+      const send = async (cmd, script) => { try { const r = await H('vdj.cmd', { cmd, script }); if (r && r.ok) A.toast('Ordre envoyé à VirtualDJ'); } catch (e) { /* toast déjà affiché */ } };
+      box.appendChild(row(btn('▶ Lecture', () => send('play'), 'ok'), btn('⏸ Pause', () => send('pause'), 'ghost sm'), btn('⏹ Stop', () => send('stop'), 'ghost sm'), btn('⏭ Suivant', () => send('next'), 'ghost sm')));
+      const sc = el('input'); sc.placeholder = 'Commande VirtualDJ libre (ex : deck 1 play)'; box.appendChild(row(sc, btn('Envoyer', () => { if (sc.value.trim()) { send('script', sc.value.trim()); sc.value = ''; } }, 'ghost sm')));
+      if (vx.pending) box.appendChild(row(el('span', 'small', '⏳ ' + vx.pending + ' ordre(s) en attente : ' + (vx.bridge ? 'envoi en cours…' : 'ils partiront dès que le relais sera relancé (rien n\'est perdu).')), btn('🗑 Annuler les ordres en attente', () => H('vdj.clear'), 'ghost sm')));
+      (vx.log || []).forEach((l) => box.appendChild(el('div', 'small muted', (l.ok ? '✅ ' : '⚠️ ') + l.label + ' — ' + l.res)));
+      box.appendChild(el('div', 'small muted', 'VirtualDJ 2023+ (licence Pro) : Config › Extensions › Effets › Autres › installe « Network Control », note son port et son mot de passe, puis lance le relais avec --vdj-port et --vdj-pass. Les morceaux restent préparés dans VirtualDJ ; Animo envoie seulement lecture / pause / stop / suivant (ou toute commande VDJScript).')); }
     box.appendChild(el('div', 'small muted', "Automatique avec VirtualDJ : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README). Le titre s'affiche sur l'écran projeté et sur les téléphones, et coche « joué » la demande de morceau correspondante."));
     return sect('🔊 Musique en cours (VirtualDJ)', box);
   }
