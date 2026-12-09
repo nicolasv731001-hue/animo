@@ -118,6 +118,14 @@
   }
 
   /* ---------- Programme ---------- */
+  function pauseAfter(it) {
+    const old = document.getElementById('afterbox'); if (old) old.remove(); const box = el('div', 'card'); box.id = 'afterbox'; box.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9999;max-width:30em;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 40px #000a;background:#1e2a5a';
+    const tracks = (((window._H.SNAP || {}).host || {}).x || {}).tracks || [];
+    const mn = input('pa_min', 'Minutes', { type: 'number', min: 1, v: 10 }), mg = check('pa_msg', '💬 Afficher un message sur les écrans', { v: true }), tx = input('pa_txt', 'Message', { v: 'Pause — on revient dans quelques minutes !' }), mu = check('pa_mus', '🎵 Jouer de la musique pendant la pause', { v: false }), ms = select('pa_mus_src', tracks.length ? tracks.map((t) => [t.src, '🎵 ' + t.name]) : [['', '(aucun morceau : ajoute-en dans la bibliothèque)']]);
+    box.append(el('h3', null, '☕ Pause après ' + (it.title || '')), field('Durée de la pause (minutes)', mn), mg, tx, mu, ms);
+    box.appendChild(row(btn('➕ Insérer la pause', async () => { const p = EVD().program, i = p.findIndex((x) => x.id === it.id); if (i < 0) return; const D2 = window._H.D, music = D2.pa_mus && D2.pa_mus_src ? D2.pa_mus_src : '', noMsg = !D2.pa_msg; p.splice(i + 1, 0, { id: Math.random().toString(36).slice(2, 6), kind: 'anim', key: 'break', title: '☕ Pause', cfg: { minutes: Math.max(0.5, +mn.value || 10), text: noMsg ? '' : tx.value, noMsg, music }, rounds: [], on: true, auto: true, done: false }); box.remove(); await saveProg(); A.toast('☕ Pause de ' + (+mn.value || 10) + ' min insérée'); }, 'ok'), btn('Fermer', () => box.remove(), 'ghost')));
+    document.body.appendChild(box);
+  }
   async function afterBox(it) {
     let r; try { r = await window._H.H('after.suggest', { id: it.id }); } catch (e) { return; } if (!r || r.err) { A.toast((r && r.err) || 'Impossible'); return; }
     const old = document.getElementById('afterbox'); if (old) old.remove(); const box = el('div', 'card'); box.id = 'afterbox'; box.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9999;max-width:30em;width:92%;max-height:75vh;overflow:auto;box-shadow:0 10px 40px #000a;background:#1e2a5a';
@@ -132,6 +140,7 @@
     const E = EVD(), p = E.program, list = el('div');
     const add = (kind, key) => { const mk = (window.CATALOG.GAMES.concat(window.CATALOG.ANIMS)).find((x) => x.key === key && (kind === 'anim' ? window.CATALOG.ANIMS.includes(x) : window.CATALOG.GAMES.includes(x))); const it = { id: Math.random().toString(36).slice(2, 6), kind, key, title: mk.name, cfg: JSON.parse(JSON.stringify(mk.cfg || {})), rounds: JSON.parse(JSON.stringify(mk.sample || [])), on: true, auto: true, done: false }; p.push(it); saveProg(); };
     p.forEach((it, i) => { const def = defOf(it) || {}; const r = el('div', 'pi' + (it.done ? ' done' : '')); r.append(el('span', null, (it.cfg && it.cfg.emoji) || def.emoji || '❓'), el('span', 't', it.title + (def.lvl ? '  ' + lvlTxt(def.lvl) : '')), el('span', 'small muted', (it.rounds || []).length ? (((window._H.SNAP.host.x || {}).nRounds || {})[it.id] != null && ((window._H.SNAP.host.x || {}).nRounds || {})[it.id] !== it.rounds.length ? ((window._H.SNAP.host.x || {}).nRounds)[it.id] + ' joué(es) sur ' + it.rounds.length : it.rounds.length + ' manche(s)') : ''),
+      btn('☕ Pause après', () => pauseAfter(it), 'ghost sm'),
       btn('💡 Après ?', () => afterBox(it), 'ghost sm'),
       ...(it.kind === 'game' && def.schema ? [(() => { const c = it.cfg || (it.cfg = {}), v = c.practice == null || c.practice === '' ? null : +c.practice; const b = btn(v === null ? '🧪 Exemple : réglage général' : v === 0 ? '🧪 Sans exemple' : '🧪 ' + v + ' exemple' + (v > 1 ? 's' : ''), () => { const nx = v === null ? 1 : v === 1 ? 2 : v === 2 ? 0 : null; if (nx === null) delete c.practice; else c.practice = nx; saveProg(); }, v ? 'sm' : 'ghost sm'); b.title = 'Manche(s) d\'exemple qui ne comptent pas, avant le vrai jeu. Clique pour changer.'; return b; })()] : []),
       btn(it.on ? '✔ actif' : '⏸ off', () => { it.on = !it.on; saveProg(); }, 'ghost sm'), btn('↑', () => { if (i) { [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveProg(); } }, 'ghost sm'), btn('↓', () => { if (i < p.length - 1) { [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveProg(); } }, 'ghost sm'), btn('✏️', () => itemEditor(it, saveProg), 'sm'), btn('🗑', () => { p.splice(i, 1); saveProg(); }, 'danger sm')); list.appendChild(r); });

@@ -486,7 +486,7 @@ R['anim:break'] = anim({
   init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; },
   duration: (st) => +st.cfg.time,
   controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
-  play: (ev, st, role) => [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }].concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
+  play: (ev, st, role) => (st.cfg.noMsg ? [{ t: 'big', text: '🍽️' }] : [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }]).concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
 });
 
 R['anim:slot'] = anim({

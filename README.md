@@ -344,3 +344,6 @@ Buvette › Carte › « Imprimer la carte… » : choix du titre, des prix (€
 
 ### ✏️ / ↔ Buvette : modifier et glisser les articles
 ✏️ sur un article ouvre le formulaire pré-rempli (bouton « Modifier » / « Annuler »). Dans « Catégories et sous-catégories », glisse un article sur une catégorie, une sous-catégorie ou « Sans catégorie » pour le ranger (souris ; pas de glisser-déposer au doigt).
+
+### ☕ Pause à l'endroit voulu
+Chaque ligne du Programme a un bouton « ☕ Pause après » : durée en minutes, message oui/non (texte libre) et musique oui/non (morceau de la bibliothèque), insérée juste après cet élément. Les pauses automatiques (Outils) acceptent aussi plusieurs durées (10, 5, 15).
