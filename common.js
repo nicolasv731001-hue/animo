@@ -198,6 +198,7 @@
     prize(b) { const d = el('div', 'prizecard'); if (b.img) { const im = el('img'); im.src = '/m/' + b.img; d.appendChild(im); } const t = el('div', 'pz'); t.append(el('div', 'pzl', b.label || '🎁 Le lot'), el('h2', 'title', b.name)); if (b.donor) t.append(el('div', 'thx', '🙏 Merci à ' + b.donor + ' pour ce lot')); if (b.text) t.append(el('div', 'small', b.text)); d.appendChild(t); return d; },
     title(b) { const d = el('div'); d.append(el('h2', 'title', b.text)); if (b.sub) d.append(el('div', 'sub', b.sub)); return d; },
     text(b) { return el('div', 'text', b.text); },
+    howto(b) { const w = el('div', 'howto'); w.style.cssText = 'margin:.6em auto;max-width:60em;padding:.8em 1em;border-radius:1em;background:rgba(255,255,255,.08);text-align:left;font-size:clamp(1.05rem,3.8vmin,3.4rem);line-height:1.35'; const h = el('div', null, b.title); h.style.cssText = 'font-weight:800;margin-bottom:.35em;text-align:center'; w.appendChild(h); (b.lines || []).forEach((t) => { const d = el('div', null, t); d.style.margin = '.3em 0'; w.appendChild(d); }); return w; },
     note(b) { return el('div', 'note', b.text); },
     wait(b) { return el('div', 'wait', b.text); },
     q(b) { return el('div', 'q' + (b.big ? ' big' : ''), b.text); },

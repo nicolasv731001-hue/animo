@@ -105,12 +105,14 @@ function storage() {
 /* ---------- Planning de soirée ---------- */
 const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s % 60; return (m ? m + ' min' : '') + (m && r ? ' ' : '') + (r || !m ? r + ' s' : ''); };
 /* durée estimée d'un élément du programme : { secs, txt } (txt explique le calcul) */
+let EXPL = {}; /* réglage « explication des jeux » de la soirée en cours de calcul */
 function durInfo(it) {
   if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
   const g = C.GAMES.find((x) => x.key === it.key), rs = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg);
   if (g && rs.length && g.schema) {
     const n = rs.length, tf = +cfg.timeForce > 0 ? +cfg.timeForce : 0, pause = cfg.pause != null && cfg.pause !== '' ? +cfg.pause : 6, ser = Math.round(+cfg.series || 0), bsec = cfg.breakSecs != null ? +cfg.breakSecs : 12;
-    let tot = 3.5 + 12, play = 0; rs.forEach((r) => { play += tf || (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20)); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
+    const hasN = (v) => v !== undefined && v !== null && v !== '', isec = hasN(cfg.introSecs) ? +cfg.introSecs : hasN(EXPL.secs) ? +EXPL.secs : 20, prc = Math.max(0, Math.min(3, Math.round(hasN(cfg.practice) ? +cfg.practice : +EXPL.practice || 0)));
+    let tot = (isec > 0 ? isec : 3.5) + 12, play = 0; if (prc > 0) tot += prc * ((cfg.time != null ? +cfg.time : 20) + pause) + 4; rs.forEach((r) => { play += tf || (r.time != null ? +r.time : (cfg.time != null ? +cfg.time : 20)); }); tot += play + n * pause; let nb = 0; if (ser > 0) nb = Math.floor((n - 1) / ser); tot += nb * (bsec > 0 ? bsec : 0);
     const per = tf || (rs[0] && rs[0].time != null ? +rs[0].time : (cfg.time != null ? +cfg.time : 20));
     return { secs: tot, txt: n + ' manche(s) × ' + per + ' s + ' + n + ' pause(s) de ' + pause + ' s' + (nb ? ' + ' + nb + ' pause(s) score' : '') + ' + intro/fin ≈ ' + fmtDur(tot) };
   }
@@ -121,6 +123,7 @@ const defMins = (it) => { if (it.mins > 0) return +it.mins; return Math.max(1 / 
 /* rattrapage d'un retard : on retire des secondes de façon ÉQUILIBRÉE (au prorata de la durée de chacun) sur les pauses et moments libres à venir,
    sans jamais descendre sous 40 % de la durée prévue ; s'il en manque, on raccourcit aussi, au prorata, les pauses entre deux manches des jeux à venir (3 s minimum). */
 function catchup(ev, secs) {
+  EXPL = ev.settings.explain || {};
   let need = Math.round(+secs); if (!(need > 0)) return { err: 'Aucun retard à rattraper' };
   const cur = ev.live.cur, ups = ev.program.filter((x) => x.on && !x.done && !(cur && cur.itemId === x.id)), lines = []; const total0 = need;
   const slots = ups.filter((x) => x.kind === 'anim' && (x.key === 'break' || x.key === 'slot')).map((x) => { const d = Math.round(defMins(x) * 60), o = Math.round((+(x.cfg && x.cfg.minutes0) || defMins(x)) * 60); return { x, d, o, cut: 0, floor: Math.min(d, Math.max(60, Math.round(o * 0.4))) }; });
@@ -140,7 +143,7 @@ function planHost(ev, a, d) {
   if (a === 'plan.rebase') { // le prochain jeu non joué (ou en cours) démarre maintenant : startAt est recalculé
     const nm = Math.round(+d.nowMin); if (!(nm >= 0 && nm < 1440)) return { err: 'Heure invalide' };
     let acc = 0; const first = ev.program.findIndex((x) => x.on && !x.done || (ev.live.cur && ev.live.cur.itemId === x.id));
-    ev.program.forEach((x, i) => { if (i < first && x.on) acc += defMins(x); });
+    EXPL = ev.settings.explain || {}; ev.program.forEach((x, i) => { if (i < first && x.on) acc += defMins(x); });
     const t = nm - acc; ev.settings.startAt = String(Math.floor(((t % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((t % 60) + 60) % 60).padStart(2, '0'); return { ok: true };
   }
   return { err: 'Action inconnue' };
@@ -245,7 +248,7 @@ function host(ev, a, d, sess) {
 function hostData(ev) {
   return {
     bots: allPlayers(ev).filter((p) => p.bot).length, startAt: ev.settings.startAt || '',
-    mins: Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)])), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
+    mins: (EXPL = ev.settings.explain || {}, Object.fromEntries(ev.program.map((x) => [x.id, defMins(x)]))), minsTxt: Object.fromEntries(ev.program.map((x) => [x.id, x.mins > 0 ? 'durée fixée à la main' : durInfo(x).txt])), tracks: ev.tracks || [], bar: ev.bar || { items: [], sales: [], vouchers: [] },
     stats: partyStats(ev), badges: badges(ev)
   };
 }

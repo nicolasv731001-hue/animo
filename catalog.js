@@ -568,6 +568,99 @@
     photochal: 'Défi photo : tu lances un défi, chacun envoie une photo depuis son téléphone, elles apparaissent sur l\'écran.'
   };
   ANIMS.forEach((a) => { if (HOW[a.key]) a.how = HOW[a.key]; });
+  /* Explications « comment on joue » affichées sur l'écran et les téléphones avant chaque jeu (par mode, avec exceptions par jeu) */
+  const GH_MODE = {
+    choice: 'Une question apparaît avec plusieurs réponses.\nChoisis ta réponse sur ton téléphone avant la fin du chrono.\nBonne réponse = des points, et plus tu réponds vite, plus tu en gagnes !',
+    order: 'Des éléments apparaissent dans le désordre.\nSur ton téléphone, touche-les dans le bon ordre avant la fin du chrono.\nPlus tu es juste et rapide, plus tu marques.',
+    vote: 'Une question est posée à toute la salle.\nVote sur ton téléphone en touchant ta réponse (ou la personne choisie).\nLes résultats s\'affichent sur l\'écran géant.',
+    number: 'Tu dois trouver un nombre.\nTape ta proposition sur ton téléphone.\nLe plus proche de la bonne valeur gagne des points.',
+    submitvote: 'Chacun envoie sa proposition depuis son téléphone (réponse, photo ou dessin).\nEnsuite, tout le monde vote pour la meilleure.\nTu ne peux pas voter pour toi !',
+    text: 'Une énigme s\'affiche sur l\'écran.\nTape ta réponse sur ton téléphone, le plus vite possible.\nLe premier à trouver gagne le plus de points.',
+    perform: 'Un invité est tiré au sort et passe sur le devant de la scène.\nLes autres regardent, devinent ou votent selon le jeu.\nL\'animateur valide le résultat.',
+    draw: 'Un invité dessine sur son téléphone, tout le monde voit le dessin en direct sur l\'écran géant.\nLes autres devinent en tapant leur réponse.\nPlus tu trouves vite, plus tu gagnes de points.',
+    imposter: 'Chacun reçoit un mot secret sur son téléphone… sauf l\'imposteur, qui a un mot différent (ou aucun).\n1) Chacun donne UN mot d\'indice. 2) On débat à voix haute. 3) On vote pour désigner l\'imposteur.\nSi l\'imposteur est démasqué, ceux qui l\'ont trouvé gagnent des points ; sinon c\'est lui qui marque.',
+    reflex: 'Un jeu de réflexes sur ton téléphone.\nSuis bien la consigne affichée sur l\'écran géant.\nLe plus rapide (ou le plus précis) gagne.',
+    memory: 'Des cartes sont retournées face cachée.\nÀ ton tour, retrouve deux cartes identiques.\nLe joueur qui trouve le plus de paires gagne.',
+    bingo: 'Tu as une grille de titres sur ton téléphone.\nQuand le DJ joue un morceau de ta grille, touche la case.\nPremier à compléter sa ligne ou sa grille : crie BINGO !',
+    loto: 'Les boules de 1 à 90 sont tirées sur l\'écran géant.\nTon carton est sur ton téléphone : les numéros sortis se cochent tout seuls.\nQuine, double quine, carton plein : prévenez l\'animateur !',
+    karaoke: 'Les paroles défilent sur l\'écran géant : chante !\nÀ la fin, le public applaudit — l\'applaudimètre donne la note.',
+    chain: 'Chaque mot doit commencer par la dernière lettre du mot précédent.\nTape ton mot sur ton téléphone quand c\'est ton tour.\nPlus le mot est long, plus il rapporte.',
+    bid: 'Un défi est annoncé. Mise des points pour le relever !\nLe plus offrant doit réaliser le défi.\nRéussi : il gagne sa mise. Raté : il la perd.',
+    chairs: 'La musique joue, puis s\'arrête d\'un coup.\nAppuie vite sur ton téléphone pour t\'asseoir : il y a toujours une chaise de moins !\nLe dernier debout gagne.',
+    duel: 'Deux invités sont tirés au sort et s\'affrontent en direct.\nLes autres encouragent et regardent l\'écran géant.',
+    bomb: 'Une bombe passe de téléphone en téléphone.\nQuand tu la reçois, passe-la vite à quelqu\'un d\'autre !\nCelui qui la tient quand elle explose est éliminé.',
+    petitbac: 'Une lettre est tirée au sort et des catégories s\'affichent.\nTrouve un mot par catégorie qui commence par cette lettre.\nUne réponse que personne d\'autre n\'a trouvée vaut double !',
+    werewolf: 'Chacun reçoit un rôle secret sur son téléphone.\nLa nuit, les loups dévorent quelqu\'un ; le jour, le village débat puis vote pour éliminer un suspect.\nLe village gagne s\'il élimine tous les loups.',
+    escape: 'Chaque équipe reçoit une série d\'énigmes sur ses téléphones.\nRésolvez-les ensemble, dans l\'ordre.\nLa première équipe à s\'échapper gagne !',
+    match: 'Une question, une réponse libre à taper.\nTu marques si quelqu\'un d\'autre a écrit la même chose que toi.\nPense comme les autres !',
+    top5: 'Un sondage a été fait : à toi de deviner les réponses les plus citées.\nTape tes propositions sur ton téléphone.\nChaque réponse du top trouvée rapporte des points.',
+    wordsearch: 'Une grille de lettres s\'affiche, avec des mots cachés.\nTape les mots que tu repères sur ton téléphone.\nChaque mot trouvé rapporte des points.',
+    hangman: 'Un mot est caché. Tout le monde propose des lettres.\nUne bonne lettre rapporte des points, une mauvaise coûte une vie au bonhomme.\nSauvez-le ensemble !'
+  };
+  const GH_KEY = {
+    imposteur: GH_MODE.imposter, menteur: 'Chacun reçoit le thème… sauf le menteur, qui ne le connaît pas !\n1) Chacun donne UN mot d\'indice. 2) On débat à voix haute. 3) On vote pour démasquer le menteur.\nLe menteur doit bluffer pour ne pas se faire repérer.',
+    tupreferes: 'Un dilemme, deux choix : touche celui que tu préfères sur ton téléphone.\nOn découvre comment la salle se répartit. Pas de points, juste pour rire !',
+    majorite: 'Une question, plusieurs choix : vote sur ton téléphone.\nTu gagnes des points si tu votes comme la majorité de la salle.\nLis bien la salle !',
+    quidenous: 'Une question du genre « qui est le plus… ? ».\nVote pour l\'invité qui correspond le mieux, sur ton téléphone.\nL\'élu gagne des points (et la gloire).',
+    quitteoudouble: 'Avant chaque question, tu choisis : jouer prudent ou tenter le quitte ou double !\nBonne réponse avec double : points doublés. Mauvaise réponse : tu perds ta mise.',
+    vraifaux: 'Des affirmations s\'affichent en rafale.\nRéponds « Vrai » ou « Faux » sur ton téléphone, le plus vite possible.',
+    plusoumoins: 'Un nombre mystère est caché.\nPropose un nombre : l\'appli te dit « plus grand » ou « plus petit ».\nLe premier à le trouver gagne !',
+    justenombre: 'Seul le nombre EXACT rapporte gros.\nSi personne ne le trouve, le plus proche touche un lot de consolation.',
+    bluff: 'Une question dont personne ne connaît la réponse.\n1) Invente une fausse réponse crédible sur ton téléphone. 2) Tout le monde vote pour la vraie.\nTu gagnes des points si on vote pour ta fausse réponse !',
+    actionverite: 'Un invité est tiré au sort et choisit sur son téléphone : Action ou Vérité ?\nUne carte du type choisi s\'affiche sur l\'écran géant.\nIl relève le défi (ou répond sincèrement !). L\'animateur valide.',
+    mime: 'Un invité reçoit un mot sur son téléphone et le mime, interdiction de parler !\nLes autres devinent à voix haute.\nL\'animateur valide quand le mot est trouvé.',
+    motinterdit: 'Fais deviner le mot affiché sur ton téléphone SANS dire les mots interdits.\nLe public surveille et crie « Interdit ! » si tu te trompes.',
+    tabous: 'Fais deviner le mot à ton équipe sans dire les mots tabous.\nL\'équipe adverse surveille et te stoppe si tu en dis un.',
+    timesup: 'Trois manches avec les mêmes cartes :\n1) décris avec des phrases, 2) un seul mot, 3) mime seulement.\nÀ jouer par équipes : chaque carte trouvée rapporte un point à l\'équipe.',
+    mimeequipes: 'Chaque équipe envoie un mimeur qui reçoit un mot sur son téléphone.\nSes coéquipiers devinent. L\'écran compte les points d\'équipe.',
+    course: 'Des épreuves physiques ou rigolotes.\nLa première équipe qui réussit marque. L\'animateur désigne le gagnant.',
+    tapotage: 'Quand le jeu démarre, tape sur ton écran le plus vite possible !\nChaque tape compte, jusqu\'à la fin du temps.',
+    reflexe: 'Attends que l\'écran devienne VERT… puis tape le plus vite possible !\nSi tu tapes trop tôt, tu es éliminé.',
+    chrono: 'Arrête le chrono pile sur le temps demandé, sans voir les secondes défiler.\nLe plus proche gagne.',
+    emojis: 'Des émojis s\'affichent : ils cachent un film, une chanson ou une expression.\nTape ta réponse sur ton téléphone, le plus vite possible.',
+    blindtest: 'Le DJ lance un morceau.\nTape le titre ou l\'artiste sur ton téléphone dès que tu le reconnais.\nLe premier à trouver marque le plus de points.',
+    photomystere: 'Une photo se dévoile peu à peu sur l\'écran.\nTape ce que tu vois dès que tu reconnais : plus tôt tu trouves, plus tu gagnes.',
+    imageeclair: 'Une image apparaît une fraction de seconde seulement.\nTouche ensuite ce que tu as vu sur ton téléphone !',
+    quiestce: 'Des indices tombent un par un.\nMoins il y en a quand tu réponds, plus tu gagnes de points : ose répondre tôt !',
+    photobebe: 'Chaque invité ajoute une photo de bébé depuis son téléphone.\nEnsuite on devine : qui est ce bébé ?',
+    devinequi: 'Des photos d\'enfance d\'invités s\'affichent.\nVote pour la personne que tu penses reconnaître.',
+    maries: 'Une question est posée aux mariés (ou au couple).\nLes invités devinent leur réponse sur leur téléphone ; l\'animateur donne la vraie réponse.',
+    mensonge: 'Un invité raconte une histoire : vraie ou inventée ?\nVote sur ton téléphone. À la fin, il dévoile la vérité.',
+    quiadit: 'Une phrase est affichée : qui l\'a dite parmi les invités ?\nVote pour l\'auteur sur ton téléphone.',
+    karaokebattle: 'Deux chanteurs s\'affrontent sur la même chanson.\nLe public vote sur son téléphone pour désigner le gagnant.',
+    memorygeant: 'Un grand memory est projeté sur l\'écran géant.\nÀ ton tour, retourne deux cartes depuis ton téléphone et retrouve les paires.',
+    memorysoiree: 'Un memory avec les photos des invités.\nÀ ton tour, retrouve deux cartes identiques.',
+    dessincollectif: 'Tout le monde dessine le même thème sur son téléphone.\nLa fresque s\'affiche sur l\'écran géant, puis on vote pour le meilleur dessin.',
+    defiphoto: 'Un défi photo est annoncé : prends la photo qui correspond avec ton téléphone.\nEnsuite tout le monde vote pour la meilleure.',
+    morpion: 'Duel de morpion entre deux invités tirés au sort.\nIls jouent depuis leur téléphone, le plateau est sur l\'écran géant.'
+  };
+  G.forEach((g) => { g.how = GH_KEY[g.key] || GH_MODE[g.mode] || ''; });
+  const GHA = {
+    wheel: 'La roue va tourner sur l\'écran géant.\nElle s\'arrête sur une case tirée au hasard : un gain, un gage ou un défi !',
+    raffle: 'Tombola ! Chaque invité connecté a un billet.\nÀ chaque tirage, un gagnant est tiré au hasard et son nom s\'affiche sur l\'écran avec son lot.',
+    finale: 'Place au classement final et au podium !\nRegardez l\'écran géant.',
+    slot: 'La machine à sous tourne sur l\'écran géant !\nUn invité tente sa chance : trois symboles identiques = jackpot.',
+    daily: 'Un défi express pour toute la salle.\nSuis la consigne sur l\'écran et réponds sur ton téléphone.',
+    survey: 'Un sondage express : réponds sur ton téléphone.\nLes résultats s\'affichent en direct sur l\'écran géant.',
+    predictions: 'Pronostique le résultat sur ton téléphone avant que ça se joue.\nSi tu as vu juste, tu gagnes des points !',
+    'casino-roulette': 'Mise des jetons sur un numéro, une couleur ou une série depuis ton téléphone.\nLa roulette tourne sur l\'écran géant : bonne chance !',
+    'casino-blackjack': 'Bats le croupier au blackjack depuis ton téléphone.\nApproche-toi de 21 sans le dépasser. Tu peux demander une carte ou rester.',
+    'casino-coin': 'Pile ou face ! Choisis ton côté et mise tes jetons.\nLa pièce est lancée sur l\'écran géant.',
+    'casino-hilo': 'Une carte est tirée : la suivante sera-t-elle plus haute ou plus basse ?\nEnchaîne les bonnes réponses pour multiplier ta mise.',
+    'casino-dice': 'Mise des jetons et devine le résultat des dés.\nLes dés sont lancés sur l\'écran géant.',
+    'casino-auction': 'Un lot est mis aux enchères : surenchéris avec tes jetons depuis ton téléphone.\nLe plus offrant remporte le lot !',
+    'casino-rich': 'Le jeu des plus riches : accumule un maximum de jetons.\nLe classement s\'affiche sur l\'écran géant.',
+    custom: 'Une animation spéciale préparée pour la soirée.\nSuis les consignes affichées sur l\'écran et réponds sur ton téléphone.',
+    predfree: 'Fais ton pronostic sur ton téléphone : choisis ton option ou écris ta réponse.\nLe résultat sera dévoilé plus tard.',
+    story: 'Une histoire collective : chacun ajoute une phrase depuis son téléphone.\nLes phrases s\'enchaînent sur l\'écran géant.',
+    wordwall: 'Écris un message depuis ton téléphone.\nIl apparaîtra sur l\'écran géant après validation par l\'animateur.',
+    openq: 'Une question ouverte : réponds librement sur ton téléphone.\nLes réponses s\'affichent sur l\'écran géant.',
+    photovote: 'Un thème est annoncé : prends et envoie ta photo depuis ton téléphone.\nEnsuite, tout le monde vote (anonymement) pour la meilleure. Podium et points !',
+    photochal: 'Un défi photo : prends la photo qui correspond au thème avec ton téléphone.\nElle s\'affiche sur l\'écran géant.'
+  };
+  ANIMS.forEach((a) => { if (GHA[a.key]) a.gh = GHA[a.key]; });
+
+
   const C = { FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();

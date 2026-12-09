@@ -88,6 +88,7 @@
     if (M) {
       box.appendChild(el('div', 'card', '🎯 ' + (T[M.type] || M.type) + ' — état : ' + M.state + ' · ' + M.n + ' réponse(s)' + (M.type === 'vrai' ? ' · ' + M.stmts + ' phrase(s)' : '')));
       const r = [];
+      if (M.wait) r.push(btn('▶ Lancer maintenant (fin de l\'explication)', () => act('mg.xgo'), 'ok'), btn('+15 s d\'explication', () => act('mg.xmore'), 'ghost sm'));
       if (M.type === 'qui') r.push(btn('💡 Indice suivant (' + M.shown + '/' + M.hints + ')', () => act('mg.hint'), 'ok'));
       if (M.type === 'doigts' && M.state !== 'run' && M.state !== 'reveal') r.push(btn('🚦 Lancer la course', () => act('mg.go'), 'ok'));
       if (M.type === 'vrai') r.push(btn('➡ Phrase suivante', () => act('mg.next'), 'ok'));
@@ -390,6 +391,16 @@
 
   /* ----- mise en page de l'écran projeté ----- */
   const SCR = [['jb', '📱 QR code', 'free', { x: 76, y: 2, s: 1, w: 22, h: 11 }], ['wclock', '🕒 Horloge', 'free', { x: 2, y: 2, s: 1, w: 12, h: 8 }], ['wrank', '🏆 Mini-classement', 'free', { x: 2, y: 25, s: 1, w: 20, h: 25 }], ['sp', '🤝 Sponsors', 'band', { x: 0, y: 90, s: 1, w: 100, h: 6 }], ['tick', '📜 Texte défilant', 'band', { x: 0, y: 95, s: 1, w: 100, h: 5 }], ['tband', '👥 Bandeau équipes', 'band', { x: 0, y: 86, s: 1, w: 100, h: 5 }], ['fband', '💶 Jauge cagnotte', 'band', { x: 0, y: 0, s: 1, w: 100, h: 5 }], ['resband', '📊 Bandeau résultats', 'band', { x: 0, y: 80, s: 1, w: 100, h: 5 }]];
+  function explainCard() {
+    const box = el('div'), x = ST().explain || {}, secs = x.secs != null ? x.secs : 20;
+    box.appendChild(el('div', 'small', 'Avant chaque jeu, l\'écran géant et les téléphones affichent « comment on joue » pendant le temps que tu choisis. Tu peux aussi faire une manche d\'exemple qui ne compte pas dans les points.'));
+    const s = input('exs', 'Durée de l\'explication (secondes, 0 = aucune)', { type: 'number', min: 0, max: 300, v: secs }); const lb = lab('📖 Durée de l\'explication (secondes, 0 = aucune explication)');
+    const a = check('exa', '▶ Lancer automatiquement la partie à la fin de l\'explication (sinon, tu appuies sur « Lancer »)', { v: x.auto !== false });
+    const p = input('exp', 'Manches d\'exemple', { type: 'number', min: 0, max: 3, v: x.practice || 0 }); const lp = lab('🧪 Manches d\'exemple avant le vrai jeu (0 à 3 — elles ne comptent pas dans les points)');
+    box.append(lb, s, a, lp, p, btn('💾 Enregistrer', () => act('settings', { patch: { explain: { secs: D.exs === '' || D.exs == null ? 20 : +D.exs, auto: !!D.exa, practice: +D.exp || 0 } } }).then(() => A.toast('Réglage enregistré')), 'ok sm'));
+    box.appendChild(el('div', 'small muted', 'Réglage général. Pour un jeu précis : Programme → ouvrir le jeu → options avancées (« Explication affichée avant le jeu », « Manches d\'exemple »). Pendant l\'explication, tu peux ajouter 15 s ou lancer un exemple depuis les contrôles.'));
+    return sect('📖 Explication des jeux', box);
+  }
   function kidsCard() {
     const box = el('div'); const on = !!(HS().x6 && HS().x6.kids);
     box.appendChild(check('kidsm', '🧒 Mode enfants', { v: on, on: (v) => act('kids.set', { on: v }) }));
@@ -433,7 +444,7 @@
     return sect('🖥 Mise en page de l\'écran projeté (QR code, bandeaux, horloge…)', box);
   }
   const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [tempoCard(), alertsCard()].concat((window._liveCards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); relayout(root); };
-  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), explainCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
   const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) { root.appendChild(rewardCard()); (window._barCards || []).forEach((f) => { const c = f(); c && root.appendChild(c); }); } };
   ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); if ((tab === 'setup' || tab === 'bar') && window._CAT) catFilter(root, window._CAT, tab); try { gridify(root, tab + ((tab === 'setup' || tab === 'bar') ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
   /* bandeau fixe : mesure de la hauteur pour coller les onglets dessous */

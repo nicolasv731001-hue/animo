@@ -123,7 +123,8 @@
     const bt=(t,fn,cls)=>{const b=el('button','btn '+(cls||'block'),t);b.onclick=fn;b.style.margin='.2em 0';return b};
     const res=(c,r)=>{ if(r&&r.lines)r.lines.forEach(l=>c.appendChild(el('div',null,l.l+(l.r?' — '+l.r:'')))); if(r&&r.note)c.appendChild(el('div','small muted',r.note)) };
     const g=x.mg;
-    if(g){ const c=card('🎯 '+g.name); if(g.prompt)c.appendChild(el('div','small',g.prompt)); const done=g.state==='reveal'||g.state==='done';
+    if(g&&g.explain){ const c=card('🎯 '+g.name); c.appendChild(el('b',null,'📖 Comment on joue')); g.explain.how.split('\n').forEach(t=>c.appendChild(el('div','small',t))); c.appendChild(el('div','muted',g.explain.hold?'L\'animateur lance la partie dans un instant…':'La partie démarre automatiquement…')) }
+    else if(g){ const c=card('🎯 '+g.name); if(g.prompt)c.appendChild(el('div','small',g.prompt)); const done=g.state==='reveal'||g.state==='done';
       if(g.type==='qui'){ (g.hints||[]).forEach((h,i)=>c.appendChild(el('div',null,(i+1)+'. '+h))); if(g.found)c.appendChild(el('b',null,'✅ Trouvé !')); else if(!done){const i=inp('Ta réponse');c.appendChild(i);c.appendChild(bt('Valider',()=>{act('mg.sub',{v:i.value});i.value=''}))} res(c,g.res) }
       else if(g.type==='prix'){ c.appendChild(el('div',null,g.emoji+' '+g.prompt)); if(!done){const i=inp('Ton prix en €','number');if(g.mine!=null)i.value=g.mine;c.appendChild(i);c.appendChild(bt(g.mine!=null?'Modifier mon prix':'Valider',()=>act('mg.sub',{v:i.value})))} res(c,g.res) }
       else if(g.type==='pyramide'){ if(!done){ (g.mine||[]).forEach(w=>c.appendChild(el('span','chip',w))); if((g.mine||[]).length<5){const i=inp('Un mot');c.appendChild(i);c.appendChild(bt('Ajouter ce mot ('+((g.mine||[]).length)+'/5)',()=>{act('mg.sub',{v:i.value});i.value=''}))} } res(c,g.res) }

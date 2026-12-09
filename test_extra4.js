@@ -1,5 +1,6 @@
 process.env.DATA_DIR = require('path').join(require('os').tmpdir(), 'animo-tx4-' + process.pid);
 const S = require('./server.js'), assert = require('assert');
+const _ne = S.newEvent; S.newEvent = (n) => { const e = _ne(n); e.settings.explain = { secs: 0, auto: true, practice: 0 }; return e; }; /* les anciens tests jouent sans explication */
 const H = { role: 'host' }, ev = S.newEvent('Test 4'), ok = (r, m) => assert(r && !r.err, m + ' ' + JSON.stringify(r));
 const mk = (n, sex, band) => { const p = { id: 'p' + n, token: 't' + n, name: n, av: '😀', score: 0, sex, band, conn: 1, seen: Date.now(), team: null }; ev.players[p.id] = p; return p; };
 const names = ['Lea:f:18-30', 'Zoe:f:45-60', 'Ana:f:30-45', 'Eva:f:60+', 'Tom:m:18-30', 'Sam:m:60+', 'Max:m:45-60', 'Leo:m:30-45'].map((x) => { const [n, s, b] = x.split(':'); return mk(n, s, b); });
@@ -152,7 +153,7 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   cur.st.spin.idx = require('./casino').EU.indexOf(17); tick(cur); assert(cur.st.rp === 'shown', 'résultat'); assert(A.jt === 440 && B.jt === 105, 'gain numéro 17 (noir) ' + A.jt + '/' + B.jt);
   assert(S.snapFor(ec, 'screen').view, 'vue écran roulette'); S.hostAction(ec, 'g', { a: 'again' }, G); assert(cur.st.rp === 'bet');
   // blackjack
-  cur = run('casino-blackjack'); A.jt = 100; S.playerAction(ec, A, 'stake', { id: 10 }); S.playerAction(ec, A, 'bjdeal', {}); const h = cur.st.bj.a1; assert(h && A.jt === 90, 'donne');
+  cur = run('casino-blackjack'); A.jt = 100; S.playerAction(ec, A, 'stake', { id: 10 }); S.playerAction(ec, A, 'bjdeal', {}); const h = cur.st.bj.a1; assert(h && (A.jt === 90 || A.jt >= 100), 'donne ' + A.jt) /* un blackjack naturel paie tout de suite */;
   if (!h.done) S.playerAction(ec, A, 'bjstand', {}); assert(cur.st.bj.a1.done && [90, 100, 110, 115].includes(A.jt), 'fin de donne ' + A.jt); S.snapFor(ec, 'screen'); S.playerAction(ec, A, 'bjnew', {}); assert(!cur.st.bj.a1, 'nouvelle donne');
   for (let k = 0; k < 40; k++) { A.jt = 100; S.playerAction(ec, A, 'bjdeal', {}); const hh = cur.st.bj.a1; if (hh && !hh.done) S.playerAction(ec, A, k % 2 ? 'bjdouble' : 'bjhit', {}); if (cur.st.bj.a1 && !cur.st.bj.a1.done) S.playerAction(ec, A, 'bjstand', {}); assert(cur.st.bj.a1.done, 'main finie'); S.playerAction(ec, A, 'bjnew', {}); }
   // paris rapides
@@ -262,4 +263,22 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
 /* ---- souvenir ---- */
 { const es = S.newEvent('SOUV'), Hs = { role: 'host' }; es.players.s1 = { id: 's1', name: 'Zoé', av: '🦊', token: 't', souv: 'abc12345', score: 7, joined: Date.now() }; es.photos.push({ id: 'ph1', pid: 's1', kind: 'photo' }); es.status = 'ended';
   const view = S.snapFor ? null : null; const XT = require('./extras'); const rc = XT.recap(es, 's1'); assert(rc && rc.rank === 1, 'recap perso'); }
+/* ---- explication avant le jeu + manche d'exemple ---- */
+{ const ee = S.newEvent('EXP'), He = { role: 'host' }; ee.players.a = { id: 'a', name: 'A', av: 'x', token: 't', joined: Date.now(), conn: 1, seen: Date.now() }; ee.players.b = { id: 'b', name: 'B', av: 'y', token: 'u', joined: Date.now(), conn: 1, seen: Date.now() };
+  S.hostAction(ee, 'settings', { patch: { explain: { secs: 30, auto: true, practice: 0 } } }, He); assert(ee.settings.explain.secs === 30, 'réglage enregistré');
+  const it = S.mkItem('game', 'vraifaux'); ee.program = [it]; S.startCur(ee, it); const cur = ee.live.cur, st = cur.st, E = S.ENG[cur.mode];
+  const v = S.snapFor(ee, { role: 'screen' }).view; assert(v.some((b) => b.t === 'howto' && b.lines.join(' ').includes('Vrai')), 'explication affichée sur l\'écran'); assert(v.some((b) => b.t === 'timer'), 'compte à rebours');
+  st.introEnds = Date.now() + 5000; E.tick(ee, st, Date.now()); assert(st.phase === 'intro', 'pas avant la fin'); E.tick(ee, st, Date.now() + 6000); assert(st.phase === 'play', 'lancement automatique à la fin (même en manuel)');
+  /* exemple */
+  const e2 = S.newEvent('EXP2'); e2.players.a = { id: 'a', name: 'A', av: 'x', token: 't', joined: Date.now(), conn: 1, seen: Date.now() }; S.hostAction(e2, 'settings', { patch: { explain: { secs: 10, auto: false, practice: 1 } } }, He);
+  const i2 = S.mkItem('game', 'vraifaux'); e2.program = [i2]; S.startCur(e2, i2); const s2 = e2.live.cur.st, E2 = S.ENG[e2.live.cur.mode]; assert(s2.nPr === 1 && s2.rs[0].practice, 'manche d\'exemple ajoutée'); E2.tick(e2, s2, Date.now() + 60000); assert(s2.phase === 'intro', 'auto désactivé : on attend le lancement');
+  S.hostAction(e2, 'g', { a: 'start' }, He); assert(s2.phase === 'play' && s2.rd.practice, 'on commence par l\'exemple'); const sc0 = e2.players.a.score || 0;
+  S.playerAction(e2, e2.players.a, 'ans', { i: s2.rd.correct != null ? s2.rd.correct : 0 }); S.hostAction(e2, 'g', { a: 'reveal' }, He); assert((e2.players.a.score || 0) === sc0, 'l\'exemple ne donne aucun point');
+  const vv = S.snapFor(e2, { role: 'screen' }).view; assert(vv.some((b) => /EXEMPLE/.test(b.text || '')), 'bandeau exemple');
+  S.hostAction(e2, 'g', { a: 'next' }, He); assert(s2.phase === 'real', 'transition « pour de vrai »'); S.hostAction(e2, 'g', { a: 'next' }, He); assert(s2.phase === 'play' && !s2.rd.practice, 'vraie manche'); 
+  /* exemple à la demande */
+  const e3 = S.newEvent('EXP3'); e3.players.a = e2.players.a; const i3 = S.mkItem('game', 'vraifaux'); e3.program = [i3]; S.startCur(e3, i3); S.hostAction(e3, 'g', { a: 'practice' }, He); assert(e3.live.cur.st.nPr === 1 && e3.live.cur.st.rd.practice, 'exemple lancé à la demande');
+  /* mini-jeu */
+  const e4 = S.newEvent('EXP4'); e4.players.a = { id: 'a', name: 'A', av: 'x', token: 't', joined: Date.now(), conn: 1, seen: Date.now() }; S.hostAction(e4, 'settings', { patch: { explain: { secs: 20, auto: true, practice: 0 } } }, He); S.hostAction(e4, 'mg.start', { type: 'prix', prompt: 'Casque', answer: '249', emoji: '🎧' }, He); const bd = S.snapFor(e4, { role: 'screen' }).x6.board; assert(/Comment/.test(bd.sub) && bd.big, 'mini-jeu : explication sur l\'écran');
+  S.playerAction(e4, e4.players.a, 'mg.sub', { v: '100' }); assert(!e4.x || !(e4.x.mg && e4.x.mg.subs && e4.x.mg.subs.a), 'réponses ignorées pendant l\'explication'); S.hostAction(e4, 'mg.xgo', {}, He); const bd2 = S.snapFor(e4, { role: 'screen' }).x6.board; assert(!/Comment/.test(bd2.sub || ''), 'puis le jeu démarre'); }
 console.log('test_extra4 OK'); process.exit(0);

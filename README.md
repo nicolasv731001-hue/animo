@@ -313,3 +313,12 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 - **Mini-jeux express** : phrase d'explication en haut de la carte et courte description de chaque type de mini-jeu sous le choix.
 - **Mini-jeux express** : si un jeu est en cours (il masquerait le mini-jeu), on te propose de l'arrêter ; un message confirme le lancement.
 - **😈 Action ou vérité** : bouton rapide dans « Animations rapides » (tirage d'un invité, il choisit Action ou Vérité sur son téléphone, la carte du bon type s'affiche sur l'écran géant).
+
+## 📖 Explication des jeux + manche d'exemple
+- **Avant chaque jeu et mini-jeu**, l'écran géant et les téléphones affichent « 📖 Comment on joue » (règles + comment on marque) avec un compte à rebours. Les textes sont écrits pour tous les jeux, animations et mini-jeux.
+- **Réglage général** : Préparer → « 📖 Explication des jeux » : durée de l'explication (secondes, 0 = aucune), « lancer automatiquement à la fin » (sinon l'animateur appuie sur ▶ Lancer, y compris en mode manuel), nombre de manches d'exemple (0 à 3).
+- **Par jeu** : Programme → ouvrir le jeu → options avancées : « Explication affichée avant le jeu » et « Manches d'exemple » (vide = réglage général).
+- **Pendant l'explication**, les contrôles proposent **+15 s d'explication** et **🧪 Faire un exemple d'abord** (même si rien n'était prévu).
+- **Manche d'exemple** : bandeau « 🧪 EXEMPLE — ça ne compte pas », aucun point (ni individuel, ni d'équipe), n'entre pas dans les stats ; puis écran « Maintenant, on joue pour de vrai ! ». Elle utilise une manche supplémentaire des exemples du jeu (si le jeu n'en a pas d'autre, la dernière manche est rejouée).
+- **Mini-jeux express** : même principe (explication, puis « ▶ Lancer maintenant » / « +15 s »), les réponses sont ignorées pendant l'explication.
+- Le **planning** tient compte de l'explication et des manches d'exemple dans les durées calculées.

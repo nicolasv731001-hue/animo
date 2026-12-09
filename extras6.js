@@ -196,7 +196,18 @@ function midHost(ev, a, d) {
 
 /* ---------- Mini-jeux ---------- */
 const MG_TYPES = { qui: 'Qui suis-je ?', prix: 'Le prix juste', pyramide: 'Pyramide des mots', commun: 'Le mot commun', vrai: 'Vérité en carton', doigts: 'Course de doigts', sondage: 'Qui est le plus… ?', pari: 'Pari de la soirée' };
+const MG_HOW = {
+  qui: 'Des indices apparaissent un par un sur l\'écran.\nDevine qui ou quoi se cache derrière et tape ta réponse sur ton téléphone.\nPlus tu trouves tôt (avec peu d\'indices), plus tu gagnes de points.',
+  prix: 'Un objet est affiché sur l\'écran.\nTape sur ton téléphone ton estimation de son prix en euros.\nLe plus proche du vrai prix gagne les points.',
+  pyramide: 'Un thème est annoncé.\nPropose jusqu\'à 5 mots sur ton téléphone.\nLes mots que d\'autres ont aussi proposés rapportent des points.',
+  commun: 'Deux invités sont tirés au sort.\nIls doivent écrire le MÊME mot en même temps, tour après tour, jusqu\'à y arriver.\nLes autres regardent et encouragent !',
+  vrai: 'Chaque invité écrit une phrase sur lui : vraie ou fausse.\nEnsuite, une phrase s\'affiche à la fois : vote « Vrai » ou « Faux » sur ton téléphone.\nBien deviner rapporte 10 points !',
+  doigts: 'Course de tapotage !\nQuand c\'est parti, tape le plus vite possible sur ton téléphone pendant le temps imparti.',
+  sondage: 'Une question du genre « le plus susceptible de… ».\nVote pour un autre invité sur ton téléphone.\nLe plus voté gagne les points (et la gloire).',
+  pari: 'Un défi avec plusieurs issues possibles.\nMise des points de ton score sur l\'issue de ton choix depuis ton téléphone.\nSi tu as vu juste, tu gagnes ; sinon tu perds ta mise.'
+};
 const mg = (ev) => X(ev).mg || null;
+const mgWait = (m) => !!(m && m.until && now() < m.until);
 const online = (ev) => PL(ev).filter((p) => !p.bot && L.isOnline(p));
 function mgStart(ev, d) {
   const type = d.type; if (!MG_TYPES[type]) return { err: 'Mini-jeu inconnu' };
@@ -209,11 +220,12 @@ function mgStart(ev, d) {
   if (type === 'doigts') { m.secs = Math.max(3, Math.min(60, +d.secs || 10)); m.state = 'ready'; m.prompt = 'Tapote le plus vite possible !'; }
   if (type === 'sondage' && !m.prompt) return { err: 'Question requise (ex. « le plus susceptible d\'oublier son sac »)' };
   if (type === 'pari') { m.opts = String(d.opts || 'Oui\nNon').split(/\r?\n/).map((x) => clean(x, 40)).filter(Boolean).slice(0, 4); if (m.opts.length < 2 || !m.prompt) return { err: 'Question et 2 choix (un par ligne) requis' }; m.pts = Math.max(1, +d.pts || 50); }
+  { const ex = ev.settings.explain || {}, secs = ex.secs != null ? +ex.secs : 20; if (secs > 0 && type !== 'doigts') { m.until = now() + (ex.auto === false ? 3600 : secs) * 1000; m.hold = ex.auto === false; } }
   X(ev).mg = m; lobby(ev, 'mg'); return { ok: true };
 }
 const nm = (ev, pid) => (ev.players[pid] || {}).name || '?';
 function mgPlayer(ev, p, a, d) {
-  const m = mg(ev); if (!/^mg\./.test(a)) return false; if (!m) return true; d = d || {};
+  const m = mg(ev); if (!/^mg\./.test(a)) return false; if (!m) return true; d = d || {}; if (mgWait(m) && a === 'mg.sub') return true;
   if (a === 'mg.sub') {
     const v = clean(d.v, m.type === 'vrai' ? 120 : 60); if (!v && m.type !== 'pari') return true;
     if (m.type === 'qui' && m.state === 'open') { if (m.found.includes(p.id)) return true; if (norm(v) === norm(m.answer) || (norm(m.answer).length > 4 && L.lev && L.lev(norm(v), norm(m.answer)) <= 1)) { const pts = Math.max(5, Math.round(m.pts * (m.hints.length - m.shown + 1) / m.hints.length)); m.found.push(p.id); m.subs[p.id] = { v: '✔', pts }; L.award(ev, null, p.id, pts, 'Qui suis-je ?'); p._x6msg = { t: now(), m: '🎉 Bravo ! +' + pts + ' pts' }; } else p._x6msg = { t: now(), m: '❌ Raté, essaie encore' }; return true; }
@@ -244,6 +256,9 @@ function mgReveal(ev, m, d) {
   if (m.state !== 'done' && !(m.type === 'commun' && !m.last.same)) m.state = 'reveal'; return { ok: true };
 }
 function mgHost(ev, a, d) {
+  if (a === 'mg.xgo') { const m0 = mg(ev); if (m0) { m0.until = 0; m0.hold = false; } return { ok: true }; }
+  if (a === 'mg.xmore') { const m0 = mg(ev); if (m0 && mgWait(m0)) m0.until += 15000; return { ok: true }; }
+
   d = d || {};
   if (a === 'mg.start') return mgStart(ev, d);
   const m = mg(ev); if (!m) return { err: 'Aucun mini-jeu' };
@@ -256,12 +271,14 @@ function mgHost(ev, a, d) {
   return { err: 'Action inconnue' };
 }
 function mgTick(ev, t) {
+  { const m0 = mg(ev); if (m0 && m0.until && !m0.hold && t >= m0.until) { m0.until = 0; return true; } }
   const m = mg(ev); if (!m || m.type !== 'doigts' || m.state !== 'run' || t < m.endAt) return false;
   m.state = 'reveal'; const arr = Object.entries(m.subs).sort((a, b) => b[1].v - a[1].v); [m.pts, Math.round(m.pts * 0.6), Math.round(m.pts * 0.4)].forEach((g, i) => { if (arr[i]) L.award(ev, null, arr[i][0], g, 'Course de doigts'); });
   m.res = { lines: arr.slice(0, 8).map(([pid, s], i) => ({ l: ['🥇 ', '🥈 ', '🥉 '][i] || '' + nm(ev, pid), r: s.v + ' taps' })).map((x, i) => (i < 3 ? { l: x.l + nm(ev, arr[i][0]), r: x.r } : x)) }; return true;
 }
 function mgView(ev, p) {
   const m = mg(ev); if (!m) return null; const mine = m.subs[p.id], base = { id: m.id, type: m.type, state: m.state, prompt: m.prompt, name: MG_TYPES[m.type] };
+  if (mgWait(m)) return Object.assign(base, { explain: { how: MG_HOW[m.type] || '', hold: !!m.hold, until: m.until } });
   if (m.type === 'qui') return Object.assign(base, { hints: m.hints.slice(0, m.shown), found: m.found.includes(p.id), res: m.state === 'reveal' ? m.res : null });
   if (m.type === 'prix') return Object.assign(base, { emoji: m.emoji, mine: mine ? mine.v : null, res: m.res });
   if (m.type === 'pyramide') return Object.assign(base, { mine: mine ? mine.v : [], res: m.res });
@@ -274,6 +291,7 @@ function mgView(ev, p) {
 }
 function mgBoard(ev) {
   const m = mg(ev); if (!m) return null; const n = Object.keys(m.subs).length, b = { title: MG_TYPES[m.type], sub: m.prompt, lines: [], big: '' };
+  if (mgWait(m)) { b.sub = '📖 Comment on joue'; b.big = MG_HOW[m.type] || ''; b.note = m.hold ? 'L\'animateur lance la partie dans un instant…' : 'La partie démarre automatiquement'; if (!m.hold) b.until = m.until; return b; }
   if (m.state === 'reveal' || m.state === 'done') { b.lines = (m.res && m.res.lines) || []; b.note = m.res && m.res.note; if (m.type === 'prix') b.big = '🎯 ' + m.answer + ' €'; return b; }
   if (m.type === 'qui') { b.big = m.hints.slice(0, m.shown).map((h, i) => (i + 1) + '. ' + h).join('\n'); b.lines = m.found.slice(0, 6).map((id) => ({ l: nm(ev, id), r: '+' + m.subs[id].pts })); }
   else if (m.type === 'prix') { b.big = m.emoji + ' ' + m.prompt; b.note = n + ' prix saisi(s)'; }
@@ -465,7 +483,7 @@ function hostData(ev) {
     tables: tbl(ev).list, menu: Object.assign({ allergens: ALLERGENS, diets: DIETS, totals: menuTotals(ev) }, menu(ev)),
     fund: { jt: !!F.jt, rate: F.rate || 1, jtSum: F.entries.reduce((a, x) => a + (x.jt || 0), 0), on: F.on, goal: F.goal, label: F.label, band: F.band, sum: fundSum(F), entries: F.entries.slice(-30).reverse() },
     tix: Object.assign({ totals: tixTotals(ev), key: (ev.door || {}).key || '' }, T), scripts: x.scripts || {}, alerts: A.list, hostPush: A.push.length, mid: x.mid || { at: 0, label: 'Bonne année !' },
-    mg: mg(ev) ? Object.assign({ type: mg(ev).type, state: mg(ev).state, n: Object.keys(mg(ev).subs).length, stmts: (mg(ev).stmts || []).length, shown: mg(ev).shown, hints: (mg(ev).hints || []).length, opts: mg(ev).opts }, {}) : null, types: MG_TYPES,
+    mg: mg(ev) ? Object.assign({ wait: mgWait(mg(ev)), hold: !!mg(ev).hold, type: mg(ev).type, state: mg(ev).state, n: Object.keys(mg(ev).subs).length, stmts: (mg(ev).stmts || []).length, shown: mg(ev).shown, hints: (mg(ev).hints || []).length, opts: mg(ev).opts }, {}) : null, types: MG_TYPES,
     navy: navy(ev) ? navyView(ev, null, true) : null, match: Object.assign(matchStats(ev), { suggest: matchSuggest(ev), log: mt(ev).log.slice(-12).reverse().map((m) => ({ a: navyTeamName(ev, m.a), b: navyTeamName(ev, m.b), g: m.g })) }), teamMode: ev.settings.teamMode || 'random', teamGirls: ev.settings.teamGirls == null ? Math.floor((ev.settings.teams || 0) / 2) : ev.settings.teamGirls, ageCut: ev.settings.ageCut == null ? 1 : ev.settings.ageCut, kids: !!ev.settings.kids };
 }
 function screenData(ev) {

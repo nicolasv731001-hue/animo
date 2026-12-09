@@ -362,6 +362,7 @@ function hostAction(ev, a, d, sess) {
     case 'theme': if (!C.THEMES.find((t) => t.id === d.id)) return { err: 'Thème inconnu' }; ev.theme = d.id; break;
     case 'settings': {
       const s = ev.settings, p = d.patch || {}; ['reactions', 'messages', 'photos', 'duels', 'invite', 'fx', 'joinOpen', 'pushAuto', 'regOpen', 'ambient', 'wall', 'wallAuto', 'gbMod', 'gb', 'teamLock', 'teamNaming', 'resBand', 'pubTour', 'msgMod', 'teamBand', 'recapOpen', 'ded', 'askBand', 'kids', 'pcOnly'].forEach((k) => { if (k in p) s[k] = !!p[k]; });
+      if (p.explain && typeof p.explain === 'object') { const x = p.explain; s.explain = { secs: Math.max(0, Math.min(300, Math.round(+x.secs >= 0 ? +x.secs : 20))), auto: x.auto !== false, practice: Math.max(0, Math.min(3, Math.round(+x.practice || 0))) }; }
       if ('spMode' in p) s.spMode = p.spMode === 'scroll' ? 'scroll' : 'static';
       if ('spSecs' in p) s.spSecs = Math.max(5, Math.min(300, Math.round(+p.spSecs || 25)));
       if ('spRot' in p) s.spRot = Math.max(2, Math.min(60, Math.round(+p.spRot || 6)));

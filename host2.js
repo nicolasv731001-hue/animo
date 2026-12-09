@@ -76,7 +76,7 @@
   const nrm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
   function csvModel(schema, def) {
     const f = schema.filter((x) => x.t !== 'audio'), q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const ex = f.map((x) => x.t === 'img' ? 'https://exemple.com/photo.jpg (lien d\'une image, facultatif)' : x.t === 'list' ? 'Choix 1|Choix 2|Choix 3|Choix 4' : x.t === 'pick' ? '1' : x.t === 'num' ? '10' : x.t === 'bool' ? 'oui' : 'Exemple');
+    const ex = f.map((x) => x.t === 'img' ? 'https://exemple.com/photo.jpg (lien d\'une image, facultatif)' : x.t === 'list' ? 'Choix 1 ; Choix 2 ; Choix 3 ; Choix 4' : x.t === 'pick' ? '1' : x.t === 'num' ? '10' : x.t === 'bool' ? 'oui' : 'Exemple');
     const b = new Blob(['\uFEFF' + f.map((x) => q(x.l)).join(';') + '\n' + ex.map(q).join(';') + '\n'], { type: 'text/csv' }), a = el('a'); a.href = URL.createObjectURL(b); a.download = 'modele-' + def.key + '.csv'; a.click();
   }
   function csvImport(schema, it, draw) {
@@ -86,7 +86,7 @@
       const hasHeader = byHeader.some((i) => i >= 0), cols = hasHeader ? byHeader : f.map((_, i) => i), data = hasHeader ? rows.slice(1) : rows; let n = 0, noImg = 0;
       data.forEach((row) => {
         const o = {}; f.forEach((x, k) => { const raw = cols[k] >= 0 && cols[k] != null ? (row[cols[k]] || '').trim() : ''; if (raw === '') return;
-          if (x.t === 'img') { const m = /(https?:\/\/\S+|\/m\/\S+)/.exec(raw); if (m) o[x.k] = m[1]; else noImg++; } else if (x.t === 'list') o[x.k] = raw.split(/\s*[|\n]\s*/).filter(Boolean); else if (x.t === 'num') { const v = parseFloat(raw.replace(',', '.')); if (!isNaN(v)) o[x.k] = v; } else if (x.t === 'bool') o[x.k] = /^(1|oui|vrai|true|x|yes)$/i.test(raw); else if (x.t === 'pick' || x.t === 'sel') o[x.k] = raw; else o[x.k] = raw; });
+          if (x.t === 'img') { const m = /(https?:\/\/\S+|\/m\/\S+)/.exec(raw); if (m) o[x.k] = m[1]; else noImg++; } else if (x.t === 'list') o[x.k] = raw.split(/\s*[|;\n]\s*/).filter(Boolean); else if (x.t === 'num') { const v = parseFloat(raw.replace(',', '.')); if (!isNaN(v)) o[x.k] = v; } else if (x.t === 'bool') o[x.k] = /^(1|oui|vrai|true|x|yes)$/i.test(raw); else if (x.t === 'pick' || x.t === 'sel') o[x.k] = raw; else o[x.k] = raw; });
         f.forEach((x) => { if (x.t === 'pick' && o[x.k] != null) { const opts = o[x.of] || []; let i = opts.findIndex((p) => nrm(p) === nrm(o[x.k])); if (i < 0) { const m = /^\d+$/.test(String(o[x.k])) ? +o[x.k] - 1 : 'abcdefgh'.indexOf(String(o[x.k]).toLowerCase()); i = m >= 0 && m < opts.length ? m : 0; } o[x.k] = i; } if (x.t === 'sel' && o[x.k] != null) { const i = x.o.findIndex((l) => nrm(l) === nrm(o[x.k])); o[x.k] = i >= 0 ? (x.v ? x.v[i] : i) : (x.v ? x.v[0] : 0); } });
         if (Object.keys(o).length) { it.rounds.push(o); n++; } });
       draw(); A.toast(n + ' question(s) importée(s)' + (noImg ? ' — ' + noImg + ' image(s) ignorée(s) : mets un lien http(s) vers l\'image' : ''));
@@ -102,6 +102,7 @@
         const pick = (e) => { em.value = e; em.oninput(); }, showCat = (c) => { grid.textContent = ''; grid.style.cssText = 'max-height:11em;overflow:auto'; c.e.forEach((e) => grid.appendChild(btn(e, () => pick(e), 'ghost sm'))); }; cats.forEach((c) => tb.appendChild(btn(c.name, () => showCat(c), 'ghost sm'))); showCat(cats[0]); qk.append(tb, grid);
         em.style.maxWidth = '100%'; box.append(field('Emoji de l\'animation (choisis un emoji ci-dessous ou tape le tien)', em), qk); }
       if (def.how || def.desc) { const ib = el('div', 'card'); ib.style.cssText = 'margin:.4em 0 .8em;border-left:4px solid #22c55e'; ib.append(el('b', null, 'ℹ️ Comment ça marche'), el('div', 'small', def.how || def.desc)); box.appendChild(ib); }
+      if (!cf.some((f) => f.k === 'introSecs')) cf.push({ k: 'introSecs', l: '📖 Explication affichée avant le jeu (secondes) — vide = réglage général, 0 = aucune', t: 'num', ph: 'général', adv: true }); if (it.kind === 'game' && def.schema && !cf.some((f) => f.k === 'practice')) cf.push({ k: 'practice', l: '🧪 Manches d\'exemple qui ne comptent pas (0 à 3) — vide = réglage général', t: 'num', ph: 'général', adv: true });
       const cf = (def.cfgf || []).slice(); if (it.kind === 'game' && def.schema && !cf.some((f) => f.k === 'pause')) cf.push({ k: 'pause', l: 'Pause entre deux manches en soirée automatique (secondes)', t: 'num', d: 6, adv: !!def.guest }); if (cf.length) { const c = el('div', 'edit'), body = el('div'); c.append(el('h3', null, def.guest ? '🛠 Configure ton animation' : 'Réglages'), body); const draw = () => { body.textContent = ''; let adv = null; cf.forEach((f) => { if (f.when && !f.when(it.cfg)) return; const nd = fieldNode(f, it.cfg, draw); if (f.adv) { if (!adv) { adv = el('details'); adv.style.marginTop = '.8em'; adv.appendChild(el('summary', null, '⚙️ Options avancées')); body.appendChild(adv); } adv.appendChild(nd); } else body.appendChild(nd); }); }; draw(); box.appendChild(c); }
       if (schema.length) {
         const rw = el('div'); const draw = () => {
