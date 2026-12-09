@@ -118,6 +118,7 @@ function previewRounds(cfg, rs) {
   const nb = Math.min(200, Math.round(+c.nbRounds || 0)); if (nb > 0 && rs.length) { const out = []; while (out.length < nb) out.push(rs[out.length % rs.length]); rs = out; }
   return rs;
 }
+function roundTime(st) { const tl = String(st.cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0), ri = Math.max(0, (st.r || 0) - (st.nPr || 0)); return tl.length ? tl[Math.min(ri, tl.length - 1)] : 0; }
 function makeRounds(h) {
   function startRound(ev, st) {
     st.r++;
@@ -232,13 +233,23 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
 // ------------------------------------------------------------------
 // Moteur « libre » : intro → jeu → fin (pas de manches)
 // ------------------------------------------------------------------
+const mListOf = (st) => String(st.cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0);
+/* anims à manches : démarre la manche 1 (temps = times[0], sinon rien de changé) */
+function mancheInit(ev, st) { st.gi = 0; st.gN = Math.max(1, Math.min(50, Math.round(+st.cfg.nbRounds) || 1)); const L = mListOf(st), t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : L.length ? L[0] : 0; if (t > 0) { st.total = t; st.endsAt = now() + t * 1000; } }
 function makeFree(h) {
+  const mList = (st) => String(st.cfg.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0);
+  function mTime(st) { const L = mList(st); return st.cfg.timeForce > 0 ? +st.cfg.timeForce : L.length ? L[Math.min(st.gi || 0, L.length - 1)] : h.duration ? h.duration(st) : +st.cfg.time || 0; }
   function begin(ev, st) {
-    st.startedAt = now(); const t = st.cfg.timeForce > 0 ? +st.cfg.timeForce : h.duration ? h.duration(st) : +st.cfg.time || 0;
+    st.startedAt = now(); st.gi = 0; st.gN = h.ownRounds && h.ownRounds(st) ? 1 : Math.max(1, Math.min(50, Math.round(+st.cfg.nbRounds) || 1));
+    const t = mTime(st);
     st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0; setPhase(st, 'play');
     if (h.start) h.start(ev, st);
   }
-  function finish(ev, st) { if (st.phase === 'end') return; if (h.finish) h.finish(ev, st); st.endsAt = 0; setPhase(st, 'end'); fx(ev, 'tada'); }
+  function finish(ev, st, force) {
+    if (st.phase === 'end') return;
+    if (!force && (st.gi || 0) + 1 < (st.gN || 1)) { if (h.finish) h.finish(ev, st); st.gi = (st.gi || 0) + 1; const t = mTime(st); st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0; st.startedAt = now(); fx(ev, 'ding'); if (h.manche) h.manche(ev, st); else if (h.start) h.start(ev, st); return; }
+    if (h.finish) h.finish(ev, st); st.endsAt = 0; setPhase(st, 'end'); fx(ev, 'tada');
+  }
   return {
     init(ev, item) {
       const game = item.game || {};
@@ -249,20 +260,21 @@ function makeFree(h) {
       return st;
     },
     view(ev, st, role, pid) {
-      const hd = { t: 'head', name: st.name, emoji: st.emoji, sub: h.sub ? h.sub(ev, st) : '' };
+      const hd = { t: 'head', name: st.name, emoji: st.emoji, sub: ((h.sub ? h.sub(ev, st) : '') + (st.gN > 1 ? (h.sub && h.sub(ev, st) ? ' · ' : '') + 'Manche ' + ((st.gi || 0) + 1) + ' / ' + st.gN : '')) };
       if (st.phase === 'intro') return [hd, { t: 'big', text: st.emoji }, { t: 'title', text: st.name }, { t: 'text', text: st.desc || '' }].concat(introBlocks(ev, st), h.intro ? h.intro(ev, st, role, pid) : []);
       if (st.phase === 'end') return [hd].concat(h.end ? h.end(ev, st, role, pid) : []).concat(lbBlocks(ev, st, 'Résultats', pid));
       return [hd].concat(st.endsAt ? [{ t: 'timer', endsAt: st.endsAt, total: st.total, big: !!h.bigTimer }] : [], h.play(ev, st, role, pid));
     },
     controls(ev, st) {
       if (st.phase === 'intro') return introHostCtl(ev, st).concat(h.introControls ? h.introControls(ev, st) : [], [{ a: 'start', l: '▶ Lancer', primary: 1 }]);
-      if (st.phase === 'play') return (h.controls ? h.controls(ev, st) : []).concat([{ a: 'finish', l: '🏁 Terminer' }]);
+      if (st.phase === 'play') return (h.controls ? h.controls(ev, st) : []).concat((st.gN || 1) > 1 && (st.gi || 0) + 1 < st.gN ? [{ a: 'next', l: '⏭ Manche suivante' }] : [], [{ a: 'finish', l: '🏁 Terminer' }]);
       return [{ a: 'close', l: '⏹ Terminer le jeu', primary: 1 }];
     },
     host(ev, st, a, d) {
       if (a === 'start' && st.phase === 'intro') begin(ev, st);
       else if (a === 'intro+' && st.phase === 'intro') { st.introEnds = Math.max(st.introEnds || now(), now()) + 1000 * (+d || 15); }
-      else if (a === 'finish') finish(ev, st);
+      else if (a === 'finish') finish(ev, st, true);
+      else if (a === 'next' && st.phase === 'play' && (st.gi || 0) + 1 < (st.gN || 1)) finish(ev, st);
       else if (a === 'time' && st.phase === 'play' && st.endsAt) { st.endsAt += 1000 * (+d || 10); st.total += +d || 10; }
       else if (h.host) h.host(ev, st, a, d || {});
     },
@@ -285,4 +297,4 @@ function makeFree(h) {
   };
 }
 
-module.exports = { previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };
+module.exports = { mancheInit, roundTime, previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };

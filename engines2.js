@@ -336,6 +336,7 @@ function resolveChairs(ev, st) {
 
 // ============ LA BOMBE ============
 R.bomb = makeFree({
+  ownRounds: () => true,
   init(ev, st) { st.alive = []; st.out = []; st.sub = 'wait'; },
   start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; st.mi = 0; st.fz = parseFuses(st.cfg.fuses); newBomb(st); },
   tick(ev, st, t) {

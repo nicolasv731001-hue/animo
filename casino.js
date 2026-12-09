@@ -7,7 +7,8 @@ const { now, rnd, shuffle, pick, allPlayers, pname, pav, fx, makeFree, setPhase 
 
 const R = {};
 const anim = (h) => makeFree(Object.assign({}, h, {
-  init(ev, st, item) { st.cfg = Object.assign({}, st.cfg); st.msg = {}; if (h.init) h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; }
+  init(ev, st, item) { st.cfg = Object.assign({}, st.cfg); st.msg = {}; if (h.init) h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; if (!h.noManches) require('./lib').mancheInit(ev, st); },
+  manche(ev, st) { st.msg = {}; if (h.init) h.init(ev, st, null); }
 }));
 
 // ---------- portefeuille ----------
@@ -231,6 +232,7 @@ function lotsOf(ev, st) {
   return prizesOf(ev).map((p, i) => ({ name: p.name || 'Lot ' + (i + 1), img: p.img || '', start: +st.cfg.start || 5 }));
 }
 R['anim:casino-auction'] = anim({
+  noManches: true,
   init(ev, st) { st.i = 0; st.au = { state: 'wait', top: null, bids: [], endsAt: 0 }; st.won = []; },
   tick(ev, st, t) { if (st.au.state === 'bid' && t >= st.au.endsAt) { sell(ev, st); return true; } return false; },
   controls: (ev, st) => st.au.state === 'wait' ? [{ a: 'go', l: '🔨 Lancer l\'enchère', primary: 1 }, { a: 'skip', l: '⏭ Lot suivant' }]
@@ -276,6 +278,7 @@ function sell(ev, st) {
 
 // =============== FORTUNES ===============
 R['anim:casino-rich'] = anim({
+  noManches: true,
   tick(ev, st, t) { if (!st.nx || t >= st.nx) { st.nx = t + 4000; return true; } return false; },
   play(ev, st) {
     const rows = allPlayers(ev).filter((p) => !p.kicked).map((p) => { W.ensure(ev, p); return { id: p.id, name: p.name, av: p.av, v: p.jt || 0 }; }).sort((a, b) => b.v - a.v);

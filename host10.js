@@ -365,7 +365,10 @@
       if (M[t.key]) { put(n); n._placed = true; stored++; }
     };
     tiles.forEach(addTile);
-    const pending = all.filter((n) => !n._placed); shelf(pending); fit();
+    const pending = all.filter((n) => !n._placed); shelf(pending);
+    /* une tuile qui grandit (article, jeu ajouté…) ne pousse plus les autres : on fige position + hauteur au premier affichage, le contenu défile dans la tuile */
+    if (pending.length) { pending.forEach((n) => { const c = M[n._tk] || {}; M[n._tk] = { x: parseFloat(n.style.left) || 0, w: parseFloat(n.style.width) || 30, y: parseInt(n.style.top, 10) || 0, h: Math.max(/Programme|Planning|Caisse|Carte|Joueurs/.test(n._tk) ? 460 : 260, Math.min(620, n.offsetHeight)), z: c.z || 0 }; n._placed = false; put(n); }); pending.forEach((n) => { n._placed = false; }); const keep = {}; pending.forEach((n) => { keep[n._tk] = M[n._tk]; }); shelf(pending); pending.forEach((n) => { const c = M[n._tk]; c.x = parseFloat(n.style.left) || 0; c.y = parseInt(n.style.top, 10) || 0; c.w = parseFloat(n.style.width) || c.w; }); saveT(tab, M); }
+    fit();
     const ro = new ResizeObserver(() => fit()); all.forEach((n) => ro.observe(n)); root._ro && root._ro.disconnect(); root._ro = ro;
     const ob = new MutationObserver(() => {
       Array.from(root.children).forEach((k) => {

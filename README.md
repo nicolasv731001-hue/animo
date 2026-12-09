@@ -364,3 +364,10 @@ Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bomb
 - **Programme** : les petits ronds ●●○○ après le nom d'un jeu = nombre de manches ; ● coloré = déjà jouée, ○ = à venir.
 - **Prévision de soirée** : barres 🟦 bleu = calme (< 50), 🟨 jaune = moyen (50‑67), 🟧 orange = chaud (≥ 68).
 - **Roue de la chance** : champ « Nombre de tirages » (0 = illimité). L'écran affiche « Tirage 2 / 5 ● ● ○ ○ ○ » (ou « N tirage(s) effectué(s) » sans limite) ; au dernier tirage la roue se bloque. Les ronds du programme se colorent à chaque tirage.
+
+### Manches + temps par manche pour (presque) tout
+- **Tous les jeux** (mot mêlé, chaîne de mots, escape, pendu, memory, bingo musical, loto, karaoké, loup-garou, chaises, morpion, duel, course, imposteur, menteur, réflexe, chrono, tapotage, action ou vérité, time's up) : champs « Nombre de manches » et « ⏱ Temps manche par manche » (`60, 45, 30` : la dernière valeur se répète). Pour les jeux à moteur libre, une manche = la partie recommence (nouveau mot, nouvelle grille…) et les points s'additionnent ; bouton « ⏭ Manche suivante » côté animateur. Imposteur/menteur : le temps règle le débat.
+- **Casinos** (roulette, blackjack, pile ou face, plus ou moins, dés) et **animations participatives** (sur mesure, prédictions libres, histoire, mur de messages) : mêmes champs ; chaque manche est une session chronométrée (s'il y a plusieurs questions, la manche suivante passe à la question suivante).
+- **Enchères** : nombre de lots et temps par lot (déjà là). **Classement des fortunes** : pas de manches (simple affichage).
+- **Durée estimée** : tient compte du nombre de manches et des temps.
+- **Tuiles de l'animateur** : une tuile qui grandit ne pousse plus les autres ; positions et hauteurs sont figées dès le premier affichage (le contenu défile dans la tuile ; redimensionne avec 🔓 Tuiles).

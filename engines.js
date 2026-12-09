@@ -531,19 +531,19 @@ E.imposter = makeRounds({
   hold: (ev, st) => !!(st.turns && st.sub === 'clue'),
   tick(ev, st, t) {
     if (st.turns && st.sub === 'clue') {
-      const adv = () => { st.ti++; st.rev = false; st.endsAt = 0; st.total = 0; st.turnAt = now(); if (st.ti >= st.order.length) toSub(st, 'talk', +st.cfg.talk || 90); };
+      const adv = () => { st.ti++; st.rev = false; st.endsAt = 0; st.total = 0; st.turnAt = now(); if (st.ti >= st.order.length) toSub(st, 'talk', (require('./lib').roundTime(st) || +st.cfg.talk || 90)); };
       if (st.rev && st.endsAt && t >= st.endsAt) { adv(); return true; }
       if (!st.rev && t - st.turnAt > 30000) { adv(); return true; } /* joueur absent : on passe */
       if (st.cfg.__skip) { st.cfg.__skip = false; adv(); return true; }
       return false;
     }
-    if (st.sub === 'clue' && (t >= st.endsAt || (t - st.startedAt > 2000 && Object.keys(st.clues).length >= st.members.length))) { toSub(st, 'talk', +st.cfg.talk || 90); return true; }
+    if (st.sub === 'clue' && (t >= st.endsAt || (t - st.startedAt > 2000 && Object.keys(st.clues).length >= st.members.length))) { toSub(st, 'talk', (require('./lib').roundTime(st) || +st.cfg.talk || 90)); return true; }
     if (st.sub === 'talk' && t >= st.endsAt) { toSub(st, 'vote', +st.cfg.vote || 30); return true; }
     if (st.sub === 'vote' && t - st.startedAt > 2000 && Object.keys(st.votes).length >= st.members.length) { st.endsAt = t; return true; }
     return false;
   },
   controls: (ev, st) => (st.sub === 'clue' ? (st.turns ? [{ a: 'skipturn', l: '⏭ Joueur suivant', primary: 1 }] : []).concat([{ a: 'sub', l: '⏭ Passer au débat' }]) : st.sub === 'talk' ? [{ a: 'sub', l: '🗳 Passer au vote', primary: 1 }] : []),
-  host(ev, st, a) { if (a === 'skipturn' && st.turns && st.sub === 'clue') { st.cfg.__skip = true; return; } if (a === 'sub') { if (st.sub === 'clue') toSub(st, 'talk', +st.cfg.talk || 90); else if (st.sub === 'talk') toSub(st, 'vote', +st.cfg.vote || 30); } },
+  host(ev, st, a) { if (a === 'skipturn' && st.turns && st.sub === 'clue') { st.cfg.__skip = true; return; } if (a === 'sub') { if (st.sub === 'clue') toSub(st, 'talk', (require('./lib').roundTime(st) || +st.cfg.talk || 90)); else if (st.sub === 'talk') toSub(st, 'vote', +st.cfg.vote || 30); } },
   play(ev, st, rd, role, pid) {
     const bl = [], cl = st.members.filter((id) => st.clues[id]).map((id) => ({ label: pname(ev, id) + ' : ' + st.clues[id] }));
     const title = { clue: st.turns ? '🎭 Tour de ' + pname(ev, st.order[Math.min(st.ti, st.order.length - 1)]) + ' (' + Math.min(st.ti + 1, st.order.length) + '/' + st.order.length + ')' : '✍️ Donne UN mot en indice', talk: '🗣 Débattez ! Qui est l\'imposteur ?', vote: '🗳 Vote pour le suspect' }[st.sub];

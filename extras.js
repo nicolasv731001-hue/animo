@@ -107,6 +107,8 @@ const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s %
 /* durée estimée d'un élément du programme : { secs, txt } (txt explique le calcul) */
 let EXPL = {}; /* réglage « explication des jeux » de la soirée en cours de calcul */
 function durInfo(it) {
+  { const cf = it.cfg || {}, g0 = it.kind === 'game' ? C.GAMES.find((x) => x.key === it.key) : null, tl0 = String(cf.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0), n0 = Math.max(1, Math.min(50, Math.round(+cf.nbRounds) || 1));
+    if (tl0.length && (!g0 || ['wordsearch', 'chain', 'escape', 'hangman', 'memory', 'bingo', 'loto', 'karaoke', 'werewolf', 'chairs', 'imposter', 'reflex', 'duel'].includes(g0.mode) || !g0.schema || g0.schema === 'none') && !['break', 'slot', 'finale'].includes(it.key)) { let s = 0; for (let i = 0; i < n0; i++) s += tl0[Math.min(i, tl0.length - 1)]; s += 20 + n0 * 6; return { secs: s, txt: n0 + ' manche(s) (' + tl0.join(' / ') + ' s) + intro/fin ≈ ' + fmtDur(s) }; } }
   if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
   const g = C.GAMES.find((x) => x.key === it.key), rs0 = (it.rounds && it.rounds.length) ? it.rounds : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg), rs = require('./lib').previewRounds(cfg, rs0);
   if (g && rs.length && g.schema) {

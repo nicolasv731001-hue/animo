@@ -20,6 +20,7 @@ const labelFor = (ev, st, pid) => (st.cfg.label ? String(st.cfg.label).replace(/
 
 function make() {
   const h = {
+    manche(ev, st) { st.items = []; st.i = 0; const n = qsOf(st).length; if (n > 1) st.qi = Math.min(n - 1, (st.qi || 0) + 1); },
     init(ev, st) { st.items = []; st.cfg.prompt = st.cfg.prompt || ''; st.i = 0; st.nextAt = now() + num(st.cfg.secs, 6, 3, 60) * 1000; if (st.cfg.layout === 'slide' || st.cfg.layout == null) st._slide = 1; },
     tick(ev, st, t) { if (layoutOf(st) === 'slide' && t >= st.nextAt) { st.i++; st.nextAt = t + num(st.cfg.secs, 6, 3, 60) * 1000; return st.items.some((i) => i.state === 'ok'); } return false; },
     controls: (ev, st) => {
@@ -71,7 +72,7 @@ function make() {
     },
     info: (ev, st) => ({ n: (st.items || []).length, who: [] })
   };
-  return makeFree(Object.assign({}, h, { init(ev, st, item) { st.cfg = Object.assign({}, st.cfg); h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; } }));
+  return makeFree(Object.assign({}, h, { init(ev, st, item) { st.cfg = Object.assign({}, st.cfg); h.init(ev, st, item); setPhase(st, 'play'); st.startedAt = now(); st.total = 0; st.endsAt = 0; L.mancheInit(ev, st); } }));
 }
 ['custom', 'predfree', 'story', 'wordwall', 'openq', 'photochal'].forEach((k) => { R['anim:' + k] = make(); });
 
