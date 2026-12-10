@@ -254,6 +254,7 @@ function vdjHost(ev, a, d) {
     v.bridgeAt = Date.now(); (Array.isArray(d.ack) ? d.ack : []).slice(0, 20).forEach((k) => { const c = v.q.find((x) => x.id === +k.id); if (c) { c.res = String(k.res || '').slice(0, 80); c.tries = (c.tries || 0) + 1; if (k.ok || c.tries >= 5) { c.done = true; c.ok = !!k.ok; v.log.unshift({ t: Date.now(), label: c.label, ok: !!k.ok, res: c.res + (k.ok ? '' : ' (abandonné après 5 essais)') }); } else c.sent = false; /* VirtualDJ injoignable : on réessaie */ } }); v.log = v.log.slice(0, 8);
     v.q.forEach((c) => { if (c.sent && !c.done && Date.now() - (c.sentAt || 0) > 20000) c.sent = false; }); const out = v.q.filter((c) => !c.sent && !c.done); out.forEach((c) => { c.sent = true; c.sentAt = Date.now(); }); v.q = v.q.filter((c) => !c.done || Date.now() - c.t < 600000); return { ok: true, cmds: out.map((c) => ({ id: c.id, script: c.script })) };
   }
+  if (a === 'vdj.key') { if (!ev.vdjKey || d.reset) ev.vdjKey = X.rid(14); return { ok: true, key: ev.vdjKey, bridge: Date.now() - (v.bridgeAt || 0) < 8000 }; }
   if (a === 'vdj.clear') { v.q = v.q.filter((c) => c.done); return { ok: true }; }
   return { err: 'Action VirtualDJ inconnue' };
 }

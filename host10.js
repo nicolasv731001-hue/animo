@@ -283,13 +283,43 @@
     { const au = !!((SNAP() || {}).host || {}).auto, ab = btn(au ? '🤖 Automatique : OUI — le jeu suivant démarre seul' : '✋ Manuel — tu lances chaque jeu', () => act('auto', { on: !au }), au ? 'ok sm' : 'ghost sm'); ab.title = 'Cliquer pour passer en ' + (au ? 'manuel' : 'automatique'); ab.style.marginTop = '.5em'; box.appendChild(ab); }
     return box;
   }
+  /* ----- fenêtre « Connecter VirtualDJ » : tout est prérempli, on télécharge un fichier à double-cliquer ----- */
+  function vdjConnect() {
+    const LS = 'animo.vdj', code = () => { const c = window._H.CODE; return String(typeof c === 'function' ? c() : c || ''); };
+    let sv = {}; try { sv = JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { /* */ }
+    const site = location.origin;
+    modal('🎧 Connecter VirtualDJ', (b, close) => {
+      const T = (t, c) => { const d = el('div', c || 'small', t); d.style.margin = '.35em 0'; return d; };
+      b.appendChild(T('1) Dans VirtualDJ : ouvre le plugin « Network Control » (Master › Master Effect › Network Control), coche « HTTP Server », puis note le port et le mot de passe.', 'small muted'));
+      const port = el('input'), pass = el('input'); port.type = 'number'; port.placeholder = '80'; port.value = sv.port || 80; pass.type = 'password'; pass.placeholder = 'Mot de passe du plugin (celui de la roue crantée)'; pass.value = sv.pass || '';
+      const eye = btn('👁', () => { pass.type = pass.type === 'password' ? 'text' : 'password'; }, 'ghost sm');
+      b.appendChild(T('Port VirtualDJ :')); b.appendChild(port); b.appendChild(T('Mot de passe VirtualDJ :')); b.appendChild(row(pass, eye));
+      const info = T('Site : ' + site + ' · Soirée : ' + code() + '  (remplis automatiquement, tu n\'as rien d\'autre à saisir : pas de compte à créer).', 'small muted'); b.appendChild(info);
+      const status = el('div', 'chip'); status.style.cssText = 'display:block;margin:.6em 0;padding:.5em .7em;font-weight:700'; b.appendChild(status);
+      const logBox = el('div', 'small muted'); b.appendChild(logBox);
+      const q = (v) => '"' + String(v).replace(/["\r\n]/g, '') + '"';
+      const getKey = async (reset) => { const r = await H('vdj.key', { reset: !!reset }); return r && r.key; };
+      const vals = () => { const pt = Math.max(1, Math.min(65535, +port.value || 80)), pw = pass.value; try { localStorage.setItem(LS, JSON.stringify({ port: pt, pass: pw })); } catch (e) { /* */ } return { pt, pw }; };
+      const cmdLine = (k, v) => 'node vdj-bridge.js --url ' + q(site) + ' --event ' + q(code()) + ' --key ' + q(k) + ' --vdj-port ' + q(v.pt) + ' --vdj-pass ' + q(v.pw);
+      const bat = (k, v) => ['@echo off', 'chcp 65001 >nul', 'title Animo - relais VirtualDJ', 'cd /d "%~dp0"', 'where node >nul 2>nul || (echo Node.js est absent : installe-le depuis https://nodejs.org puis double-clique a nouveau ce fichier. & pause & exit /b)', 'curl -f -L -s -o vdj-bridge.js ' + q(site + '/vdj-bridge.js'), 'if not exist vdj-bridge.js (echo Impossible de telecharger le relais : verifie ta connexion internet. & pause & exit /b)', 'echo Animo - relais VirtualDJ. Laisse cette fenetre ouverte pendant la soiree.', cmdLine(k, v).replace(/%/g, '%%'), 'pause', ''].join('\r\n');
+      const download = (txt, name) => { const u = URL.createObjectURL(new Blob([txt], { type: 'application/octet-stream' })), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); };
+      let asked = false;
+      b.appendChild(btn('🔌 Connexion (télécharger le fichier prêt à lancer)', async () => { const v = vals(); if (!v.pw) { A.toast('Saisis le mot de passe VirtualDJ'); return; } const k = await getKey(); if (!k) return; download(bat(k, v), 'lancer-virtualdj.bat'); asked = true; refresh(); A.toast('Fichier téléchargé : double-clique dessus'); }, 'ok'));
+      b.appendChild(T('2) Double-clique sur « lancer-virtualdj.bat » (dans tes Téléchargements) et laisse la fenêtre noire ouverte. Si Chrome demande de confirmer le téléchargement, choisis « Conserver ». Il faut que Node.js soit installé sur ce PC.', 'small muted'));
+      b.appendChild(row(btn('📋 Copier la commande à la place', async () => { const v = vals(), k = await getKey(); if (k) { try { await navigator.clipboard.writeText(cmdLine(k, v)); A.toast('Commande copiée : colle-la dans PowerShell (dossier d\'Animo)'); } catch (e) { prompt('Copie cette commande :', cmdLine(k, v)); } } }, 'ghost sm'), btn('🔄 Nouvelle clé (annule l\'ancien fichier)', async () => { if (await getKey(true)) { A.toast('Nouvelle clé créée : re-télécharge le fichier'); asked = false; } }, 'ghost sm')));
+      b.appendChild(T('Test une fois connecté :', 'small')); b.appendChild(row(btn('▶ Lecture', () => err(H('vdj.cmd', { cmd: 'play' })), 'sm'), btn('⏸ Pause', () => err(H('vdj.cmd', { cmd: 'pause' })), 'ghost sm'), btn('⏹ Stop', () => err(H('vdj.cmd', { cmd: 'stop' })), 'ghost sm')));
+      b.appendChild(btn('Fermer', close, 'ghost'));
+      const refresh = () => { const vx = HS().x ? (HS().x.vdj || {}) : {}; status.textContent = vx.bridge ? '🟢 Connecté : Animo pilote VirtualDJ' : asked ? '⏳ Fichier téléchargé : double-clique dessus, ça passe au vert tout seul…' : '🔴 Pas encore connecté'; status.style.background = vx.bridge ? 'rgba(34,197,94,.25)' : 'rgba(239,68,68,.18)'; logBox.textContent = ''; (vx.log || []).slice(0, 3).forEach((l) => logBox.appendChild(el('div', null, (l.ok ? '✅ ' : '⚠️ ') + l.label + ' — ' + l.res))); if (vx.log && vx.log.some((l) => !l.ok)) logBox.appendChild(el('div', null, 'Si « false » ou « injoignable » : vérifie le port, le mot de passe, et qu\'un morceau est chargé sur la platine.')); };
+      refresh(); const iv = setInterval(() => { if (!document.body.contains(b)) clearInterval(iv); else refresh(); }, 1500);
+    });
+  }
   function npCard() {
     const box = el('div'), n = (SNAP().ev || {}).np;
     box.appendChild(el('div', 'small', n ? '🎵 Affiché : ' + n.title + (n.artist ? ' — ' + n.artist : '') : 'Aucun morceau affiché pour le moment.'));
     const post = async (b) => { try { await A.api('/api/np', Object.assign({ e: CODE() }, b)); } catch (e) { A.toast(e.message || 'Erreur'); } };
     const t = el('input'), a = el('input'); t.placeholder = 'Titre (saisie manuelle)'; a.placeholder = 'Artiste (facultatif)';
     box.append(t, a, row(btn('Afficher', () => { if (t.value.trim()) { post({ title: t.value, artist: a.value, show: true }); A.toast('Morceau affiché ✔'); t.value = ''; a.value = ''; } }, 'sm'), btn('Effacer', () => post({ title: '', artist: '' }), 'ghost sm'), btn('Masquer / afficher', () => post({ show: !(n) }), 'ghost sm')));
-    { const vx = ((HS().x || {}).vdj) || {}, st = el('div', 'small'); st.textContent = vx.bridge ? '🟢 Relais VirtualDJ connecté : tu peux piloter la platine d\'ici.' : '🔴 Relais non connecté : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README) pour piloter la platine.'; box.appendChild(st);
+    { const vx = ((HS().x || {}).vdj) || {}, st = el('div', 'small');  st.textContent = vx.bridge ? '🟢 Relais VirtualDJ connecté : tu peux piloter la platine d\'ici.' : '🔴 Relais non connecté : lance « vdj-bridge.js » sur le PC de VirtualDJ (voir le README) pour piloter la platine.'; box.appendChild(row(st, btn('🎧 Connecter VirtualDJ', () => vdjConnect(), vx.bridge ? 'ghost sm' : 'ok sm')));
       const send = async (cmd, script) => { try { const r = await H('vdj.cmd', { cmd, script }); if (r && r.ok) A.toast('Ordre envoyé à VirtualDJ'); } catch (e) { /* toast déjà affiché */ } };
       box.appendChild(row(btn('▶ Lecture', () => send('play'), 'ok'), btn('⏸ Pause', () => send('pause'), 'ghost sm'), btn('⏹ Stop', () => send('stop'), 'ghost sm'), btn('⏭ Suivant', () => send('next'), 'ghost sm')));
       const sc = el('input'); sc.placeholder = 'Commande VirtualDJ libre (ex : deck 1 play)'; box.appendChild(row(sc, btn('Envoyer', () => { if (sc.value.trim()) { send('script', sc.value.trim()); sc.value = ''; } }, 'ghost sm')));
@@ -458,10 +488,11 @@
       const nm = input('lynm', 'Nom (ex. Soirée entreprise)', { v: '' }); bar.append(row(nm, btn('💾 Enregistrer la mise en page actuelle', async () => { const r = await act('tpl.lsave', { name: nm.value }); if (r && r.err) return; A.toast('Mise en page enregistrée ✔'); window._H.paint(true); }, 'ok')), el('div', 'small muted', '⭐ « Par défaut » : appliquée automatiquement à chaque nouvelle soirée.')); box.appendChild(bar); }
     return sect('🖥 Mise en page de l\'écran projeté (QR code, bandeaux, horloge…)', box);
   }
-  const live0 = V.live; V.live = (root) => { live0(root); if (!isHost()) { relayout(root); return; } [tempoCard(), alertsCard()].concat((window._liveCards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); relayout(root); };
+  const live0 = V.live, liveRaw = (root) => { live0(root); if (!isHost()) return; [tempoCard(), alertsCard()].concat((window._liveCards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); }; (window._Vraw = window._Vraw || {}).live = liveRaw; V.live = (root) => { liveRaw(root); relayout(root); };
   const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), explainCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
   const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) { root.appendChild(rewardCard()); (window._barCards || []).forEach((f) => { const c = f(); c && root.appendChild(c); }); } };
-  ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; window._V[tab] = (root) => { o(root); if ((tab === 'setup' || tab === 'bar') && window._CAT) catFilter(root, window._CAT, tab); try { gridify(root, tab + ((tab === 'setup' || tab === 'bar') ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
+  ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; (window._Vraw = window._Vraw || {})[tab] = o; window._V[tab] = (root) => { o(root); if ((tab === 'setup' || tab === 'bar') && window._CAT) catFilter(root, window._CAT, tab); try { gridify(root, tab + ((tab === 'setup' || tab === 'bar') ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
+  Object.assign(window._H, { tileGrid, tileTitle, regieCard });
   /* bandeau fixe : mesure de la hauteur pour coller les onglets dessous */
   (function () { const fix = () => { const b = document.querySelector('.hostpage .host>.hbar'); const S0 = window._STO; if (b && S0 && (S0.warn || S0.info) && !b.querySelector('.stochip')) { const c = document.createElement('span'); c.className = 'chip stochip'; c.style.cssText = 'font-size:.75em;cursor:help'; c.textContent = S0.warn ? '⚠️ Sauvegarde' : '☁️ Sauvegarde OK'; c.title = S0.warn || S0.info; if (S0.warn) c.style.background = 'rgba(239,68,68,.35)'; b.insertBefore(c, b.querySelector('.chip') || null); } if (b) document.documentElement.style.setProperty('--hbh', (b.offsetHeight + 6) + 'px'); const t = document.querySelector('.hostpage .host>.tabsh:not(.subtabs)'); if (b && t) document.documentElement.style.setProperty('--hbh2', (b.offsetHeight + t.offsetHeight + 10) + 'px'); }; setInterval(fix, 700); window.addEventListener('resize', fix); fix(); })();
 })();

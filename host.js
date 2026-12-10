@@ -3,7 +3,7 @@
   'use strict';
   const C = window.CATALOG, $ = A.$, el = A.el, app = $('#app');
   const GAMES = C.GAMES, ANIMS = C.ANIMS, byKey = (k, kind) => (kind === 'anim' ? ANIMS : GAMES).find((x) => x.key === k);
-  let ME = null, CODE = A.q('e'), EVD = null, SNAP = null, TAB = A.q('tab') || A.store.get('htab') || 'live', stopStream = null, BODY = null;
+  let ME = null, CODE = A.q('e'), EVD = null, SNAP = null, TAB = A.q('tab') || A.store.get('htab') || 'th', stopStream = null, BODY = null, CURG = A.store.get('hgrp') || '';
   const D = {}; // brouillons de formulaires (survivent aux rafraîchissements)
 
   /* ---------- petits constructeurs de formulaire ---------- */
@@ -90,16 +90,16 @@
 
   /* ---------- une soirée ---------- */
   const GROUPS = [
-    { id: 'direct', l: '🔴 Direct', subs: [{ t: 'live', l: 'En cours' }, { t: 'live', c: 'send', l: '📣 Envois & outils' }, { t: 'jj', l: '🎛 Jour J' }] },
-    { id: 'prep', l: '📋 Préparer', subs: [{ t: 'prog', l: '📋 Programme', host: 1 }, { t: 'setup', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'setup', c: 'eq', l: '👥 Équipes', host: 1 }, { t: 'setup', c: 'tools', l: '🧰 Outils', host: 1 }, { t: 'setup', c: 'sec', l: '🛟 Sécurité', host: 1 }] },
-    { id: 'anim', l: '🎪 Animations', subs: [{ t: 'setup', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'setup', c: 'pub', l: '🗳 Public', host: 1 }, { t: 'setup', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'setup', c: 'rep', l: '🍽 Accueil', host: 1 }, { t: 'setup', c: 'med', l: '🗂 Médias du PC', host: 1 }] },
-    { id: 'sport', l: '🏆 Sport', subs: [{ t: 'sport', c: 'tour', l: '🏆 Tournoi' }, { t: 'sport', c: 'boards', l: '📟 Tableaux de marque' }, { t: 'sport', c: 'poll', l: '📊 Sondages' }, { t: 'sport', c: 'rank', l: '🏅 Classements' }, { t: 'sport', c: 'acces', l: '🔑 Inscriptions' }] },
+    { id: 'avant', l: '📋 Avant', subs: [{ t: 'th', c: 'prog', l: '📋 Programme', host: 1 }, { t: 'th', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'th', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'th', c: 'ecr', l: '📸 Écran & photos', host: 1 }, { t: 'th', c: 'eq', l: '👥 Équipes & public', host: 1 }, { t: 'th', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'th', c: 'sec', l: '🛟 Sécurité & checklists', host: 1 }] },
+    { id: 'pendant', l: '🔴 Pendant', subs: [{ t: 'th', c: 'now', l: '🏠 Soirée' }, { t: 'th', c: 'jeux', l: '🎯 Jeux' }, { t: 'th', c: 'mus', l: '🎵 Musique' }, { t: 'th', c: 'ecr', l: '📸 Écran & photos' }, { t: 'th', c: 'com', l: '📣 Envois' }, { t: 'th', c: 'eq', l: '👥 Équipes & public' }] },
+    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] },
     { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse' }, { t: 'bar', c: 'carte', l: '🍹 Carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients' }, { t: 'bar', c: 'equipe', l: '👥 Personnel' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons' }, { t: 'bar', c: 'cloture', l: '📊 Clôture' }] },
-    { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] }];
+    { id: 'sport', l: '🏆 Sport', subs: [{ t: 'sport', c: 'tour', l: '🏆 Tournoi' }, { t: 'sport', c: 'boards', l: '📟 Tableaux de marque' }, { t: 'sport', c: 'poll', l: '📊 Sondages' }, { t: 'sport', c: 'rank', l: '🏅 Classements' }, { t: 'sport', c: 'acces', l: '🔑 Inscriptions' }] }];
   window._CAT = A.store.get('hcat') || '';
+  { const OLD = { live: 'now', jj: 'now', prog: 'prog', setup: window._CAT && ['reg', 'eq', 'tools', 'sec', 'jeux', 'pub', 'mus', 'rep', 'med'].includes(window._CAT) ? ({ reg: 'reg', eq: 'eq', tools: 'reg', sec: 'sec', jeux: 'jeux', pub: 'eq', mus: 'mus', rep: 'eq', med: 'ecr' })[window._CAT] : 'reg' }; if (OLD[TAB]) { window._CAT = TAB === 'live' && A.store.get('hcat') === 'send' ? 'com' : OLD[TAB]; TAB = 'th'; } else if (TAB === 'th' && !window._CAT) window._CAT = 'now'; }
   const subsOf = (g) => g.subs.filter((x) => !(x.host && ME.role !== 'host'));
-  const curGroup = () => GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB)) || GROUPS[0];
-  const goSub = (x) => { TAB = x.t; window._CAT = x.c || ''; A.store.set('htab', TAB); A.store.set('hcat', window._CAT); drawFrame(); paint(true); };
+  const curGroup = () => GROUPS.find((g) => g.id === CURG && subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB && (x.c || '') === (window._CAT || ''))) || GROUPS.find((g) => subsOf(g).some((x) => x.t === TAB)) || GROUPS[0];
+  const goSub = (x, gid) => { if (gid) { CURG = gid; A.store.set('hgrp', gid); } TAB = x.t; window._CAT = x.c || ''; A.store.set('htab', TAB); A.store.set('hcat', window._CAT); drawFrame(); paint(true); };
   async function openEvent(code) {
     CODE = code; app.textContent = '';
     try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
@@ -112,15 +112,15 @@
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
     const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
-    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub(ss.find((x) => (x.t + (x.c || '')) === last) || ss[0]); }; tabs.appendChild(b); });
+    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub(ss.find((x) => (x.t + (x.c || '')) === last) || ss[0], g.id); }; tabs.appendChild(b); });
     app.appendChild(tabs); const sub0 = subsOf(cg);
-    if (sub0.length > 1) { const st = el('div', 'tabsh subtabs'); sub0.forEach((x) => { const b = el('button', x.t === TAB && (x.c || '') === (window._CAT || '') ? 'on' : '', x.l); b.onclick = () => { A.store.set('hsub_' + cg.id, x.t + (x.c || '')); goSub(x); }; st.appendChild(b); }); app.appendChild(st); }
+    if (sub0.length > 1) { const st = el('div', 'tabsh subtabs'); sub0.forEach((x) => { const b = el('button', x.t === TAB && (x.c || '') === (window._CAT || '') ? 'on' : '', x.l); b.onclick = () => { A.store.set('hsub_' + cg.id, x.t + (x.c || '')); goSub(x, cg.id); }; st.appendChild(b); }); app.appendChild(st); }
     BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
   }
   let lastKey = '';
   function paint(force) {
     if (!BODY || !SNAP) return; const act = document.activeElement;
-    const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
+    const key = TAB + '|' + ((TAB === 'live' || TAB === 'jj' || TAB === 'th') ? JSON.stringify([SNAP.host, SNAP.curInfo, SNAP.view, SNAP.ev.ticker]) : TAB === 'sport' ? JSON.stringify([SNAP.host.sport, SNAP.host.auto, SNAP.host.acc]) : TAB === 'res' ? JSON.stringify([SNAP.host.x5, SNAP.host.players, SNAP.host.x && SNAP.host.x.stats]) : TAB === 'bar' ? JSON.stringify([SNAP.host.x && SNAP.host.x.bar, SNAP.host.wallet, SNAP.host.x4]) : EVD && JSON.stringify([SNAP.host.x6, SNAP.host.players, SNAP.host.x4, SNAP.host.x5, SNAP.host.settings, SNAP.host.status, SNAP.ev.theme, SNAP.host.x && [SNAP.host.x.bots, SNAP.host.x.startAt, SNAP.host.x.tracks, SNAP.host.x.pushSubs, SNAP.host.x.mins]]));
     if (!force && (key === lastKey || window._holdPaint)) return;
     if (!force && act && BODY.contains(act) && /INPUT|TEXTAREA|SELECT/.test(act.tagName) && act.type !== 'checkbox' && act.type !== 'file') { if (!paint._w) { paint._w = 1; act.addEventListener('blur', () => { paint._w = 0; setTimeout(() => paint(), 150); }, { once: true }); } return; }
     const sameTab = paint._tab === TAB, sy = sameTab ? (window.scrollY || document.documentElement.scrollTop || 0) : 0; paint._tab = TAB;

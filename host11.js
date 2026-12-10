@@ -45,7 +45,7 @@
     try { sto = await A.api('/api/storage'); } catch (e) { return; }
     if (!sto.gh) return; const th = [75, 80, 85, 90, 95], k = 'animo.ghal.' + CODE(); let last = 0; try { last = +localStorage.getItem(k) || 0; } catch (e) { /* */ }
     const hit = th.filter((t) => sto.ghPct >= t).pop();
-    if (hit && hit > last) { try { localStorage.setItem(k, hit); } catch (e) { /* */ } A.toast('⚠️ GitHub plein à ' + sto.ghPct + ' % (' + sto.ghUsedMb + ' / ' + sto.ghLimMb + ' Mo). Fais une sauvegarde sur ton PC : onglet Préparer › Outils & sécurité › 💻 Copie sur mon PC.'); if (hit >= 90 && window.alert) setTimeout(() => alert('⚠️ GitHub est plein à ' + sto.ghPct + ' %.\nChoisis un dossier sur ton PC pour copier les photos (Préparer › Outils & sécurité › Copie sur mon PC).'), 100); }
+    if (hit && hit > last) { try { localStorage.setItem(k, hit); } catch (e) { /* */ } A.toast('⚠️ GitHub plein à ' + sto.ghPct + ' % (' + sto.ghUsedMb + ' / ' + sto.ghLimMb + ' Mo). Fais une sauvegarde sur ton PC : onglet Avant › Sécurité & checklists › 💻 Copie sur mon PC.'); if (hit >= 90 && window.alert) setTimeout(() => alert('⚠️ GitHub est plein à ' + sto.ghPct + ' %.\nChoisis un dossier sur ton PC pour copier les photos (Avant › Sécurité & checklists › Copie sur mon PC).'), 100); }
     chip();
   }
 
@@ -81,7 +81,7 @@
   setInterval(() => libScan(false), 20000); setTimeout(() => libScan(false), 4000);
   function libCard() {
     const box = el('div'), L = HS().pcl, files = (L && L.files) || [], pcm = (SNAP().ev || {}).pcm;
-    box.appendChild(el('div', 'small muted', "C'est le même dossier que « Copie sur mon PC » (Préparer › Sécurité) : tout ce que les invités envoient (photos, musiques…) est enregistré automatiquement dedans, et tout ce qu'il contient (tes propres musiques, photos, vidéos aussi) peut être diffusé sur l'écran. Les fichiers ne repassent jamais par le serveur pour la diffusion. Garde la page Écran ouverte dans le même navigateur (un autre onglet du PC du vidéoprojecteur)."));
+    box.appendChild(el('div', 'small muted', "C'est le même dossier que « Copie sur mon PC » (Avant › Sécurité & checklists) : tout ce que les invités envoient (photos, musiques…) est enregistré automatiquement dedans, et tout ce qu'il contient (tes propres musiques, photos, vidéos aussi) peut être diffusé sur l'écran. Les fichiers ne repassent jamais par le serveur pour la diffusion. Garde la page Écran ouverte dans le même navigateur (un autre onglet du PC du vidéoprojecteur)."));
     box.appendChild(row(P.state === 'unsupported' ? el('div', 'muted', 'Ce navigateur ne permet pas de choisir un dossier : utilise Chrome ou Edge sur le PC.') : btn(P.dir ? '📁 Changer de dossier' : '📁 Choisir le dossier du PC', choose), P.state === 'perm' ? btn('🔓 Réactiver', reauth, 'ok') : '', P.dir ? btn('🔄 Relire le dossier', () => libScan(true), 'ghost sm') : ''));
     if (!files.length) { box.appendChild(el('div', 'muted', P.dir ? 'Aucun fichier (photo, musique, vidéo) dans le dossier pour le moment.' : 'Aucun dossier choisi pour le moment.')); return sect('🗂 Médiathèque du PC (écran projeté)', box); }
     box.appendChild(el('div', 'small', files.length + ' fichier(s)' + (L.at ? ' — mis à jour à ' + new Date(L.at).toLocaleTimeString('fr-FR') : '') + (pcm && pcm.n ? ' · en cours : ' + pcm.n : '')));
@@ -147,21 +147,68 @@
   }
   (window._liveCards = window._liveCards || []).push(quickMsgCard);
   /* --- checklist --- */
-  const CKK = () => 'animo.ck.' + CODE();
-  function checkCard() {
-    let done = {}; try { done = JSON.parse(localStorage.getItem(CKK())) || {}; } catch (e) { /* */ }
-    const W = HS().wallet, items = [
-      ['prog', '📋 Programme prêt (au moins un jeu)', () => (HS().program || []).length > 0],
-      ['bar', '🍹 Buvette configurée (articles créés)', () => !!(((HS().x || {}).bar || {}).items || []).length || !!(W && W.on)],
-      ['pc', '💻 Dossier PC choisi pour la copie des photos', () => P.state === 'ok'],
-      ['bk', '💾 Une sauvegarde a été faite', () => (X6().bk || []).length > 0],
-      ['batt', '🔋 PC branché au secteur', () => !!(HL.batt && HL.batt.chg)],
-      ['screen', '📺 Écran projeté branché et ouvert (/screen.html)'], ['sound', '🔊 Son de la salle testé'], ['music', '🎵 Musique / VirtualDJ testés'], ['qr', '🖨 QR code imprimé ou affiché à l\'entrée'], ['wifi', '📶 Wi-Fi testé (téléphone en 4G + téléphone en Wi-Fi)'], ['teams', '👥 Équipes réglées'], ['rep', '🧪 Mode répétition lancé une fois'], ['bar2', '🧾 Accès buvette distribués (QR des barmans)']];
-    const box = el('div'); let n = 0; items.forEach(([k, l, auto]) => { const a = auto && auto(); const on = a || done[k]; if (on) n++; const lb = el('label'); lb.style.cssText = 'display:flex;gap:.5em;align-items:center;padding:.15em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.style.width = 'auto'; cb.checked = !!on; cb.disabled = !!a; cb.onchange = () => { done[k] = cb.checked; try { localStorage.setItem(CKK(), JSON.stringify(done)); } catch (e) { /* */ } window._H.paint(true); }; lb.append(cb, el('span', null, l + (a ? '  (automatique)' : ''))); box.appendChild(lb); });
-    box.insertBefore(el('div', 'small', n + ' / ' + items.length + ' points validés'), box.firstChild);
-    return sect('✅ Checklist avant la soirée', box);
+  const CKK = (id) => 'animo.ck.' + id + '.' + CODE();
+  /* trois listes à cocher : préparer / juste avant d'ouvrir / fin de soirée (mémorisées par soirée, sur cet appareil) */
+  function mkCheck(id, title, intro, items) {
+    return function () {
+      let done = {}; try { done = JSON.parse(localStorage.getItem(CKK(id))) || {}; } catch (e) { /* */ }
+      const box = el('div'); let n = 0; const list = el('div');
+      items.forEach(([k, l, auto, hint]) => {
+        const a = auto && auto(), on = a || done[k]; if (on) n++;
+        const lb = el('label'); lb.style.cssText = 'display:flex;gap:.5em;align-items:flex-start;padding:.2em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.style.cssText = 'width:auto;margin-top:.25em'; cb.checked = !!on; cb.disabled = !!a;
+        cb.onchange = () => { done[k] = cb.checked; try { localStorage.setItem(CKK(id), JSON.stringify(done)); } catch (e) { /* */ } window._H.paint(true); };
+        const tx = el('span', null, l + (a ? '  ✔ (automatique)' : '')); if (hint) { const h = el('div', 'small muted', hint); tx.appendChild(h); }
+        lb.append(cb, tx); list.appendChild(lb);
+      });
+      const pct = Math.round(n / items.length * 100), head = el('div', 'small', (n === items.length ? '🎉 Tout est prêt : ' : '') + n + ' / ' + items.length + ' points validés (' + pct + ' %)'); head.style.fontWeight = '700';
+      const bar = el('div'); bar.style.cssText = 'height:6px;border-radius:4px;background:rgba(255,255,255,.12);margin:.3em 0 .5em;overflow:hidden'; const fill = el('div'); fill.style.cssText = 'height:100%;width:' + pct + '%;background:' + (n === items.length ? '#22c55e' : '#facc15'); bar.appendChild(fill);
+      box.append(el('div', 'small muted', intro), head, bar, list);
+      box.appendChild(btn('↺ Tout décocher', () => { if (!confirm('Décocher toute cette liste ?')) return; try { localStorage.removeItem(CKK(id)); } catch (e) { /* */ } window._H.paint(true); }, 'ghost sm'));
+      return sect(title, box);
+    };
   }
-  (window._cards = window._cards || []).push(checkCard);
+  const vdjOn = () => !!(((HS().x || {}).vdj || {}).bridge), nBar = () => !!(((HS().x || {}).bar || {}).items || []).length || !!(HS().wallet && HS().wallet.on);
+  const checkPrep = mkCheck('prep', '✅ 1 · Préparer la soirée (les jours avant)', 'À faire tranquillement avant le jour J.', [
+    ['prog', '📋 Programme construit (jeux, pauses, animations)', () => (HS().program || []).length > 0],
+    ['mt', '⏱ Manches et temps réglés pour chaque jeu', null, 'Avant › Programme › ✏️ de chaque jeu.'],
+    ['teams', '👥 Équipes réglées (nombre, noms, couleurs)', null, 'Avant › Équipes & public.'],
+    ['bar', '🍹 Buvette configurée (articles, prix)', nBar],
+    ['bar2', '🧾 Accès des barmans créés et distribués (QR)', null, 'Buvette › Personnel.'],
+    ['acc', '🔑 Accès Co-animateur et équipe créés', null, 'Bouton « Comptes ».'],
+    ['music', '🎵 Playlist préparée dans VirtualDJ', null, 'Les morceaux restent dans VirtualDJ : Animo envoie seulement lecture / pause / stop.'],
+    ['vdj', '🎧 VirtualDJ connecté à Animo', vdjOn, 'Avant (ou Pendant) › Musique › « 🎧 Connecter VirtualDJ ».'],
+    ['pc', '💻 Dossiers du PC choisis pour la copie (photos, dessins, livre d\'or)', () => P.state === 'ok', 'Avant › Sécurité & checklists › « 💻 Copie sur mon PC ».'],
+    ['sl', '🖼 Diaporama des pauses réglé (photos, durée)', null, 'Programme › Pause après › diaporama.'],
+    ['spons', '🤝 Sponsors et logos ajoutés (si tu en as)'],
+    ['qr', '🖨 QR codes imprimés (entrée, tables)'],
+    ['rep', '🧪 Mode répétition lancé une fois en entier', null, 'Avant › Sécurité & checklists › Mode répétition. Puis « Fin de répétition » pour tout remettre à zéro.'],
+    ['bk', '💾 Une sauvegarde a été faite', () => (X6().bk || []).length > 0]]);
+  const checkJ = mkCheck('jour', '✅ 2 · Juste avant d\'ouvrir (jour J)', 'À cocher sur place, 1 heure avant les invités.', [
+    ['batt', '🔋 PC branché au secteur', () => !!(HL.batt && HL.batt.chg)],
+    ['screen', '📺 Écran projeté branché, page /screen.html ouverte en plein écran (F11)', null, 'Clique sur le bandeau « Clique pour activer le son », sinon le navigateur bloque les sons.'],
+    ['sound', '🔊 Son testé dans la salle (Buzzer, Ding)', null, 'Pendant › Envois › Envoyer un son. Vérifie que la sortie Windows est la bonne (Hercules → sono).'],
+    ['vdj', '🎧 VirtualDJ connecté (voyant vert)', vdjOn, 'Sinon : « 🎧 Connecter VirtualDJ » puis double-clique le fichier .bat.'],
+    ['deck', '💿 Un morceau est chargé sur la platine et ▶ Lecture testé'],
+    ['mic', '🎤 Micro, piles, câbles vérifiés'],
+    ['wifi', '📶 Wi-Fi testé (un téléphone en 4G + un en Wi-Fi)'],
+    ['qr2', '🖨 QR code affiché à l\'entrée et sur l\'écran'],
+    ['ph', '📱 Téléphone animateur chargé, notifications activées, QR du décompte de pause scanné'],
+    ['bar3', '🧾 Buvette prête : fond de caisse, barmans connectés'],
+    ['mode', '🤖 Mode Automatique ou Manuel choisi'],
+    ['bk', '💾 Sauvegarde faite avant d\'ouvrir', () => (X6().bk || []).length > 0],
+    ['wait', '👥 Salle d\'attente ouverte : les premiers joueurs se connectent']]);
+  const checkFin = mkCheck('fin', '✅ 3 · Fin de soirée', 'À faire quand le dernier jeu est terminé.', [
+    ['podium', '🏆 Classement final / podium montré à l\'écran'],
+    ['lots', '🎁 Lots et tombola remis'],
+    ['thanks', '🙏 Remerciements et sponsors affichés'],
+    ['recap', '📊 Récap ouvert aux invités', null, 'Après › Résultats : « Ouvrir le récap ».'],
+    ['souv', '🎞️ Liens souvenir (photos + vidéo) partagés', null, 'Avant › Réglages › Liens & QR code.'],
+    ['clot', '🧾 Clôture de caisse imprimée (PDF) et caisse comptée', null, 'Buvette › Clôture.'],
+    ['pcphoto', '💻 Photos, dessins et livre d\'or bien copiés sur le PC', () => P.state === 'ok', 'Vérifie les dossiers choisis.'],
+    ['bk2', '💾 Sauvegarde finale faite'],
+    ['relay', '🎧 Relais VirtualDJ arrêté (fenêtre noire fermée)'],
+    ['mat', '🔌 Matériel rangé : écran, micro, platine, câbles']]);
+  (window._cards = window._cards || []).push(checkPrep, checkJ, checkFin);
   setInterval(() => { pollHealth(); undoBtn(); healthChip(); }, 5000); setTimeout(() => { pollHealth(); undoBtn(); }, 1500);
 
   /* --- apparence : clair / sombre, gros boutons tablette --- */

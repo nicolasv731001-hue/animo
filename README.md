@@ -187,7 +187,7 @@ Nombre de manches : tous les jeux « par manches » (quiz, vote, défis, duels, 
 - **Sauvegardes avant/après** (onglet Réglages › 💾) : « Sauvegarder maintenant », « Restaurer » en un clic (l'état actuel est sauvegardé avant), sauvegarde automatique toutes les 10 min en direct.
 
 ## Copie sur le PC, alertes GitHub, médiathèque du PC
-- **Préparer › Outils & sécurité › 💻 Copie sur mon PC** (Chrome/Edge) : choisis un dossier ; toutes les photos envoyées par les invités y sont copiées (sous-dossiers par type) + `textes-invites.json` (livre d'or, mur, demandes, classement). Le serveur garde les envois tant qu'ils ne sont pas copiés : si la page était fermée, tout est récupéré à la reconnexion. Option « Ne plus mettre sur GitHub » : la photo copiée est supprimée de GitHub.
+- **Avant › Sécurité & checklists › 💻 Copie sur mon PC** (Chrome/Edge) : choisis un dossier ; toutes les photos envoyées par les invités y sont copiées (sous-dossiers par type) + `textes-invites.json` (livre d'or, mur, demandes, classement). Le serveur garde les envois tant qu'ils ne sont pas copiés : si la page était fermée, tout est récupéré à la reconnexion. Option « Ne plus mettre sur GitHub » : la photo copiée est supprimée de GitHub.
 - **Alertes GitHub** à 75/80/85/90/95 % (limite par défaut 1000 Mo, réglable avec `GH_LIMIT_MB`), voyant dans le bandeau du haut.
 - **Médiathèque du PC** : un seul dossier du PC pour tout : bouton « 📁 Choisir le dossier du PC » (Préparer › Sécurité › Copie sur mon PC, ou Animations › Médias du PC). Ce que les invités envoient y est enregistré automatiquement ; tout ce qu'il contient (y compris tes propres musiques/photos/vidéos) peut être diffusé. Aucun bouton sur l'écran projeté (même navigateur que la page Écran) ; l'animateur diffuse images, musiques et vidéos depuis Animations › Musique & médias (musique aléatoire, diaporama, arrêt). Les fichiers ne quittent jamais le PC.
 - Espace animateur réorganisé : Direct · Préparer · Animations (4 parties) · Buvette (5 parties : caisse & carte, clients, équipe, jetons, clôture) · Après.
@@ -384,3 +384,17 @@ Le fichier **`lancer-virtualdj.bat`** (à côté de `vdj-bridge.js`) sert d'exem
 - Sur la ligne d'une pause du programme, « 🎧 ▶ au début · ⏹ à la fin » rappelle que VirtualDJ sera piloté ; pendant la pause, le bandeau du haut indique si le relais est connecté 🟢 ou non 🔴 (avec le nombre d'ordres en attente).
 
 - Programme : pour un jeu avec une banque de questions (ex. Quiz cinéma 200 questions), la ligne affiche « 10 manche(s) · 200 questions en réserve » et les ronds ●○ comptent les manches réellement jouées (10), pas les 200 questions.
+
+- VirtualDJ : dans Animations › Musique, bouton « 🎧 Connecter VirtualDJ ». On saisit seulement le port et le mot de passe de VirtualDJ ; le site et le code de soirée sont remplis tout seuls. « Connexion » télécharge `lancer-virtualdj.bat` (clé de la soirée incluse, pas de compte « relais » à créer) : double-clic, fenêtre noire laissée ouverte. Le voyant passe au vert dans la fenêtre. Nécessite Node.js sur le PC de VirtualDJ. `vdj-bridge.js` accepte `--key` (clé) à la place de `--login/--code`, et est téléchargeable sur `/vdj-bridge.js`.
+- Checklists : trois listes dans Préparer › Outils/Sécurité : « 1 · Préparer la soirée », « 2 · Juste avant d'ouvrir », « 3 · Fin de soirée ». Cochées à la main (ou automatiquement quand Animo sait : programme, buvette, dossier PC, sauvegarde, VirtualDJ, batterie), mémorisées par soirée.
+- Crayon ✏️ : formulaire simplifié. Emoji replié derrière un bouton, « Comment ça marche ? » replié, réglages principaux en haut (manches, temps, points) et le reste dans « Plus d'options », questions repliées en une ligne (clic pour ouvrir) avec recherche et « Tout ouvrir / replier ».
+
+## Nouvelle organisation de l'écran animateur (par moment, puis par thème)
+Barre du haut : **📋 Avant · 🔴 Pendant · 📊 Après · 🍹 Buvette · 🏆 Sport**. Dans « Avant » et « Pendant », chaque thème regroupe au même endroit tout ce qui le concerne (réglages ET commandes en direct) :
+- **🎵 Musique** : Musique en cours / VirtualDJ (🎧 Connecter VirtualDJ), Karaoké et demandes DJ, Playlist du DJ, Bibliothèque de morceaux.
+- **🎯 Jeux** : Mini-jeux express, Bataille navale, Pronostics, Objectifs en direct, Explication des jeux, Mode enfants.
+- **📸 Écran & photos** : Ambiance, Mise en page de l'écran projeté, Médiathèque du PC.
+- **👥 Équipes & public** : Équipes, Check-in, Chasse au trésor, Plan de table, Menu, Billetterie, Vote, Questions, Cagnotte, Compte à rebours, Envois des invités.
+- Avant seulement : **📋 Programme** (programme, sponsors, planning, pauses, lots), **⚙️ Réglages** (nom, thème, liens & QR, outils), **🛟 Sécurité & checklists**.
+- Pendant seulement : **🏠 Soirée** (le jeu en cours, programme, joueurs, aperçu écran, assistant) et **📣 Envois** (message, image, son, emojis, défilement, notification).
+La même page « Musique » (ou « Jeux », etc.) est accessible depuis Avant et depuis Pendant : c'est volontaire, pour ne plus chercher à deux endroits. Les anciens emplacements (Préparer, Direct, Animations) dans les paragraphes ci-dessus correspondent maintenant à ces thèmes.

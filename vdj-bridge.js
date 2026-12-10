@@ -14,9 +14,9 @@
    Ou variables d'environnement : ANIMO_URL, ANIMO_EVENT, ANIMO_LOGIN, ANIMO_CODE. */
 const fs = require('fs'), path = require('path'), os = require('os');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const URLB = (arg('url', process.env.ANIMO_URL) || '').replace(/\/$/, ''), EV = arg('event', process.env.ANIMO_EVENT), LOGIN = arg('login', process.env.ANIMO_LOGIN), CODE = arg('code', process.env.ANIMO_CODE);
+const URLB = (arg('url', process.env.ANIMO_URL) || '').replace(/\/$/, ''), EV = arg('event', process.env.ANIMO_EVENT), LOGIN = arg('login', process.env.ANIMO_LOGIN), CODE = arg('code', process.env.ANIMO_CODE), KEY = arg('key', process.env.ANIMO_KEY);
 const VPORT = +arg('vdj-port', process.env.VDJ_PORT || 80), VPASS = arg('vdj-pass', process.env.VDJ_PASS || ''), FILE = arg('file'), EVERY = Math.max(1, +arg('every', 3)) * 1000;
-if (!URLB || !EV || !LOGIN || !CODE) { console.log('Il manque --url, --event, --login ou --code (voir l\'en-tête du fichier).'); process.exit(1); }
+if (!URLB || !EV || !(KEY || (LOGIN && CODE))) { console.log('Il manque --url, --event et --key (ou --login et --code) : voir l\'en-tête du fichier, ou utilise « Connecter VirtualDJ » dans Animo.'); process.exit(1); }
 const candidates = () => [arg('history'), path.join(os.homedir(), 'Documents', 'VirtualDJ', 'History'), path.join(os.homedir(), 'OneDrive', 'Documents', 'VirtualDJ', 'History'), path.join(os.homedir(), 'Documents', 'VirtualDJ', 'History')].filter(Boolean);
 const tag = (l, t) => { const m = l.match(new RegExp('<' + t + '>([^<]*)</' + t + '>', 'i')); return m ? m[1].trim() : ''; };
 function fromHistory() {
@@ -36,12 +36,12 @@ let tok = null, last = '';
 async function post(p, b) { const r = await fetch(URLB + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: JSON.stringify(b) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.err || r.status); return j; }
 async function loop() {
   try {
-    if (!tok) { tok = (await post('/api/login', { login: LOGIN, code: CODE })).token; console.log('Connecté à Animo ✔'); }
+    if (!tok && !KEY) { tok = (await post('/api/login', { login: LOGIN, code: CODE })).token; console.log('Connecté à Animo ✔'); }
     const n = FILE ? fromFile() : fromHistory();
-    if (n && n.title) { const k = n.artist + '|' + n.title; await post('/api/np', { e: EV, title: n.title, artist: n.artist }); if (k !== last) { last = k; console.log('♪', n.artist ? n.artist + ' — ' : '', n.title); } }
+    if (n && n.title) { const k = n.artist + '|' + n.title; await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, title: n.title, artist: n.artist, poll: false }) : post('/api/np', { e: EV, title: n.title, artist: n.artist })); if (k !== last) { last = k; console.log('♪', n.artist ? n.artist + ' — ' : '', n.title); } }
     else if (!last) console.log('En attente d\'un morceau (lance une musique dans VirtualDJ)…');
   } catch (e) {
-    console.log('Erreur :', e.message); if (/Autoris|Session|401|403/i.test(e.message)) tok = null;
+    console.log('Erreur :', e.message); if (/Autoris|Session|401|403/i.test(e.message)) tok = null; if (/Clé incorrecte/i.test(e.message)) console.log('→ Cette clé n\'est plus valable : dans Animo, clique « Connecter VirtualDJ » puis re-télécharge le fichier.');
     if (/incorrect/i.test(e.message)) { console.log('→ Vérifie --login et --code (ceux de ton compte Animo, créés dans « 👥 Comptes »). Nouvel essai dans 60 s pour ne pas être bloqué.'); await new Promise((r) => setTimeout(r, 60000)); }
     else if (/Trop d'essais/i.test(e.message)) await new Promise((r) => setTimeout(r, 30000));
     else if (/introuvable/i.test(e.message)) console.log('→ Le code de soirée (--event) est faux : prends celui qui est à la fin de l\'adresse de l\'écran animateur (…host.html?e=XXXX), sans le mettre entre guillemets.');
@@ -55,11 +55,11 @@ async function runVdj(script) {
   const r = await fetch(u, { signal: AbortSignal.timeout(4000) }); const t = (await r.text()).trim(); return { ok: r.ok && !/^false$/i.test(t), res: t.slice(0, 60) || String(r.status) };
 }
 async function pollCmds() {
-  if (busy || !tok) return; busy = true;
+  if (busy || (!tok && !KEY)) return; busy = true;
   try {
-    const r = await post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } }); acks = [];
+    const r = await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, ack: acks }) : post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } })); acks = [];
     for (const c of (r.cmds || [])) { let o; try { o = await runVdj(c.script); } catch (e) { o = { ok: false, res: 'VirtualDJ injoignable (plugin Network Control actif ?)' }; } console.log(o.ok ? '🎛' : '⚠️', c.script, '→', o.res); acks.push({ id: c.id, ok: o.ok, res: o.res }); }
   } catch (e) { /* on réessaie au prochain tour */ } finally { busy = false; }
 }
 setInterval(pollCmds, 1500);
-console.log('Relais VirtualDJ ⇄ Animo. Ctrl+C pour arrêter.'); loop(); setInterval(loop, EVERY);
+console.log('Relais VirtualDJ ⇄ Animo (' + (KEY ? 'clé de la soirée' : 'compte ' + LOGIN) + '). Ctrl+C pour arrêter.'); loop(); setInterval(loop, EVERY);
