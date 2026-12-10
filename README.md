@@ -382,3 +382,5 @@ Champ « Manches » : `5-90, 10-80, 2-60` = 3 manches ; la mèche de chaque bomb
 Le fichier **`lancer-virtualdj.bat`** (à côté de `vdj-bridge.js`) sert d'exemple : ouvre-le avec le Bloc-notes, remplace une fois `SOIREE`, `CODE` et `VDJPASS` (le site, `relais`, le port 80 sont déjà remplis), enregistre, puis **double-clique** dessus avant la soirée. Garde la fenêtre noire ouverte. Équivalent en une ligne :
 `node vdj-bridge.js --url https://animo-0wh4.onrender.com --event AB12 --login relais --code MOTDEPASSE-ANIMO --vdj-port 80 --vdj-pass MOTDEPASSE-PLUGIN`
 - Sur la ligne d'une pause du programme, « 🎧 ▶ au début · ⏹ à la fin » rappelle que VirtualDJ sera piloté ; pendant la pause, le bandeau du haut indique si le relais est connecté 🟢 ou non 🔴 (avec le nombre d'ordres en attente).
+
+- Programme : pour un jeu avec une banque de questions (ex. Quiz cinéma 200 questions), la ligne affiche « 10 manche(s) · 200 questions en réserve » et les ronds ●○ comptent les manches réellement jouées (10), pas les 200 questions.
