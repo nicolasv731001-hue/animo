@@ -90,7 +90,7 @@
 
   /* ---------- une soirée ---------- */
   const GROUPS = [
-    { id: 'avant', l: '📋 Avant', subs: [{ t: 'th', c: 'prog', l: '📋 Programme', host: 1 }, { t: 'th', c: 'jeux', l: '🎯 Jeux', host: 1 }, { t: 'th', c: 'mus', l: '🎵 Musique', host: 1 }, { t: 'th', c: 'ecr', l: '📸 Écran & photos', host: 1 }, { t: 'th', c: 'eq', l: '👥 Équipes & public', host: 1 }, { t: 'th', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'th', c: 'sec', l: '🛟 Sécurité & checklists', host: 1 }] },
+    { id: 'avant', l: '📋 Avant', subs: [{ t: 'th', c: 'prog', l: '📋 Programme', host: 1 }, { t: 'th', c: 'eq', l: '👥 Équipes & public', host: 1 }, { t: 'th', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'th', c: 'sec', l: '🛟 Sécurité & checklists', host: 1 }] },
     { id: 'pendant', l: '🔴 Pendant', subs: [{ t: 'th', c: 'now', l: '🏠 Soirée' }, { t: 'th', c: 'jeux', l: '🎯 Jeux' }, { t: 'th', c: 'mus', l: '🎵 Musique' }, { t: 'th', c: 'ecr', l: '📸 Écran & photos' }, { t: 'th', c: 'com', l: '📣 Envois' }, { t: 'th', c: 'eq', l: '👥 Équipes & public' }] },
     { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] },
     { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse' }, { t: 'bar', c: 'carte', l: '🍹 Carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients' }, { t: 'bar', c: 'equipe', l: '👥 Personnel' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons' }, { t: 'bar', c: 'cloture', l: '📊 Clôture' }] },

@@ -31,7 +31,7 @@
       if (!isHost() && (tab === 'setup' || tab === 'prog')) return;
       const box = document.createElement('div'); try { raw(box); } catch (e) { console.error(e); }
       flat(box).forEach((k, i) => {
-        const t = H.tileTitle(k) || ''; if (/^🎮 Contrôles/.test(t)) return;
+        const t = H.tileTitle(k) || ''; if (/^🎮 Contrôles/.test(t) || (!t && tab === 'live') || k.querySelector(':scope > .card > .big')) return; /* les commandes du jeu en cours = la carte « régie » de Soirée */
         const key = t || (tab + i); if (seen[key]) return; seen[key] = 1;
         if (themeOf(t, tab) === cat) tiles.push({ key, node: k, dw: RIGHT.test(t) ? 4 : 6 });
       });

@@ -387,6 +387,14 @@
     const addTile = (t) => {
       const n = t.node; n._tk = t.key; n._dw = Math.max(20, Math.min(100, Math.round((t.dw || 6) * 100 / 12) - 1)); n.classList.add('tile', 'tedit'); n.style.position = 'absolute'; cv.appendChild(n); all.push(n);
       const mv = el('div', 'tmove', '⠿ déplacer'), rz = el('div', 'tsize', '◢');
+      { /* repli ▾ pour TOUTES les tuiles (celles ajoutées plus tard n'avaient pas la flèche) */
+        const h = n.firstElementChild; if (h && /^H[23]$/.test(h.tagName) && !h.dataset.tid) {
+          const id = tileTitle(n).slice(0, 30), FK = 'animo.fold'; let fold = {}; try { fold = JSON.parse(localStorage.getItem(FK)) || {}; } catch (e) { /* */ }
+          h.dataset.tid = id; h.style.cursor = 'pointer'; h.style.userSelect = 'none'; const ch = el('span'); ch.style.cssText = 'float:right;opacity:.7'; h.appendChild(ch);
+          const apply = (f) => { n.classList.toggle('folded', f); ch.textContent = f ? '▸' : '▾'; Array.from(n.children).forEach((c) => { if (c !== h && !c.classList.contains('tmove') && !c.classList.contains('tsize')) c.style.display = f ? 'none' : ''; }); const c0 = M[n._tk] || {}; n.style.height = f ? '' : (c0.h ? c0.h + 'px' : ''); };
+          apply(!!fold[tab + '|' + id]);
+          h.addEventListener('click', (e) => { if (e.target.closest('button,input,select,textarea,a')) return; const f = !n.classList.contains('folded'); apply(f); let m = {}; try { m = JSON.parse(localStorage.getItem(FK)) || {}; } catch (er) { /* */ } if (f) m[tab + '|' + id] = 1; else delete m[tab + '|' + id]; try { localStorage.setItem(FK, JSON.stringify(m)); } catch (er) { /* */ } fit(); });
+        } }
       if (tilesOpen) {
       mv.onpointerdown = (e) => { if (e.button) return; e.preventDefault(); mv.setPointerCapture(e.pointerId); window._holdPaint = 1; if (!Object.keys(M).length) freeze(); const cw = cv.clientWidth, sx = e.clientX, sy = e.clientY, x0 = n.offsetLeft, y0 = n.offsetTop; n.style.zIndex = 70; n.style.opacity = '.85';
         mv.onpointermove = (m) => { const nx = Math.max(0, Math.min(cw - 60, x0 + m.clientX - sx)), ny = Math.max(0, y0 + m.clientY - sy); n.style.left = (Math.round(nx / cw * 1000) / 10) + '%'; n.style.top = Math.round(ny / 4) * 4 + 'px'; fit(); };
