@@ -176,7 +176,7 @@
     ['bar2', '🧾 Accès des barmans créés et distribués (QR)', null, 'Buvette › Personnel.'],
     ['acc', '🔑 Accès Co-animateur et équipe créés', null, 'Bouton « Comptes ».'],
     ['music', '🎵 Playlist préparée dans VirtualDJ', null, 'Les morceaux restent dans VirtualDJ : Animo envoie seulement lecture / pause / stop.'],
-    ['vdj', '🎧 VirtualDJ connecté à Animo', vdjOn, 'Avant (ou Pendant) › Musique › « 🎧 Connecter VirtualDJ ».'],
+    ['vdj', '🎧 VirtualDJ connecté à Animo', vdjOn, 'Pendant › Soirée › Musique en cours › « 🎧 Connecter VirtualDJ ».'],
     ['pc', '💻 Dossiers du PC choisis pour la copie (photos, dessins, livre d\'or)', () => P.state === 'ok', 'Avant › Sécurité & checklists › « 💻 Copie sur mon PC ».'],
     ['sl', '🖼 Diaporama des pauses réglé (photos, durée)', null, 'Programme › Pause après › diaporama.'],
     ['spons', '🤝 Sponsors et logos ajoutés (si tu en as)'],
