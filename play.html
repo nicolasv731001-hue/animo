@@ -88,8 +88,21 @@
   }
   function showTab(){ TABS.forEach(t=>$('#t-'+t[0]).classList.toggle('hidden',t[0]!==tab)) }
   /* ---- moi ---- */
+  /* ---- Mission secrète : pastille de compte à rebours toujours visible + écran « Ta mission est… » ---- */
+  function syncMisPill(s){
+    const m=s&&s.mission, on=!!(m&&m.endsAt&&m.state==='open'); let p=document.getElementById('mis-pill');
+    if(!on){ if(p)p.remove(); return }
+    if(!p){ p=el('div','mis-pill'); p.id='mis-pill'; document.body.appendChild(p) }
+    p._m=m;
+    if(!p._t){ p._t=A.tick(p,()=>{ const left=p._m.endsAt-A.now(); p.textContent=left>0?'🕵️ '+A.fmt(left):'⏰ Temps écoulé'; p.classList.toggle('low',left>0&&left<60000); p.classList.toggle('over',left<=0) }) }
+  }
+  function misReveal(m){
+    const o=el('div','mis-reveal'), b=el('div','mis-box'); b.append(el('div','mis-ic','🕵️'),el('div','mis-h','Ta mission secrète est…'),el('div','mis-t',m.text));
+    if(m.endsAt){ b.append(el('div','mis-sub','Tu as '+m.mins+' minute'+(m.mins>1?'s':'')+' pour réussir ta mission !')); const cd=el('div','mis-cd'); A.tick(cd,()=>{ cd.textContent=A.fmt(m.endsAt-A.now()) }); b.appendChild(cd) }
+    b.appendChild(el('div','mis-sub','Chut… ne dis rien 🤫')); const ok=el('button','btn block',m.endsAt?'C\'est parti ! ⏱':'Compris !'); ok.onclick=()=>o.remove(); b.appendChild(ok); o.appendChild(b); document.body.appendChild(o);
+  }
   function drawMe(s){
-    const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.wallet,s.mission,s.canName,s.wallOn,s.gbOn,JSON.stringify(s.x6p,(k,v)=>k==='left'?undefined:v)]); if(box._s===sig)return; box._s=sig; box.textContent='';
+    syncMisPill(s); const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.wallet,s.mission,s.canName,s.wallOn,s.gbOn,JSON.stringify(s.x6p,(k,v)=>k==='left'?undefined:v)]); if(box._s===sig)return; box._s=sig; box.textContent='';
     const c=el('div','card mine'); c.appendChild(el('h3',null,'Mon avatar')); const g=el('div','avgrid'); window.CATALOG.AVATARS.forEach(a=>{const b=el('button',s.me&&s.me.av===a?'on':'',a);b.onclick=()=>act('profile',{av:a});g.appendChild(b)}); c.appendChild(g);
     if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
     box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe6(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.appendChild(wc)}
@@ -182,9 +195,12 @@
     const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
     /* portefeuille : maintenant dans son propre onglet */
 
-    { const mk=s.mission&&s.mission.text; if(mk&&window._lastMis!==undefined&&mk!==window._lastMis){ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){} A.toast('🕵️ Nouvelle mission secrète !') } window._lastMis=mk||'' }
-    if(s.mission){ const c=card('🎯 Ta mission secrète'); c.appendChild(el('div',null,s.mission.text)); c.appendChild(el('div','small muted','+'+s.mission.pts+' pts si l\'animateur valide'));
-      if(s.mission.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b)} else c.appendChild(el('div','pill',s.mission.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
+    { const mk=s.mission&&(s.mission.text+'|'+(s.mission.endsAt||0)); if(mk&&window._lastMis!==undefined&&mk!==window._lastMis&&s.mission.state==='open'){ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){} A.toast('🕵️ Nouvelle mission secrète !'); misReveal(s.mission) } window._lastMis=mk||'' }
+    if(s.mission){ const m=s.mission, c=card('🎯 Ta mission secrète'); const mt=el('div',null,'Ta mission est : '+m.text); mt.style.fontWeight='800'; c.appendChild(mt);
+      let cd=null; if(m.endsAt&&m.state==='open'){ c.appendChild(el('div','small','Tu as '+m.mins+' min pour réussir ta mission')); cd=el('div','mis-cd'); c.appendChild(cd) }
+      c.appendChild(el('div','small muted','+'+m.pts+' pts si l\'animateur valide'));
+      if(m.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b);
+        if(cd) A.tick(cd,()=>{ const left=m.endsAt-A.now(); cd.textContent=left>0?'⏱ '+A.fmt(left):'⏰ Temps écoulé !'; cd.classList.toggle('over',left<=0); b.hidden=left<=-3000 })} else c.appendChild(el('div','pill',m.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
     if(s.canName&&s.teamInfo){ const c=card('🚩 Nom et cri de mon équipe'); const f=el('form','inp'); f.style.cssText='display:flex;flex-direction:column;gap:.4em'; const n=el('input'); n.maxLength=22; n.placeholder='Nom de l\'équipe'; n.value=s.teamInfo.n||''; const cr=el('input'); cr.maxLength=60; cr.placeholder='Notre cri de guerre'; cr.value=s.teamInfo.cry||''; const b=el('button','btn','Valider'); b.type='submit'; f.append(n,cr,b); f.onsubmit=e=>{e.preventDefault();act('team.set',{n:n.value,cry:cr.value});A.toast('Envoyé !')}; c.appendChild(f) }
     if(s.wallOn!==false&&s.ev.wall){ const c=card('📸 Mur de photos'); const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn block','📸 Envoyer une photo sur l\'écran');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],1000);await ctx.upload('wall',bl);A.toast('Photo envoyée ✔')}catch(e){A.toast(e.message)}b.textContent='📸 Envoyer une photo sur l\'écran'}; c.append(b,f) }
     if(s.gbOn!==false&&s.ev.gb){ const c=card('📖 Livre d\'or'); const f=el('form','inp'); const i=el('input'); i.maxLength=300; i.placeholder='Un petit mot pour les organisateurs…'; const b=el('button','btn','Envoyer'); b.type='submit'; f.append(i,b); f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('gb.add',{text:i.value});i.value='';A.toast('Merci ! 💌')}}; c.appendChild(f);

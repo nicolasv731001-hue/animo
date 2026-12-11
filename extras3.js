@@ -50,9 +50,10 @@ const DEFAULT_MISSIONS = ['Fais boire quelqu\'un sans qu\'il comprenne pourquoi 
 function missionSet(ev, list) {
   const m = ev.missions || (ev.missions = { list: [], assign: {} }); m.list = (Array.isArray(list) ? list : []).slice(0, 60).map((x) => ({ id: String(x.id || X.rid(2)).slice(0, 8), text: clean(x.text, 120), pts: Math.max(0, Math.min(500, Math.round(+x.pts || 20))) })).filter((x) => x.text); return { ok: true };
 }
-function missionAssign(ev, reset) {
+const missionEnd = (mins) => { mins = Math.max(0, Math.min(120, +mins || 0)); return mins ? { mins, endsAt: Date.now() + Math.round(mins * 60000) } : { mins: 0, endsAt: 0 }; };
+function missionAssign(ev, reset, mins) {
   const m = ev.missions || (ev.missions = { list: [], assign: {} }); if (!m.list.length) return { err: 'Ajoute d\'abord des missions' };
-  const ps = allPlayers(ev); let n = 0; ps.forEach((p) => { const a = m.assign[p.id]; if (a && !reset) return; if (a && a.state === 'done') return; const used = m.list.map((x) => x.id), pick = m.list[Math.floor(Math.random() * m.list.length)]; m.assign[p.id] = { mid: pick.id, state: 'open' }; n++; });
+  const ps = allPlayers(ev); let n = 0; ps.forEach((p) => { const a = m.assign[p.id]; if (a && !reset) return; if (a && a.state === 'done') return; const used = m.list.map((x) => x.id), pick = m.list[Math.floor(Math.random() * m.list.length)]; m.assign[p.id] = Object.assign({ mid: pick.id, state: 'open' }, missionEnd(mins)); n++; });
   return { ok: true, n };
 }
 /* Envoi ciblé : l'animateur choisit qui (tout le monde / N au hasard / une sélection) et quelle mission (au hasard / de la liste / écrite). Part tout de suite sur les téléphones. */
@@ -67,12 +68,12 @@ function missionSend(ev, d) {
   if (text) { fixed = m.list.find((x) => x.text === text); if (fixed) { if (d.pts != null) fixed.pts = pts; } else { if (m.list.length >= 60) return { err: 'Trop de missions (60 max)' }; fixed = { id: String(X.rid(2)).slice(0, 8), text, pts }; m.list.push(fixed); } }
   else if (m.list.length < 6) { const have = new Set(m.list.map((x) => x.text)); DEFAULT_MISSIONS.filter((t) => !have.has(t)).slice(0, 12).forEach((t) => { if (m.list.length < 60) m.list.push({ id: String(X.rid(2)).slice(0, 8), text: t, pts: 20 }); }); } /* liste courte : on la complète avec les missions par défaut */
   const deck = fixed ? [fixed] : L.shuffle(m.list.slice());
-  to.forEach((p, i) => { m.assign[p.id] = { mid: deck[i % deck.length].id, state: 'open' }; });
+  const tm = missionEnd(d.minutes); to.forEach((p, i) => { m.assign[p.id] = Object.assign({ mid: deck[i % deck.length].id, state: 'open' }, tm); });
   if (d.announce) ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Des missions secrètes viennent d\'être envoyées… regardez votre téléphone 🤫', style: 'party', to: 'all', until: Date.now() + 6000 };
-  try { const PUSH = require('./push'); PUSH.notify(to.filter((p) => p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: '🕵️ Tu as reçu une mission secrète !', url: '/play.html?e=' + ev.code, tag: 'mission' }).catch(() => {}); } catch (e) { /* */ }
+  try { const PUSH = require('./push'); PUSH.notify(to.filter((p) => p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: '🕵️ Tu as reçu une mission secrète !' + (tm.mins ? ' Tu as ' + tm.mins + ' min pour la réussir ⏱' : ''), url: '/play.html?e=' + ev.code, tag: 'mission' }).catch(() => {}); } catch (e) { /* */ }
   return { ok: true, n: to.length, names: to.map((p) => p.name).slice(0, 12) };
 }
-const missionOf = (ev, pid) => { const m = ev.missions; if (!m || !m.assign[pid]) return null; const a = m.assign[pid], d = m.list.find((x) => x.id === a.mid); return d ? { text: d.text, pts: d.pts, state: a.state } : null; };
+const missionOf = (ev, pid) => { const m = ev.missions; if (!m || !m.assign[pid]) return null; const a = m.assign[pid], d = m.list.find((x) => x.id === a.mid); return d ? { text: d.text, pts: d.pts, state: a.state, endsAt: a.endsAt || 0, mins: a.mins || 0 } : null; };
 function missionClaims(ev) { const m = ev.missions; if (!m) return []; return Object.entries(m.assign).filter(([, a]) => a.state === 'claimed').map(([pid, a]) => { const d = m.list.find((x) => x.id === a.mid), p = ev.players[pid]; return d && p ? { pid, name: p.name, av: p.av, text: d.text, pts: d.pts } : null; }).filter(Boolean); }
 /* ---------- Tirage au sort animé ---------- */
 function drawStart(ev) {
@@ -110,10 +111,10 @@ function host(ev, a, d) {
   if (a === 'team.present') { teamPresent(ev); return { ok: true }; }
   if (a === 'mission.set') return missionSet(ev, d.list);
   if (a === 'mission.send') return missionSend(ev, d);
-  if (a === 'mission.assign') return missionAssign(ev, !!d.reset);
+  if (a === 'mission.assign') return missionAssign(ev, !!d.reset, d.minutes);
   if (a === 'mission.quick') { // bouton rapide : missions par défaut si besoin, une mission secrète neuve à chaque invité, annonce sur l'écran
     const m = ev.missions || (ev.missions = { list: [], assign: {} }); if (!m.list.length) missionSet(ev, DEFAULT_MISSIONS.map((t) => ({ text: t, pts: 20 })));
-    const r = missionAssign(ev, true); if (r.err) return r; ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Missions secrètes envoyées ! Regarde ton téléphone… et ne dis rien 🤫', style: 'party', to: 'all', until: Date.now() + 8000 }; return r; }
+    const r = missionAssign(ev, true, d.minutes); if (r.err) return r; ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Missions secrètes envoyées ! Regarde ton téléphone… et ne dis rien 🤫', style: 'party', to: 'all', until: Date.now() + 8000 }; return r; }
   if (a === 'mission.ok' || a === 'mission.no') { const m = ev.missions; const as = m && m.assign[d.pid]; if (!as) return { err: 'Inconnu' }; const df = m.list.find((x) => x.id === as.mid); if (a === 'mission.ok') { as.state = 'done'; if (df) L.award(ev, null, d.pid, df.pts, 'mission'); L.fx(ev, 'tada'); } else as.state = 'open'; return { ok: true }; }
   if (a === 'draw.start') return drawStart(ev);
   if (a === 'draw.stop') { ev._draw = null; ev.live.lobby = 'join'; return { ok: true }; }
@@ -123,7 +124,7 @@ function player(ev, p, a, d) {
   d = d || {};
   if (a === 'gb.add') { if (ev.settings.gb === false) return true; gbAdd(ev, p, d.text); return true; }
   if (a === 'team.set') { if (ev.settings.teamLock || p.team == null || ev.settings.teamNaming === false) return true; if (now() - (p._lastTeam || 0) < 5000) return true; p._lastTeam = now(); teamSet(ev, p.team, d.n, d.cry, p.name); return true; }
-  if (a === 'mission.claim') { const m = ev.missions, as = m && m.assign[p.id]; if (as && as.state === 'open') as.state = 'claimed'; return true; }
+  if (a === 'mission.claim') { const m = ev.missions, as = m && m.assign[p.id]; if (as && as.state === 'open' && !(as.endsAt && Date.now() > as.endsAt + 3000)) as.state = 'claimed'; return true; }
   return false;
 }
 function tick(ev, t) { let ch = false; if (teamTick(ev, t)) ch = true; if (drawTick(ev, t)) ch = true; return ch; }

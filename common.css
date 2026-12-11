@@ -320,3 +320,12 @@ html.htablet .hostpage button,html.htablet .hostpage select,html.htablet .hostpa
 .notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16em,45%),1fr));gap:.7em;width:100%;margin:.6em 0}.note{background:#fff7b0;color:#2b2b2b;border-radius:.4em;padding:.7em .9em;box-shadow:0 .25em .7em #0006;transform:rotate(var(--r,0deg));font-weight:700;line-height:1.25}.note .nt{font-size:1.15em}.note .nw{margin-top:.4em;font-size:.8em;opacity:.7;font-weight:800}.note.fresh{animation:notein .6s ease-out}@keyframes notein{from{transform:scale(.3) rotate(8deg);opacity:0}to{transform:rotate(var(--r,0deg));opacity:1}}
 
 .tcanvas.open>.tile{touch-action:none}.tcanvas.open .tmove{font-size:.85em!important;padding:.3em .8em!important;opacity:1}
+
+/* Missions secrètes : timer */
+.mis-pill{position:fixed;top:calc(.4em + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:30;background:#111c;color:#fff;border:2px solid #fff6;padding:.25em .8em;border-radius:2em;font-weight:800;font-size:1.05em;font-variant-numeric:tabular-nums;box-shadow:0 2px 10px #0006;backdrop-filter:blur(6px);pointer-events:none}
+.mis-pill.low{background:#b45309e6;animation:misblink 1s infinite}.mis-pill.over{background:#b91c1ce6}
+@keyframes misblink{50%{opacity:.55}}
+.mis-cd{font-size:2.2em;font-weight:900;text-align:center;margin:.2em 0;font-variant-numeric:tabular-nums}.mis-cd.over{color:#ef4444}
+.mis-reveal{position:fixed;inset:0;z-index:60;background:#000d;display:grid;place-items:center;padding:1em}
+.mis-box{background:var(--card,#222);border:1px solid var(--line,#555);border-radius:1.2em;padding:1.2em 1.1em;max-width:26em;width:100%;text-align:center;display:flex;flex-direction:column;gap:.5em}
+.mis-ic{font-size:3em}.mis-h{font-weight:800;opacity:.8}.mis-t{font-size:1.5em;font-weight:900;line-height:1.25}.mis-sub{opacity:.85}

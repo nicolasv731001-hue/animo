@@ -22,6 +22,13 @@ ok(S.hostAction(ev, 'mission.set', { list: [{ text: 'Fais rire 3 personnes', pts
 ok(S.hostAction(ev, 'mission.assign', {}, H), 'm.assign'); const mm = X3.missionOf(ev, ps[0].id); assert(mm && mm.state === 'open');
 X3.player(ev, ps[0], 'mission.claim'); assert(X3.missionOf(ev, ps[0].id).state === 'claimed'); const sc = ps[0].score;
 ok(S.hostAction(ev, 'mission.ok', { pid: ps[0].id }, H), 'm.ok'); assert(ps[0].score === sc + mm.pts, 'points mission ' + ps[0].score + '/' + sc);
+// timer des missions
+{ const r = S.hostAction(ev, 'mission.send', { pids: [ps[1].id], minutes: 5, text: 'Test timer' }, H); assert(r.ok, 'send timer');
+  const t = X3.missionOf(ev, ps[1].id); assert(t && t.mins === 5 && t.endsAt > Date.now() + 299000 && t.endsAt < Date.now() + 301000, 'endsAt 5 min');
+  assert(S.snapFor(ev, { role: 'player', pid: ps[1].id }).mission.endsAt === t.endsAt, 'snap endsAt');
+  S.hostAction(ev, 'mission.send', { pids: [ps[2].id], text: 'Sans timer' }, H); assert(X3.missionOf(ev, ps[2].id).endsAt === 0, 'sans timer = 0');
+  ev.missions.assign[ps[1].id].endsAt = Date.now() - 10000; X3.player(ev, ps[1], 'mission.claim'); assert(X3.missionOf(ev, ps[1].id).state === 'open', 'claim refusé après la fin');
+  ev.missions.assign[ps[1].id].endsAt = Date.now() + 60000; X3.player(ev, ps[1], 'mission.claim'); assert(X3.missionOf(ev, ps[1].id).state === 'claimed', 'claim ok avant la fin'); }
 // tirage + poules manuelles
 const teams = ['A', 'B', 'C', 'D'];
 ok(S.hostAction(ev, 'tour.create', { name: 'Coupe', format: 'groups', teams, groupMode: 'manual', groupsMap: { A: 'A', B: 'A', C: 'B', D: 'B' }, sport: 'football' }, H), 'tour manual');
