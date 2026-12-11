@@ -182,6 +182,7 @@
     const card=(t)=>{const c=el('div','card');c.style.marginTop='.8em';c.appendChild(el('h3',null,t));box.appendChild(c);return c};
     /* portefeuille : maintenant dans son propre onglet */
 
+    { const mk=s.mission&&s.mission.text; if(mk&&window._lastMis!==undefined&&mk!==window._lastMis){ try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(x){} A.toast('🕵️ Nouvelle mission secrète !') } window._lastMis=mk||'' }
     if(s.mission){ const c=card('🎯 Ta mission secrète'); c.appendChild(el('div',null,s.mission.text)); c.appendChild(el('div','small muted','+'+s.mission.pts+' pts si l\'animateur valide'));
       if(s.mission.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b)} else c.appendChild(el('div','pill',s.mission.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
     if(s.canName&&s.teamInfo){ const c=card('🚩 Nom et cri de mon équipe'); const f=el('form','inp'); f.style.cssText='display:flex;flex-direction:column;gap:.4em'; const n=el('input'); n.maxLength=22; n.placeholder='Nom de l\'équipe'; n.value=s.teamInfo.n||''; const cr=el('input'); cr.maxLength=60; cr.placeholder='Notre cri de guerre'; cr.value=s.teamInfo.cry||''; const b=el('button','btn','Valider'); b.type='submit'; f.append(n,cr,b); f.onsubmit=e=>{e.preventDefault();act('team.set',{n:n.value,cry:cr.value});A.toast('Envoyé !')}; c.appendChild(f) }

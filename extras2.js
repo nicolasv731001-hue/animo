@@ -105,7 +105,7 @@ function forecast(ev) {
   const nPl = Math.max(allPlayers(ev).length, +(ev.settings && ev.settings.expected) || 0);
   const rows = prog.map((it) => {
     const def = (it.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === it.key) || {}, mode = def.mode || '', mins = Math.round(XT.defMins(it) * 10) / 10;
-    let en = 55; if (it.key === 'break') en = 20; else if (it.key === 'slot') en = 50; else if (it.key === 'finale') en = 92; else if (['wheel', 'raffle'].includes(it.key)) en = 68; else if (it.kind === 'anim') en = 50;
+    let en = 55; if (it.key === 'break') en = 20; else if (it.key === 'slot') en = 50; else if (it.key === 'finale') en = 92; else if (['wheel', 'raffle', 'mission'].includes(it.key)) en = 68; else if (it.kind === 'anim') en = 50;
     else if (ACTIVE.has(mode)) en = 85; else if (def.cat === 'musique' || mode === 'bingo') en = 75; else if (def.cat === 'duels') en = 72; else if (CALM.has(mode)) en = 42;
     const empty = it.kind === 'game' && def.schema && !(it.rounds && it.rounds.length) && !(def.sample && def.sample.length) && !['quiz'].includes(def.key);
     return { id: it.id, title: it.title || def.name || it.key, emoji: (it.cfg && it.cfg.emoji) || def.emoji || '🎮', en, mins, cat: def.cat || (it.kind === 'anim' ? 'anim' : ''), mode, brk: it.key === 'break', fin: it.key === 'finale', empty, lvl: def.lvl || 1 };
@@ -144,7 +144,7 @@ function forecast(ev) {
 /* ---------- « Que mettre après ce jeu ? » ---------- */
 function enOfDef(def, kind) {
   const mode = def.mode || '';
-  if (def.key === 'break') return 20; if (def.key === 'slot') return 50; if (def.key === 'finale') return 92; if (['wheel', 'raffle'].includes(def.key)) return 68; if (kind === 'anim') return 50;
+  if (def.key === 'break') return 20; if (def.key === 'slot') return 50; if (def.key === 'finale') return 92; if (['wheel', 'raffle', 'mission'].includes(def.key)) return 68; if (kind === 'anim') return 50;
   if (ACTIVE.has(mode)) return 85; if (def.cat === 'musique' || mode === 'bingo') return 75; if (def.cat === 'duels') return 72; if (CALM.has(mode)) return 42; return 55;
 }
 function afterSuggest(ev, id) {

@@ -515,6 +515,26 @@ R['anim:slot'] = anim({
   play: (ev, st, role) => [{ t: 'big', text: st.emoji || '🎧' }, { t: 'title', text: st.cfg.text || st.name || 'Moment libre' }].concat(st.cfg.sub ? [{ t: 'note', text: st.cfg.sub }] : [])
 });
 
+R['anim:mission'] = anim({
+  bigTimer: true,
+  init(ev, st) {
+    const X3 = require('./extras3'), c = st.cfg; st.cfg.time = Math.max(1, +c.minutes || 10) * 60;
+    const pts = Math.max(0, Math.min(500, Math.round(+c.pts || 20)));
+    const lines = (Array.isArray(c.list) ? c.list : String(c.list || '').split('\n')).map((x) => String(x).trim()).filter(Boolean);
+    if (lines.length) X3.host(ev, 'mission.set', { list: lines.map((x) => { const m = x.match(/^(.*?)\s*[;|]\s*(\d+)\s*$/); return m ? { text: m[1], pts: +m[2] } : { text: x, pts }; }) });
+    const r = X3.host(ev, 'mission.quick', {}); st.n = (r && r.n) || 0;
+  },
+  duration: (st) => +st.cfg.time,
+  controls: () => [{ a: 'time', d: 300, l: '+5 min' }, { a: 'again', d: 1, l: '♻️ Nouvelles missions' }],
+  host(ev, st, a) { if (a === 'again') { const r = require('./extras3').host(ev, 'mission.quick', {}); if (r && r.n != null) st.n = r.n; } },
+  play(ev, st, role) {
+    const as = Object.values((ev.missions && ev.missions.assign) || {}), cl = as.filter((x) => x.state === 'claimed').length, dn = as.filter((x) => x.state === 'done').length;
+    const bl = [{ t: 'big', text: '🕵️' }, { t: 'title', text: 'Missions secrètes' }, { t: 'note', text: 'Regarde ton téléphone… et ne dis rien 🤫' }];
+    if (role !== 'player') bl.push({ t: 'pill', text: as.length + ' mission(s) distribuée(s) · ' + cl + ' à valider · ' + dn + ' validée(s)' });
+    return bl;
+  }
+});
+
 R['anim:daily'] = anim({
   init(ev, st) { st.claims = {}; st.valid = {}; },
   controls: (ev, st) => Object.keys(st.claims).filter((id) => !st.valid[id]).map((id) => ({ a: 'valid', d: id, l: '✅ ' + pname(ev, id) })),
