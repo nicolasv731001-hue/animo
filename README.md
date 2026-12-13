@@ -417,8 +417,17 @@ La même page « Musique » (ou « Jeux », etc.) est accessible depuis Avant et
 
 ## 🗝 Escape games dans la soirée
 - **Deux jeux** : L'Héritage de la Résistance et **Station Aurore** (60 min d'oxygène, informations secrètes réparties sur les téléphones).
-- Dans le sélecteur de jeux, un onglet **🗝 Escape games** les regroupe : tu les **ajoutes au programme** ou tu les lances d'un clic dans **Pendant › Soirée › Animations rapides** (🕵️ / 🚀). Tu choisis celui que tu veux, quand tu veux.
+- Dans le sélecteur de jeux, un onglet **🗝 Escape games** les regroupe : tu les **ajoutes au programme** ou tu cliques sur **🗝 Escape games** dans **Pendant › Soirée › Animations rapides** : la liste s'ouvre et tu lances celui que tu veux. Tu choisis celui que tu veux, quand tu veux.
 - Au lancement, les invités **déjà connectés** reçoivent la question **« Tu participes ? Oui / Non »** (c'est une case à cocher dans les réglages du jeu, cochée par défaut : tu peux la décocher pour embarquer tout le monde directement). Ceux qui disent oui voient le jeu sur leur téléphone (pas de code à saisir, leur pseudo est repris) ; les autres regardent la TV ; l'écran géant affiche l'histoire et les documents. Ils jouent seuls ou à plusieurs autour d'un téléphone ; ce sont eux qui saisissent les réponses : dès qu'une bonne réponse est tapée, l'équipe passe à l'étape suivante (toi, tu lances le jeu et tu peux donner des indices).
 - Toi, tu pilotes avec les boutons de commande : ▶ Lancer, 💡 Indice, ▶ Énigme suivante, ⏭ Passer, ◀ Revenir. Le petit ✕ en haut du téléphone masque le jeu sans l'arrêter.
 - Hors soirée, la rubrique `/escape` reste utilisable seule (code à 4 lettres + QR).
 - Ajouter un 3ᵉ jeu : voir plus haut + créer ses fichiers `escape-<id>-tv.js / -play.js / -common.js / .css`, l'ajouter à `GAME_IDS` (escape.js) et au catalogue (catalog.js, clé `escape-<id>`, et engines2.js).
+- Dans la soirée, une fois le jeu lancé, l'**écran géant n'affiche que l'avancée** : « Zoé a résolu l'étape 1 : … », étape en cours, étapes à venir, indices donnés, liste des joueurs (et le chrono d'oxygène pour Station Aurore). L'histoire et les documents restent sur les téléphones. Le final (photos) s'affiche en grand à la fin.
+
+## 🏁 Escape games : trois modes (choisis par l'animateur)
+Dans les réglages du jeu (crayon ✏️ sur l'escape game du programme) :
+- **🤝 Tous ensemble** : une seule progression pour tout le monde (mode par défaut, pilotable avec les boutons).
+- **🏁 Équipes contre équipes** : chaque équipe de la soirée a sa propre progression, au même escape game. Les équipes sont celles de la soirée (nombre et composition dans **Équipes & public**) ; il en faut au moins 2, sinon le jeu se joue tous ensemble. Les joueurs sans équipe forment « Sans équipe ».
+- **🏁 Chacun pour soi** : chaque joueur avance seul (L'Héritage de la Résistance uniquement ; Station Aurore demande d'échanger les informations secrètes).
+- Dans les modes course : tu lances d'un clic (🏁 Lancer la course), l'écran géant affiche le classement en direct (barres de progression par équipe/joueur, médailles à l'arrivée). Les points de la soirée sont attribués dans l'ordre d'arrivée : 100 % / 60 % / 30 % / 15 % des points réglés dans le jeu (50 par défaut).
+- Le bouton « Recommencer la course » remet tout à zéro.

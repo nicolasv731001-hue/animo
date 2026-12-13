@@ -514,13 +514,22 @@ R['anim:mission'] = anim({
 });
 
 /* Escape games de la rubrique « 🗝 Escape games » joués pendant la soirée : l'écran géant et les téléphones affichent le jeu dans un cadre. */
+const escMode = (ev, st) => (st.cfg.mode === 'teams' && L.teamCount(ev) >= 2 ? 'teams' : st.cfg.mode === 'solo' && st.gid !== 'aurore' ? 'solo' : 'coop');
+const escUnit = (ev, st, pid) => { const p = ev.players[pid] || {}, m = escMode(ev, st); if (m === 'solo') return { u: 'p' + pid, n: pname(ev, pid) || 'Joueur' }; if (m === 'teams') return p.team != null ? { u: 't' + p.team, n: require('./extras3').teamName(ev, p.team) } : { u: 'x', n: 'Sans équipe' }; return { u: 'all', n: '' }; };
+const escMembers = (ev, st, uid) => allPlayers(ev).filter((p) => escUnit(ev, st, p.id).u === uid).map((p) => p.id);
 const escEngine = anim({
   init(ev, st, item) {
     const gid = String((item && item.key) || st.key || '').replace(/^escape-/, ''); let E; try { E = require('./escape'); } catch (x) { E = null; }
-    const r = E && E.GAMES[gid] && E.createRoom(gid); st.gid = gid; st.room = r || null; st.cfg.time = 0;
+    st.gid = gid; st.mode = escMode(ev, st); const r = E && E.GAMES[gid] && E.createRoom(gid, st.mode); st.room = r || null; st.cfg.time = 0; st.awarded = 0;
+  },
+  tick(ev, st) {
+    let E; try { E = require('./escape'); } catch (x) { return false; } const ph = st.room && E.phase(st.room.code); if (!ph || !ph.race) return false; let ch = false;
+    while (st.awarded < ph.race.order.length) { const uid = ph.race.order[st.awarded], k = [1, 0.6, 0.3][st.awarded] || 0.15; st.awarded++; escMembers(ev, st, uid).forEach((pid) => award(ev, st, pid, Math.round(k * (+st.cfg.pts || 50)), 'escape game')); fx(ev, 'tada'); ch = true; }
+    return ch;
   },
   controls(ev, st) {
     let E; try { E = require('./escape'); } catch (x) { return []; } const p = st.room && E.phase(st.room.code); if (!p) return [];
+    if (p.race) return p.phase === 'lobby' ? [{ a: 'es:start', l: '🏁 Lancer la course (' + p.race.n + (st.mode === 'teams' ? ' équipe(s)' : ' joueur(s)') + ')', primary: 1 }] : [{ a: 'es:restart', l: '↺ Recommencer la course' }];
     if (p.phase === 'lobby') return [{ a: 'es:start', l: '▶ Lancer l\'enquête (' + p.players + ' joueur(s))', primary: 1 }];
     if (p.phase === 'final') return [{ a: 'es:restart', l: '↺ Recommencer' }];
     return [p.phase === 'solved' ? { a: 'es:next', l: p.step === p.total - 1 ? '🏆 Voir le final' : '▶ Énigme suivante', primary: 1 } : { a: 'es:hint', l: '💡 Indice' }, { a: 'es:skip', l: '⏭ Passer l\'énigme' }, { a: 'es:back', l: '◀ Revenir' }].filter((x) => !(p.phase === 'solved' && x.a === 'es:skip'));
@@ -530,8 +539,8 @@ const escEngine = anim({
     if (!st.room) return [{ t: 'big', text: '🗝' }, { t: 'note', text: 'Escape game indisponible (trop de parties en cours).' }];
     const base = '/escape/' + st.gid + '/';
     if (role === 'screen') return [{ t: 'frame', src: base + '?e=1&c=' + st.room.code + '&k=' + st.room.key }];
-    if (role === 'player') return [{ t: 'frame', src: base + 'play?s=' + st.room.code + '&e=1&n=' + encodeURIComponent(pname(ev, pid) || 'Joueur'), close: true }];
-    return [{ t: 'big', text: '🗝' }, { t: 'title', text: 'Escape game en cours' }, { t: 'note', text: 'Les invités jouent depuis leur téléphone. Utilise les boutons de commande pour mener le jeu.' }];
+    if (role === 'player') { const u = escUnit(ev, st, pid); return [{ t: 'frame', src: base + 'play?s=' + st.room.code + '&e=1&n=' + encodeURIComponent(pname(ev, pid) || 'Joueur') + '&u=' + encodeURIComponent(u.u) + '&un=' + encodeURIComponent(u.n), close: true }]; }
+    return [{ t: 'big', text: '🗝' }, { t: 'title', text: 'Escape game en cours' }, { t: 'pill', text: st.mode === 'teams' ? '🏁 Équipes contre équipes' : st.mode === 'solo' ? '🏁 Chacun pour soi' : '🤝 Tous ensemble' }, { t: 'note', text: st.mode === 'coop' ? 'Les invités jouent ensemble depuis leur téléphone. Utilise les boutons de commande pour mener le jeu.' : 'Chaque ' + (st.mode === 'teams' ? 'équipe' : 'joueur') + ' avance à son rythme : la progression s\'affiche sur l\'écran géant. Les points sont attribués dans l\'ordre d\'arrivée.' }].concat(st.cfg.mode === 'teams' && st.mode === 'coop' ? [{ t: 'note', text: '⚠ Pas assez d\'équipes dans la soirée (2 minimum) : le jeu se joue tous ensemble.' }] : []);
   }
 });
 R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine;

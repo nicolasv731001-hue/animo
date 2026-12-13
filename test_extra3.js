@@ -57,6 +57,19 @@ const bk = S.backupOf ? S.backupOf(ev) : null; if (bk) assert(bk.id || bk.code);
   const ESC = require('./escape'), code = evE.live.cur.st.room.code; assert(ESC.phase(code).phase === 'lobby', 'salon');
   S.hostAction(evE, 'g', { a: 'es:start' }, H); assert(ESC.phase(code).phase === 'play', 'démarré par l\'animateur');
   assert((S.snapFor(evE, { role: 'host' }).host.controls || []).some((c) => c.a === 'es:hint'), 'bouton indice'); }
+// Escape game : équipes contre équipes
+{ const evT = S.newEvent('Race'); S.hostAction(evT, 'bots.add', { n: 4 }, H); evT.settings.teams = 2; Object.values(evT.players).forEach((p, i) => { p.team = i % 2; });
+  const it = S.mkItem('anim', 'escape-vercors'); it.cfg = { mode: 'teams', pts: 100, ask: false }; evT.program = [it]; S.startCur(evT, it);
+  const st = evT.live.cur.st, ESC = require('./escape'), code = st.room.code, ids = Object.keys(evT.players);
+  assert(st.mode === 'teams', 'mode équipes'); const u0 = new URL('http://x' + S.snapFor(evT, { role: 'player', pid: ids[0] }).view.find((b) => b.t === 'frame').src), u1 = new URL('http://x' + S.snapFor(evT, { role: 'player', pid: ids[1] }).view.find((b) => b.t === 'frame').src);
+  assert(u0.searchParams.get('u') === 't0' && u1.searchParams.get('u') === 't1', 'une unité par équipe');
+  const tv = ESC.connect({ write() {} }), mk = (pid, u) => { const c = ESC.connect({ write() {} }); ESC.emit(c.sid, 'player:join', { code, pid, name: pid, unit: u, uname: u }); return c; };
+  const a0 = mk(ids[0], 't0'), a1 = mk(ids[1], 't1'); S.hostAction(evT, 'g', { a: 'es:start' }, H);
+  const R = ESC.rooms.get(code), U0 = R.units.get('t0'), U1 = R.units.get('t1'); assert(U0.phase === 'play' && U1.phase === 'play' && U0 !== U1, 'départ simultané');
+  U0.players.forEach((p) => { p.last = 0; }); assert(ESC.emit(a0.sid, 'player:answer', 'lettre 16 août 44').ack.good, 'équipe 0 résout'); assert(U1.step === 0 && U1.phase === 'play', 'équipe 1 indépendante');
+  U0.step = U0.game.steps.length - 1; U0.phase = 'solved'; ESC.emit(a0.sid, 'player:next'); assert(R.finishOrder[0] === 't0', 'équipe 0 arrive première');
+  const E2 = require('./engines2'), before = evT.players[ids[0]].score || 0; E2.R['anim:escape-vercors'].tick(evT, st, Date.now()); assert((evT.players[ids[0]].score || 0) - before === 100 && !(evT.players[ids[1]].score > 0), 'points 1er : ' + ((evT.players[ids[0]].score || 0) - before));
+  const r0 = ESC.view(R).race; assert(r0.length === 2 && r0[0].finished, 'classement'); }
 // lots de tombola avec photo + donateur
 { const ev2 = S.newEvent('Tombola'); S.hostAction(ev2, 'bots.add', { n: 4 }, H); ev2.prizes = [{ id: 'a', name: 'Panier garni', donor: 'Boulangerie Dupont', img: 'abc', text: '' }, { id: 'b', name: 'Bon resto', donor: 'Chez Luigi', img: '', text: '' }];
   ok(S.hostAction(ev2, 'launchAdhoc', { kind: 'anim', key: 'raffle' }, H), 'raffle'); const cur = ev2.live.cur; let v = JSON.stringify(S.snapFor(ev2, { role: 'screen' }).view); assert(/Boulangerie Dupont/.test(v) && /"t":"prize"/.test(v), 'lot affiché avant tirage');

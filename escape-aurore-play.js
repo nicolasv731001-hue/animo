@@ -31,7 +31,7 @@ const audio = a => {
 };
 
 function join() {
-  socket.emit('player:join', { code, name, pid }, r => {
+  socket.emit('player:join', { code, name, pid, unit: QP.get('u') || '', uname: QP.get('un') || '' }, r => {
     if (r.error) { joined = false; showJoin(r.error); return; }
     joined = true; set('escape-name', name);
     history.replaceState(null, '', 'play?s=' + code);

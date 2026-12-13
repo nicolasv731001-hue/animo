@@ -36,6 +36,13 @@ const audio = a => {
   return players.get(a.src);
 };
 
+const medal = r => ['🥇', '🥈', '🥉'][r - 1] || '🏁';
+const raceBoard = () => el('div', { class: 'raceboard' }, ...state.race.slice().sort((a, b) => (a.rank && b.rank ? a.rank - b.rank : a.rank ? -1 : b.rank ? 1 : b.step - a.step)).map(u =>
+  el('div', { style: 'margin:.5em 0;padding:.5em .8em;border:1px solid var(--line);border-radius:10px;' + (u.finished ? 'border-color:var(--gold)' : '') },
+    el('div', { style: 'display:flex;justify-content:space-between;font-size:1.4em;gap:1em' }, el('b', {}, (u.finished ? medal(u.rank) + ' ' : '') + u.name), el('span', {}, u.finished ? 'terminé' : `${u.step} / ${u.total}`)),
+    el('div', { class: 'progress', style: 'margin:.4em 0' }, ...Array.from({ length: u.total }, (_, i) => el('i', { class: i < u.step ? 'done' : '' }))),
+    el('small', {}, (u.players.join(', ') || 'en attente de joueurs…') + (u.hints ? ' · 💡 ' + u.hints : '')))));
+
 function render() {
   const s = state, app = $('#app');
   const y = scrollY;
@@ -50,9 +57,27 @@ function render() {
       el('div', { class: 'side' },
         el('h2', {}, 'Scannez pour rejoindre'), qr(),
         el('div', { class: 'code' }, s.code), el('p', {}, location.host + '/escape'),
-        playerList(),
+        s.race ? raceBoard() : playerList(),
         el('p', {}, ''), btn('▶ Lancer la mission', () => act('start'), 'primary big'))));
     controls.push(btn('Plein écran', fullScreen));
+  } else if (EMBED && s.race && s.phase !== 'final') {
+    shown = 'race'; closeViewer();
+    app.replaceChildren(
+      el('div', { class: 'top' }, el('h1', {}, '🏁 ' + s.gtitre), el('span', { class: 'time' }, clock(Date.now() + offset - s.start))),
+      el('div', { class: 'cols' }, el('div', { class: 'main' }, el('h2', {}, s.mode === 'teams' ? 'Équipes contre équipes' : 'Chacun pour soi'), raceBoard())));
+  } else if (EMBED && s.phase !== 'final') {
+    /* Dans la soirée : l'écran géant n'affiche que l'avancée des joueurs (l'histoire et les documents sont sur les téléphones) */
+    shown = 'prog'; closeViewer();
+    app.replaceChildren(
+      el('div', { class: 'top' }, el('h1', {}, s.gtitre), el('span', {}, `💡 ${s.totalHints}`), el('span', { class: 'time' }, elapsed())),
+      el('div', { class: 'progress' }, ...Array.from({ length: s.total }, (_, i) => el('i', { class: s.done[i] ? 'done' : i === s.step ? 'cur' : '' }))),
+      el('div', { class: 'cols' },
+        el('div', { class: 'main' },
+          el('h2', {}, `Étape ${Math.min(s.step + 1, s.total)} sur ${s.total}`),
+          ...s.done.map((d, i) => el('p', { style: 'font-size:1.5em;margin:.35em 0;' + (d ? '' : i === s.step ? 'color:var(--gold)' : 'opacity:.4') },
+            d ? (d.skip ? `⏭ Étape ${i + 1} passée par l'animateur` : `✅ ${d.who} a résolu l'étape ${i + 1} : ${d.titre}`) : i === s.step ? `🔎 Étape ${i + 1} en cours…${s.indices.length ? ' (' + s.indices.length + ' indice(s) donné(s))' : ''}` : `🔒 Étape ${i + 1}`))),
+        el('div', { class: 'side' }, el('h3', {}, 'Joueurs'), playerList(),
+          el('div', { class: 'feed' }, ...s.feed.slice().reverse().filter(f => f.good).map(f => el('p', {}, `✅ ${f.name} a trouvé !`))))));
   } else if (s.phase === 'final') {
     if (shown !== 'final') { shown = 'final'; finalImg = 0; closeViewer(); }
     const imgs = s.fin.images;
@@ -122,4 +147,4 @@ function showDossier() {
   document.body.append(box);
 }
 
-setInterval(() => { const t = $('.top .time'); if (t && state) t.textContent = elapsed(); }, 500);
+setInterval(() => { const t = $('.top .time'); if (t && state) t.textContent = state.race && EMBED ? clock(Date.now() + offset - state.start) : elapsed(); }, 500);

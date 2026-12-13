@@ -207,5 +207,15 @@
     root.appendChild(sect('🏆 Classement général (' + S.players.length + ' joueurs)', t, S.teamTotals.length ? (() => { const d = el('div', 'teams'); S.teamTotals.forEach((x) => { const c = el('div', 'tm'); c.style.setProperty('--c', x.color); c.append(el('div', null, x.emoji + ' ' + x.name), el('b', null, x.val)); d.appendChild(c); }); return d; })() : null));
     root.appendChild(sect('📤 Exports & finale', row(btn('📥 Classement + enquête (CSV)', () => download('/api/export?e=' + CODE(), 'soiree-' + CODE() + '.csv'), ro() ? 'hidden' : ''), btn('📥 Tournoi (CSV)', () => download('/api/export?e=' + CODE() + '&kind=tour', 'tournoi-' + CODE() + '.csv'), 'ghost'), btn('🎬 Lancer la finale (diaporama)', () => H('launchAdhoc', { kind: 'anim', key: 'finale' })), btn('📝 Enquête de satisfaction', () => H('launchAdhoc', { kind: 'anim', key: 'survey' }), 'ghost'))));
   };
+  /* liste des escape games : un clic = on lance celui-là tout de suite */
+  function pickEscape(cb) {
+    modal('🗝 Escape games', (box, close) => {
+      box.appendChild(el('p', 'small muted', 'Choisis l\'escape game à lancer. Les invités connectés reçoivent la proposition sur leur téléphone (selon la case cochée dans les réglages du jeu).'));
+      const grid = el('div'); grid.style.cssText = 'display:grid;gap:.5em;grid-template-columns:repeat(auto-fill,minmax(16em,1fr))';
+      C.ANIMS.filter((g) => /^escape-/.test(g.key)).forEach((g) => { const b = el('button', 'gcard'); b.type = 'button'; b.append(el('span', 'e', g.emoji), el('span', null, [el('b', null, g.name.replace(/^Escape game : /, '')), el('small', null, g.desc || '')])); b.onclick = () => { close(); cb(g.key); }; grid.appendChild(b); });
+      box.appendChild(grid);
+    });
+  }
+  window._H.pickEscape = pickEscape;
   window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
 })();

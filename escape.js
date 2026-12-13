@@ -23,8 +23,13 @@ const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'i
 const rooms = new Map();   // code → partie
 const socks = new Map();   // sid → connexion SSE { res, room, player, host }
 const newCode = () => { let c; do c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.randomInt(23)]).join(''); while (rooms.has(c)); return c; };
-const freshGame = () => ({ phase: 'lobby', step: 0, hints: 0, totalHints: 0, skipped: 0, start: null, end: null, feed: [], solver: '' });
+const freshGame = () => ({ done: {}, phase: 'lobby', step: 0, hints: 0, totalHints: 0, skipped: 0, start: null, end: null, feed: [], solver: '' });
 
+/* Course (équipes contre équipes / chacun pour soi) : résumé de chaque unité (équipe ou joueur) */
+function raceOf(R) {
+  if (!R.units) return null;
+  return [...R.units.values()].map((u) => ({ id: u.uid, name: u.uname, players: [...u.players.values()].map((p) => p.name), step: u.phase === 'final' ? R.game.steps.length : Object.keys(u.done).length, total: R.game.steps.length, finished: u.phase === 'final', rank: R.finishOrder.indexOf(u.uid) + 1, hints: u.totalHints, end: u.end, start: u.start }));
+}
 /* Ce que les écrans ont le droit de voir : jamais les réponses ni les indices non demandés */
 function view(r) {
   const G = r.game, steps = G.steps, A = G.assets, s = steps[r.step], playing = r.phase !== 'lobby', day = playing ? r.step + 1 : 0;
@@ -32,12 +37,13 @@ function view(r) {
     code: r.code, gid: G.id, gtitre: G.titre, logo: G.logo, duree: G.duree || 0, penalite: G.penalite || 0, shared: playing && !!s.secrets, embed: !!r.embed, phase: r.phase, step: r.step, total: steps.length, intro: G.intro,
     titre: playing ? s.titre : '', question: playing ? s.question : '', message: playing ? s.message : '',
     indices: playing ? s.indices.slice(0, r.hints) : [], moreHints: playing && r.hints < s.indices.length,
-    explication: r.phase === 'solved' || r.phase === 'final' ? s.explication : '', solver: r.solver || '',
+    done: r.game.steps.map((st, i) => (r.done[i] ? { titre: st.titre, who: r.done[i].who, skip: !!r.done[i].skip } : null)), explication: r.phase === 'solved' || r.phase === 'final' ? s.explication : '', solver: r.solver || '',
     docs: (A.docs || []).filter((d) => d.day <= day), audio: (A.audio || []).filter((a) => a.day <= day),
     atelier: Object.fromEntries(Object.entries(A.atelier || {}).filter(([j]) => +j <= day)),
     fin: r.phase === 'final' ? { message: G.fin, images: A.final || [] } : null,
     players: [...r.players.values()].map((p) => ({ name: p.name, score: p.score, online: p.socks.size > 0 })),
-    feed: r.feed.slice(-6), start: r.start, end: r.end, now: Date.now(), totalHints: r.totalHints, skipped: r.skipped
+    feed: r.feed.slice(-6), start: r.start, end: r.end, now: Date.now(), totalHints: r.totalHints, skipped: r.skipped,
+    mode: (r.parent || r).mode || 'coop', unitName: r.uname || '', race: raceOf(r.parent || r)
   };
 }
 const send = (s, ev, data) => { try { s.res.write('event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n'); } catch (e) { /* connexion fermée */ } };
@@ -51,12 +57,12 @@ function share(r) {
     p.socks.forEach((id) => { const c = socks.get(id); if (c) send(c, 'secrets', mine); });
   });
 }
-const push = (r) => { r.seen = Date.now(); toRoom(r, 'state', view(r)); share(r); };
+const push = (r) => { r.seen = Date.now(); toRoom(r, 'state', view(r)); share(r); if (r.parent) { r.parent.seen = r.seen; push(r.parent); } };
 
-function solve(r, who) { r.phase = 'solved'; r.solver = who; }
+function solve(r, who) { r.phase = 'solved'; r.solver = who; r.done[r.step] = { who, skip: !who }; }
 function next(r) {
   if (r.phase !== 'solved') return;
-  if (r.step === r.game.steps.length - 1) { r.phase = 'final'; r.end = Date.now(); return; }
+  if (r.step === r.game.steps.length - 1) { r.phase = 'final'; r.end = Date.now(); if (r.parent && !r.parent.finishOrder.includes(r.uid)) r.parent.finishOrder.push(r.uid); return; }
   r.step++; r.hints = 0; r.phase = 'play'; r.solver = '';
 }
 function hint(r) { if (r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length) { r.hints++; r.totalHints++; } }
@@ -79,18 +85,19 @@ const H = {
     s.room = r; s.host = true; ack({ code: r.code, key: r.key }); push(r);
   },
   'host:action'(s, a) {
-    if (!s.host || !s.room) return; const r = s.room;
+    if (!s.host || !s.room) return; const r = s.room; if (r.units) { act(r.code, a); return; }
     if (a === 'start' && r.phase === 'lobby') { r.phase = 'play'; r.start = Date.now(); }
     else if (a === 'next') next(r);
     else if (a === 'hint') hint(r);
     else if (a === 'skip' && r.phase === 'play') { r.skipped++; solve(r, ''); }
-    else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; }
+    else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; delete r.done[r.step]; }
     else if (a === 'restart') { Object.assign(r, freshGame()); r.players.forEach((p) => { p.score = 0; }); }
     push(r);
   },
   'player:join'(s, d, ack) {
-    d = d || {}; const r = rooms.get(String(d.code || '').toUpperCase());
-    if (!r) return ack({ error: 'Partie introuvable. Vérifiez le code affiché sur la TV.' });
+    d = d || {}; const R = rooms.get(String(d.code || '').toUpperCase());
+    if (!R) return ack({ error: 'Partie introuvable. Vérifiez le code affiché sur la TV.' });
+    const r = R.units ? unitOf(R, d) : R; if (!r) return ack({ error: 'La partie est complète.' });
     const pid = String(d.pid || '').slice(0, 40), name = String(d.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
     if (!pid || !name) return ack({ error: 'Indiquez votre prénom.' });
     let p = r.players.get(pid);
@@ -123,6 +130,17 @@ const H = {
   }
 };
 
+function unitOf(R, d) {
+  const uid = String(d.unit || '').slice(0, 30) || 'x', uname = String(d.uname || 'Équipe').replace(/[<>]/g, '').slice(0, 24);
+  let u = R.units.get(uid);
+  if (!u) {
+    if (R.units.size >= 60) return null;
+    u = { game: R.game, code: R.code, parent: R, uid, uname, players: new Map(), seen: Date.now(), embed: true, ...freshGame() };
+    if (R.phase === 'play') { u.phase = 'play'; u.start = Date.now(); }
+    R.units.set(uid, u);
+  } else u.uname = uname;
+  return u;
+}
 function connect(res) {
   const sid = crypto.randomBytes(9).toString('hex'), s = { sid, res, room: null, player: null, host: false };
   socks.set(sid, s); send(s, 'hello', { sid });
@@ -192,20 +210,26 @@ async function handle(req, res, pn, url) {
 }
 
 /* Utilisés par la soirée Animo : l'animation « Escape game » crée une partie, l'animateur la pilote depuis ses boutons */
-function createRoom(gid) {
+function createRoom(gid, mode) {
   const G = GAMES[gid]; if (!G || rooms.size >= 300) return null;
-  const r = { code: newCode(), key: crypto.randomUUID(), game: G, players: new Map(), seen: Date.now(), embed: true, ...freshGame() }; rooms.set(r.code, r); return { code: r.code, key: r.key };
+  const r = { code: newCode(), key: crypto.randomUUID(), game: G, players: new Map(), seen: Date.now(), embed: true, mode: mode || 'coop', finishOrder: [], ...freshGame() }; if (r.mode !== 'coop') r.units = new Map(); rooms.set(r.code, r); return { code: r.code, key: r.key };
 }
 function act(code, a) {
   const r = rooms.get(code); if (!r) return false;
+  if (r.units) { /* course : seuls « lancer » et « recommencer » sont globaux */
+    if (a === 'start' && r.phase === 'lobby') { r.phase = 'play'; r.start = Date.now(); r.units.forEach((u) => { if (u.phase === 'lobby') { u.phase = 'play'; u.start = Date.now(); } }); }
+    else if (a === 'restart') { Object.assign(r, freshGame()); r.finishOrder = []; r.units.forEach((u) => { Object.assign(u, freshGame()); u.players.forEach((p) => { p.score = 0; }); }); }
+    else return false;
+    push(r); r.units.forEach((u) => push(u)); return true;
+  }
   if (a === 'start' && r.phase === 'lobby') { r.phase = 'play'; r.start = Date.now(); }
   else if (a === 'next') next(r); else if (a === 'hint') hint(r);
   else if (a === 'skip' && r.phase === 'play') { r.skipped++; solve(r, ''); }
-  else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; }
+  else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; delete r.done[r.step]; }
   else if (a === 'restart') { Object.assign(r, freshGame()); r.players.forEach((p) => { p.score = 0; }); }
   else return false;
   push(r); return true;
 }
-const phase = (code) => { const r = rooms.get(code); return r ? { phase: r.phase, step: r.step, total: r.game.steps.length, players: r.players.size, moreHints: r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length } : null; };
+const phase = (code) => { const r = rooms.get(code); return r ? { race: r.units ? { order: r.finishOrder.slice(), n: r.units.size } : null, phase: r.phase, step: r.step, total: r.game.steps.length, players: r.units ? [...r.units.values()].reduce((a, u) => a + u.players.size, 0) : r.players.size, moreHints: r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length } : null; };
 
 module.exports = { createRoom, act, phase, handle, GAMES, GAME_IDS, rooms, socks, connect, disconnect, emit, view };
