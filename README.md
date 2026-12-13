@@ -417,7 +417,7 @@ La même page « Musique » (ou « Jeux », etc.) est accessible depuis Avant et
 
 ## 🗝 Escape games dans la soirée
 - **Deux jeux** : L'Héritage de la Résistance et **Station Aurore** (60 min d'oxygène, informations secrètes réparties sur les téléphones).
-- Dans la soirée, ce sont des animations : tu les **ajoutes au programme** (sélecteur de jeux) ou tu les lances d'un clic dans **Pendant › Soirée › Animations rapides** (🕵️ / 🚀). Tu choisis celui que tu veux, quand tu veux.
+- Dans le sélecteur de jeux, un onglet **🗝 Escape games** les regroupe : tu les **ajoutes au programme** ou tu les lances d'un clic dans **Pendant › Soirée › Animations rapides** (🕵️ / 🚀). Tu choisis celui que tu veux, quand tu veux.
 - Au lancement, les invités **déjà connectés** reçoivent la question **« Tu participes ? Oui / Non »** (c'est une case à cocher dans les réglages du jeu, cochée par défaut : tu peux la décocher pour embarquer tout le monde directement). Ceux qui disent oui voient le jeu sur leur téléphone (pas de code à saisir, leur pseudo est repris) ; les autres regardent la TV ; l'écran géant affiche l'histoire et les documents. Ils jouent seuls ou à plusieurs autour d'un téléphone ; ce sont eux qui saisissent les réponses : dès qu'une bonne réponse est tapée, l'équipe passe à l'étape suivante (toi, tu lances le jeu et tu peux donner des indices).
 - Toi, tu pilotes avec les boutons de commande : ▶ Lancer, 💡 Indice, ▶ Énigme suivante, ⏭ Passer, ◀ Revenir. Le petit ✕ en haut du téléphone masque le jeu sans l'arrêter.
 - Hors soirée, la rubrique `/escape` reste utilisable seule (code à 4 lettres + QR).
