@@ -226,7 +226,7 @@ function snapFor(ev, cl) {
     s.host = {
       code: ev.code, status: ev.status, lobby: live.lobby, crashed: live.crashed || null, qrSp: live.qrSp || 'none', auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
       controls: cur ? eng.controls(ev, cur.st) : [], live: cur ? curLive(ev, cur) : null, online: allPlayers(ev).filter(L.isOnline).length, info: cur && eng.info ? eng.info(ev, cur.st) : null,
-      kicked: Object.values(ev.players).filter((p) => p.kicked).map((p) => ({ id: p.id, name: p.name, av: p.av })),
+      kicked: Object.values(ev.players).filter((p) => p.kicked && !p.forgot).map((p) => ({ id: p.id, name: p.name, av: p.av })),
       players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', band: p.band || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, emoji: (x.cfg && x.cfg.emoji) || '', title: x.title, alertMin: x.cfg && x.cfg.alertMin != null ? +x.cfg.alertMin : undefined, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
       goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), forecast: X2.forecast(ev), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
@@ -347,10 +347,11 @@ function hostAction(ev, a, d, sess) {
     case 'next': { const it = nextItem(ev); if (!it) return { err: 'Plus de jeu dans le programme' }; startCur(ev, it); break; }
     case 'score': { const p = ev.players[d.pid]; if (p) L.award(ev, null, d.pid, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break; }
     case 'teamScore': L.awardTeam(ev, null, +d.team, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break;
-    case 'kick': { const p = ev.players[d.pid]; if (p) { p.kicked = true; p.push = []; [...ev.clients].filter((c) => c.pid === p.id).forEach((c) => { try { c.res.write('event: kicked\ndata: {}\n\n'); c.res.end(); } catch (e) { /* */ } ev.clients.delete(c); }); } break; }
+    case 'kick': { const p = ev.players[d.pid]; if (p) { p.kicked = true; p.forgot = false; p.push = []; [...ev.clients].filter((c) => c.pid === p.id).forEach((c) => { try { c.res.write('event: kicked\ndata: {}\n\n'); c.res.end(); } catch (e) { /* */ } ev.clients.delete(c); }); } break; }
     case 'code.change': { /* nouveau numéro + nouveau QR code : les anciens liens n'accueillent plus de nouveaux joueurs, les invités déjà inscrits (non exclus) continuent */
       ev.oldCodes = (ev.oldCodes || []).concat(ev.code).slice(-5); ev.code = newCode(); dirty(ev); return { ok: true, code: ev.code }; }
-    case 'unkick': { const p = ev.players[d.pid]; if (p) p.kicked = false; break; }
+    case 'unkick': { const p = ev.players[d.pid]; if (p) { p.kicked = false; p.forgot = false; } break; }
+    case 'kick.forget': { /* retire de la liste les exclus (ils restent bloqués, simplement plus affichés) */ Object.values(ev.players).forEach((p) => { if (p.kicked && (d.pid == null || p.id === d.pid)) p.forgot = true; }); break; }
     case 'bcast': {
       const to = ['all', 'screen', 'players'].includes(d.to) ? d.to : 'all', secs = Math.max(2, Math.min(120, +d.secs || 8)), id = ++live.seq;
       if (d.kind === 'message') live.msg = { id, text: String(d.text || '').slice(0, 200), style: ['info', 'alert', 'love', 'party'].includes(d.style) ? d.style : 'info', to, until: now() + secs * 1000 };

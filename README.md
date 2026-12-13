@@ -439,3 +439,7 @@ Dans les réglages du jeu (crayon ✏️ sur l'escape game du programme) :
 
 ## Ajouter un escape game de la nouvelle génération (Dossier 404, Icare…)
 `node escape-pack.js <id> <dossier-images> <assets.json>` puis créer `escape-<id>.js` (copie de `escape-dossier404.js`), l'ajouter à `GAME_IDS` (escape.js), au catalogue (catalog.js) et à engines2.js. Ces jeux partagent les fichiers `escape-v2-*.js` et `escape-v2.css`.
+
+
+### Exclus : effacer de la liste
+Dans la carte Joueurs, chaque exclu a « 🗑 Effacer » (et « Effacer tous les exclus » s'il y en a plusieurs). Ils disparaissent de la liste mais restent bloqués ; « Réintégrer » les remet en jeu tant qu'ils sont affichés.
