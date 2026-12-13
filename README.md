@@ -443,3 +443,6 @@ Dans les réglages du jeu (crayon ✏️ sur l'escape game du programme) :
 
 ### Exclus : effacer de la liste
 Dans la carte Joueurs, chaque exclu a « 🗑 Effacer » (et « Effacer tous les exclus » s'il y en a plusieurs). Ils disparaissent de la liste mais restent bloqués ; « Réintégrer » les remet en jeu tant qu'ils sont affichés.
+
+### Messages à l'écran : taille et emplacement
+Quand l'animateur valide un message d'invité (« ✔ Afficher en grand ») ou envoie un message (carte « Envoyer un message » ou bouton « 📺 En grand » sur un message du chat), il choisit : taille (petite → énorme), emplacement (9 positions), cible (écran + téléphones / écran seul / téléphones seuls) et durée. Le nom de l'auteur est affiché au-dessus. « ✔ Chat seul » garde l'ancien comportement.

@@ -320,3 +320,9 @@ html.htablet .hostpage button,html.htablet .hostpage select,html.htablet .hostpa
 .notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(16em,45%),1fr));gap:.7em;width:100%;margin:.6em 0}.note{background:#fff7b0;color:#2b2b2b;border-radius:.4em;padding:.7em .9em;box-shadow:0 .25em .7em #0006;transform:rotate(var(--r,0deg));font-weight:700;line-height:1.25}.note .nt{font-size:1.15em}.note .nw{margin-top:.4em;font-size:.8em;opacity:.7;font-weight:800}.note.fresh{animation:notein .6s ease-out}@keyframes notein{from{transform:scale(.3) rotate(8deg);opacity:0}to{transform:rotate(var(--r,0deg));opacity:1}}
 
 .tcanvas.open>.tile{touch-action:none}.tcanvas.open .tmove{font-size:.85em!important;padding:.3em .8em!important;opacity:1}
+
+.msgov{white-space:pre-wrap;overflow-wrap:break-word;width:max-content;max-width:92vw;line-height:1.1}.msgby{font-size:.4em;font-weight:700;opacity:.85;margin-bottom:.3em}
+.msgov.sz1{font-size:1.6em}.msgov.sz2{font-size:2.6em}.msgov.sz3{font-size:3.6em}.msgov.sz4{font-size:5em}
+.phone-body .msgov.sz1{font-size:1em}.phone-body .msgov.sz2{font-size:1.4em}.phone-body .msgov.sz3{font-size:1.9em}.phone-body .msgov.sz4{font-size:2.4em}
+.overlay{padding:3vh 3vw}.overlay.p-tl,.overlay.p-tc,.overlay.p-tr{align-items:start}.overlay.p-ml,.overlay.p-mc,.overlay.p-mr{align-items:center}.overlay.p-bl,.overlay.p-bc,.overlay.p-br{align-items:end}
+.overlay.p-tl,.overlay.p-ml,.overlay.p-bl{justify-items:start}.overlay.p-tc,.overlay.p-mc,.overlay.p-bc{justify-items:center}.overlay.p-tr,.overlay.p-mr,.overlay.p-br{justify-items:end}

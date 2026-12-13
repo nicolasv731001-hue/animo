@@ -354,7 +354,7 @@ function hostAction(ev, a, d, sess) {
     case 'kick.forget': { /* retire de la liste les exclus (ils restent bloqués, simplement plus affichés) */ Object.values(ev.players).forEach((p) => { if (p.kicked && (d.pid == null || p.id === d.pid)) p.forgot = true; }); break; }
     case 'bcast': {
       const to = ['all', 'screen', 'players'].includes(d.to) ? d.to : 'all', secs = Math.max(2, Math.min(120, +d.secs || 8)), id = ++live.seq;
-      if (d.kind === 'message') live.msg = { id, text: String(d.text || '').slice(0, 200), style: ['info', 'alert', 'love', 'party'].includes(d.style) ? d.style : 'info', to, until: now() + secs * 1000 };
+      if (d.kind === 'message') live.msg = { id, text: String(d.text || '').slice(0, 200), style: ['info', 'alert', 'love', 'party'].includes(d.style) ? d.style : 'info', to, size: [1, 2, 3, 4].includes(+d.size) ? +d.size : 3, pos: /^[tmb][lcr]$/.test(String(d.pos)) ? d.pos : 'mc', by: String(d.by || '').slice(0, 40), until: now() + secs * 1000 };
       else if (d.kind === 'image') { const src = String(d.src || ''); if (!/^\/m\/[a-z0-9]+$/i.test(src)) return { err: 'Image invalide' }; live.img = { id, src, caption: String(d.caption || '').slice(0, 120), to, until: now() + secs * 1000 }; }
       else if (d.kind === 'sound') { const sid = d.sound && C.SOUNDS.find((s) => s.id === d.sound) ? d.sound : null; const src = /^\/m\/[a-z0-9]+$/i.test(String(d.src || '')) ? d.src : null; if (!sid && !src) return { err: 'Son invalide' }; live.snd = { id, sound: sid, src, to }; }
       break;

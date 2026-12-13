@@ -110,7 +110,9 @@ function msgPlayer(ev, p, a, d) {
 }
 function msgHost(ev, a, d) {
   const Q = ev.msgQ || (ev.msgQ = []), m = Q.find((x) => x.id === d.id);
-  if (a === 'msgq.ok') { if (!m) return { err: 'Introuvable' }; Q.splice(Q.indexOf(m), 1); ev.live.chat.push({ id: ++ev.live.seq, name: m.name, av: m.av, text: m.text, t: now() }); if (ev.live.chat.length > 60) ev.live.chat.shift(); return { ok: true }; }
+  if (a === 'msgq.ok') { if (!m) return { err: 'Introuvable' }; Q.splice(Q.indexOf(m), 1); ev.live.chat.push({ id: ++ev.live.seq, name: m.name, av: m.av, text: m.text, t: now() }); if (ev.live.chat.length > 60) ev.live.chat.shift();
+    if (d.big !== false) { const to = ['all', 'screen', 'players'].includes(d.to) ? d.to : 'all', secs = Math.max(2, Math.min(120, +d.secs || 10)); ev.live.msg = { id: ++ev.live.seq, text: m.text, by: ((m.av || '') + ' ' + m.name).trim(), style: 'info', to, size: [1, 2, 3, 4].includes(+d.size) ? +d.size : 4, pos: /^[tmb][lcr]$/.test(String(d.pos)) ? d.pos : 'mc', until: now() + secs * 1000 }; }
+    return { ok: true }; }
   if (a === 'msgq.no') { if (m) Q.splice(Q.indexOf(m), 1); return { ok: true }; }
   if (a === 'msgq.okAll') { Q.splice(0).forEach((x) => { ev.live.chat.push({ id: ++ev.live.seq, name: x.name, av: x.av, text: x.text, t: now() }); }); return { ok: true }; }
   return { err: 'Action inconnue' };

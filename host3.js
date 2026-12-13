@@ -4,6 +4,8 @@
   const { H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D } = window._H;
   const C = window.CATALOG, V = window._V, SNAP = () => window._H.SNAP, CODE = () => window._H.CODE, ro = () => window._H.ro();
   const { sect, row, pickGame } = window._H;
+  const POS = [['tl', '↖ Haut gauche'], ['tc', '⬆ Haut centre'], ['tr', '↗ Haut droite'], ['ml', '⬅ Milieu gauche'], ['mc', '⏺ Centre'], ['mr', '➡ Milieu droite'], ['bl', '↙ Bas gauche'], ['bc', '⬇ Bas centre'], ['br', '↘ Bas droite']];
+  window._H.POS = POS;
   const defOf = (kind, key) => (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key);
 
   V.live = (root) => {
@@ -45,8 +47,8 @@
     const tt = el('div', 'row'); (h.teamTotals || []).forEach((t) => { const b = btn(t.emoji + ' ' + t.val + ' +5', () => H('teamScore', { team: t.team, delta: 5 }), 'ghost sm'); tt.appendChild(b); });
     right.appendChild(sect('👥 Joueurs (' + h.players.length + ')', pl, tt.children.length ? tt : null));
     // diffusion : message
-    const mt = input('bm', 'Message à afficher (ex : Le buffet est ouvert !)'), ms = select('bms', [['info', 'Normal'], ['alert', '🚨 Alerte'], ['love', '💖 Love'], ['party', '🎉 Fête']]), mto = select('bmt', [['all', 'Écran + téléphones'], ['screen', 'Écran seul'], ['players', 'Téléphones seuls']]), msec = input('bsec', 'Durée (s)', { type: 'number', v: 8 });
-    right.appendChild(sect('💬 Envoyer un message', mt, row(ms, mto), row(el('span', 'small', '⏱ Reste à l\'écran (secondes) :'), msec), row(btn('Envoyer', () => H('bcast', { kind: 'message', text: mt.value, style: ms.value, to: mto.value, secs: +msec.value })), btn('Effacer', () => H('clearbcast'), 'ghost sm'))));
+    const mt = input('bm', 'Message à afficher (ex : Le buffet est ouvert !)'), ms = select('bms', [['info', 'Normal'], ['alert', '🚨 Alerte'], ['love', '💖 Love'], ['party', '🎉 Fête']]), mto = select('bmt', [['all', 'Écran + téléphones'], ['screen', 'Écran seul'], ['players', 'Téléphones seuls']]), msec = input('bsec', 'Durée (s)', { type: 'number', v: 8 }), msz = select('bsz', [['1', 'Taille : petite'], ['2', 'Taille : moyenne'], ['3', 'Taille : grande'], ['4', 'Taille : énorme']]), mps = select('bps', POS);
+    right.appendChild(sect('💬 Envoyer un message', mt, row(ms, mto), row(msz, mps), row(el('span', 'small', '⏱ Reste à l\'écran (secondes) :'), msec), row(btn('Envoyer', () => H('bcast', { kind: 'message', text: mt.value, style: ms.value, to: mto.value, secs: +msec.value, size: +msz.value, pos: mps.value })), btn('Effacer', () => H('clearbcast'), 'ghost sm'))));
     // image
     const ic = input('ic', 'Légende (facultatif)');
     right.appendChild(sect('🖼 Envoyer une image', ic, row(filePick('Choisir et envoyer une image…', 'image/*', async (f) => { const r = await uploadImg(f); await H('bcast', { kind: 'image', src: r.src, caption: ic.value, to: D.bmt || 'all', secs: +(D.bsec || 8) }); A.toast('Image envoyée'); }, ''), el('span', 'small muted', 'Cible et durée : mêmes réglages que le message.'))));
@@ -62,7 +64,7 @@
     const sponsorsTxt = () => (window._H.EVD.sponsors || []).map((s) => s.text || s.name).filter(Boolean).join('   •   ');
     right.appendChild(sect('📜 Défilement (sponsors, infos)', tx, row(tto, tsp), el('div', 'small muted', 'Vitesse (20 lent → 160 rapide) · taille (0.8 à 2.2) · couleurs texte / fond'), row(tcol, tbg, tsz), row(el('span', 'small', '⏱ Durée d\'un passage (secondes, 0 = automatique) :'), tsc), row(btn(T.on ? '✔ Actif — mettre à jour' : '▶ Démarrer', () => H('ticker', { on: true, text: tx.value, to: tto.value, speed: +tsp.value, color: tcol.value, bg: tbg.value, size: +tsz.value, secs: +tsc.value || 0 })), btn('⏹ Arrêter', () => H('ticker', { on: false }), 'ghost sm'), btn('Texte des sponsors', () => { tx.value = D.tk = sponsorsTxt(); }, 'ghost sm'))));
     // chat
-    if ((h.chat || []).length) { const cl = el('div'); cl.style.cssText = 'max-height:14vh;overflow:auto;font-size:.85em'; h.chat.slice().reverse().forEach((c) => { const r = el('div', 'row sb'); r.append(el('span', null, c.av + ' ' + c.name + ' : ' + c.text), btn('✕', () => H('chat.del', { id: c.id }), 'ghost sm')); cl.appendChild(r); }); right.appendChild(sect('💭 Messages des invités', cl)); }
+    if ((h.chat || []).length) { const cl = el('div'); cl.style.cssText = 'max-height:14vh;overflow:auto;font-size:.85em'; h.chat.slice().reverse().forEach((c) => { const r = el('div', 'row sb'); r.append(el('span', null, c.av + ' ' + c.name + ' : ' + c.text), btn('📺 En grand', () => H('bcast', { kind: 'message', text: c.text, by: c.av + ' ' + c.name, style: 'info', to: mto.value, secs: +msec.value || 10, size: +msz.value, pos: mps.value }), 'ok sm'), btn('✕', () => H('chat.del', { id: c.id }), 'ghost sm')); cl.appendChild(r); }); right.appendChild(sect('💭 Messages des invités', cl)); }
     grid.append(left, mid, right); root.appendChild(grid);
   };
 })();
