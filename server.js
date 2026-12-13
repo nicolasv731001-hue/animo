@@ -90,7 +90,7 @@ XT.init({ DB, ENG, GH, MEDIA_DIR, DATA_DIR, rid, smallestTeam: (ev) => smallestT
 // ---------- Événements ----------
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newCode() { let c; do { c = Array.from({ length: 5 }, () => CODE_CH[rnd(CODE_CH.length)]).join(''); } while (byCode(c)); return c; }
-const byCode = (c) => Object.values(DB.events).find((e) => e.code === String(c || '').toUpperCase());
+const byCode = (c) => { c = String(c || '').toUpperCase(); return Object.values(DB.events).find((e) => e.code === c || (e.oldCodes || []).includes(c)); };
 const DEF_SETTINGS = { teams: 0, reactions: true, messages: false, photos: true, duels: true, duelPts: 5, invite: false, fx: true, joinOpen: true, gbMod: true, msgMod: true, wallAuto: false };
 function newEvent(name, theme) {
   const ev = { id: rid(5), code: newCode(), name: String(name || 'Ma soirée').slice(0, 60), theme: theme || 'disco', created: now(), status: 'prep', settings: Object.assign({}, DEF_SETTINGS), program: [], sponsors: [], players: {}, photos: [], gallery: [], log: [], teamPts: {}, preds: [], survey: null, nextTicket: 1, live: blankLive() };
@@ -348,6 +348,8 @@ function hostAction(ev, a, d, sess) {
     case 'score': { const p = ev.players[d.pid]; if (p) L.award(ev, null, d.pid, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break; }
     case 'teamScore': L.awardTeam(ev, null, +d.team, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break;
     case 'kick': { const p = ev.players[d.pid]; if (p) { p.kicked = true; p.push = []; [...ev.clients].filter((c) => c.pid === p.id).forEach((c) => { try { c.res.write('event: kicked\ndata: {}\n\n'); c.res.end(); } catch (e) { /* */ } ev.clients.delete(c); }); } break; }
+    case 'code.change': { /* nouveau numéro + nouveau QR code : les anciens liens n'accueillent plus de nouveaux joueurs, les invités déjà inscrits (non exclus) continuent */
+      ev.oldCodes = (ev.oldCodes || []).concat(ev.code).slice(-5); ev.code = newCode(); dirty(ev); return { ok: true, code: ev.code }; }
     case 'unkick': { const p = ev.players[d.pid]; if (p) p.kicked = false; break; }
     case 'bcast': {
       const to = ['all', 'screen', 'players'].includes(d.to) ? d.to : 'all', secs = Math.max(2, Math.min(120, +d.secs || 8)), id = ++live.seq;
@@ -462,6 +464,7 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/state') { const ev = byCode(url.searchParams.get('e')); return json(res, ev ? 200 : 404, ev ? { askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, status: ev.status, joinOpen: ev.settings.joinOpen !== false, teams: ev.settings.teams, code: ev.code, regOpen: !!ev.settings.regOpen } : { err: 'Soirée introuvable' }); }
     if (pn === '/api/join' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' });
+      if ((ev.oldCodes || []).includes(String(b.e || '').toUpperCase())) return json(res, 403, { err: 'Ce QR code n\'est plus valide. Demande le nouveau à l\'animateur.' });
       if (ev.settings.joinOpen === false || ev.status === 'ended') return json(res, 403, { err: 'Les inscriptions sont closes' });
       if (ev.settings.askProfile !== false && (!['major', 'minor'].includes(b.age) || !['f', 'm', 'x'].includes(b.sex))) return json(res, 400, { err: 'Indique si tu es une fille / un garçon et si tu es majeur ou mineur' });
       let name = cleanName(b.name); if (name.length < 2) return json(res, 400, { err: 'Choisis un pseudo (2 lettres minimum)' });

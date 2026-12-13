@@ -5,7 +5,7 @@ function io() {
   const open = () => {
     es = new EventSource('/api/escape/io');
     es.addEventListener('hello', (m) => { sid = JSON.parse(m.data).sid; fire('connect'); });
-    ['state', 'show', 'secrets'].forEach((ev) => es.addEventListener(ev, (m) => fire(ev, JSON.parse(m.data))));
+    ['state', 'show', 'secrets', 'fx'].forEach((ev) => es.addEventListener(ev, (m) => fire(ev, JSON.parse(m.data))));
     es.onerror = () => { sid = null; if (es.readyState === 2) setTimeout(open, 2000); };
   };
   const emit = (ev, data, ack) => {

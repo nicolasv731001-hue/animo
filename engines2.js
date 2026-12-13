@@ -514,7 +514,7 @@ R['anim:mission'] = anim({
 });
 
 /* Escape games de la rubrique « 🗝 Escape games » joués pendant la soirée : l'écran géant et les téléphones affichent le jeu dans un cadre. */
-const escMode = (ev, st) => (st.cfg.mode === 'teams' && L.teamCount(ev) >= 2 ? 'teams' : st.cfg.mode === 'solo' && st.gid !== 'aurore' ? 'solo' : 'coop');
+const escMode = (ev, st) => (st.cfg.mode === 'teams' && L.teamCount(ev) >= 2 ? 'teams' : st.cfg.mode === 'solo' && !((require('./escape').GAMES[st.gid] || { steps: [] }).steps.some((x) => x.secrets)) ? 'solo' : 'coop');
 const escUnit = (ev, st, pid) => { const p = ev.players[pid] || {}, m = escMode(ev, st); if (m === 'solo') return { u: 'p' + pid, n: pname(ev, pid) || 'Joueur' }; if (m === 'teams') return p.team != null ? { u: 't' + p.team, n: require('./extras3').teamName(ev, p.team) } : { u: 'x', n: 'Sans équipe' }; return { u: 'all', n: '' }; };
 const escMembers = (ev, st, uid) => allPlayers(ev).filter((p) => escUnit(ev, st, p.id).u === uid).map((p) => p.id);
 const escEngine = anim({
@@ -543,7 +543,7 @@ const escEngine = anim({
     return [{ t: 'big', text: '🗝' }, { t: 'title', text: 'Escape game en cours' }, { t: 'pill', text: st.mode === 'teams' ? '🏁 Équipes contre équipes' : st.mode === 'solo' ? '🏁 Chacun pour soi' : '🤝 Tous ensemble' }, { t: 'note', text: st.mode === 'coop' ? 'Les invités jouent ensemble depuis leur téléphone. Utilise les boutons de commande pour mener le jeu.' : 'Chaque ' + (st.mode === 'teams' ? 'équipe' : 'joueur') + ' avance à son rythme : la progression s\'affiche sur l\'écran géant. Les points sont attribués dans l\'ordre d\'arrivée.' }].concat(st.cfg.mode === 'teams' && st.mode === 'coop' ? [{ t: 'note', text: '⚠ Pas assez d\'équipes dans la soirée (2 minimum) : le jeu se joue tous ensemble.' }] : []);
   }
 });
-R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine;
+R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine; R['anim:escape-dossier404'] = escEngine; R['anim:escape-icare'] = escEngine;
 
 R['anim:slot'] = anim({
   bigTimer: true,

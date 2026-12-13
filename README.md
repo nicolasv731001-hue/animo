@@ -416,7 +416,7 @@ La même page « Musique » (ou « Jeux », etc.) est accessible depuis Avant et
 - La carte **🔮 Prévision de la soirée** (baromètre d'ambiance) est de retour dans **Avant › Programme** (elle n'apparaît que si le programme contient des éléments).
 
 ## 🗝 Escape games dans la soirée
-- **Deux jeux** : L'Héritage de la Résistance et **Station Aurore** (60 min d'oxygène, informations secrètes réparties sur les téléphones).
+- **Quatre jeux** : L'Héritage de la Résistance, **Station Aurore** (60 min d'oxygène), **Le Dossier 404** (enquête de bureau : photos, mails, enregistrements, cadenas, accusation finale) et **La station Icare** (IA défaillante, 45 min d'oxygène, énigmes binaires). Station Aurore, Dossier 404 et Icare répartissent des informations secrètes entre les téléphones : ils se jouent tous ensemble ou équipes contre équipes (le « chacun pour soi » n'est proposé que pour L'Héritage de la Résistance).
 - Dans le sélecteur de jeux, un onglet **🗝 Escape games** les regroupe : tu les **ajoutes au programme** ou tu cliques sur **🗝 Escape games** dans **Pendant › Soirée › Animations rapides** : la liste s'ouvre et tu lances celui que tu veux. Tu choisis celui que tu veux, quand tu veux.
 - Au lancement, les invités **déjà connectés** reçoivent la question **« Tu participes ? Oui / Non »** (c'est une case à cocher dans les réglages du jeu, cochée par défaut : tu peux la décocher pour embarquer tout le monde directement). Ceux qui disent oui voient le jeu sur leur téléphone (pas de code à saisir, leur pseudo est repris) ; les autres regardent la TV ; l'écran géant affiche l'histoire et les documents. Ils jouent seuls ou à plusieurs autour d'un téléphone ; ce sont eux qui saisissent les réponses : dès qu'une bonne réponse est tapée, l'équipe passe à l'étape suivante (toi, tu lances le jeu et tu peux donner des indices).
 - Toi, tu pilotes avec les boutons de commande : ▶ Lancer, 💡 Indice, ▶ Énigme suivante, ⏭ Passer, ◀ Revenir. Le petit ✕ en haut du téléphone masque le jeu sans l'arrêter.
@@ -431,3 +431,11 @@ Dans les réglages du jeu (crayon ✏️ sur l'escape game du programme) :
 - **🏁 Chacun pour soi** : chaque joueur avance seul (L'Héritage de la Résistance uniquement ; Station Aurore demande d'échanger les informations secrètes).
 - Dans les modes course : tu lances d'un clic (🏁 Lancer la course), l'écran géant affiche le classement en direct (barres de progression par équipe/joueur, médailles à l'arrivée). Les points de la soirée sont attribués dans l'ordre d'arrivée : 100 % / 60 % / 30 % / 15 % des points réglés dans le jeu (50 par défaut).
 - Le bouton « Recommencer la course » remet tout à zéro.
+
+## 🔄 Changer le code et le QR code de la soirée
+- **Avant › Réglages › Liens & QR code › 🔄 Changer le code et le QR code** : la soirée reçoit un nouveau numéro et un nouveau QR code.
+- L'ancien QR code ne permet plus de s'inscrire (message « Ce QR code n'est plus valide »). Les invités déjà inscrits et non exclus restent connectés. Les joueurs exclus ne peuvent pas revenir.
+- Pour repartir vraiment de zéro (nouvelle soirée sans personne), crée une nouvelle soirée (ou duplique-la) : les joueurs de l'ancienne ne sont pas repris.
+
+## Ajouter un escape game de la nouvelle génération (Dossier 404, Icare…)
+`node escape-pack.js <id> <dossier-images> <assets.json>` puis créer `escape-<id>.js` (copie de `escape-dossier404.js`), l'ajouter à `GAME_IDS` (escape.js), au catalogue (catalog.js) et à engines2.js. Ces jeux partagent les fichiers `escape-v2-*.js` et `escape-v2.css`.

@@ -6,13 +6,13 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('./qr');
 
-const GAME_IDS = ['vercors', 'aurore'];
+const GAME_IDS = ['vercors', 'aurore', 'dossier404', 'icare'];
 const GAMES = {};
 GAME_IDS.forEach((id) => {
   const g = require('./escape-' + id);
   let assets = { docs: [], audio: [], final: [], atelier: {}, files: {} };
   try { assets = JSON.parse(fs.readFileSync(path.join(__dirname, 'escape-' + id + '.json'), 'utf8')); } catch (e) { console.error('escape-' + id + '.json manquant'); }
-  const upTo = (key) => g.steps.flatMap((st, i) => (st[key] || []).map((d, k) => Object.assign({}, d, { day: i + 1, id: 's' + i + '-' + k, pages: [d.src], thumb: d.src })));
+  const upTo = (key) => g.steps.flatMap((st, i) => (st[key] || []).map((d, k) => g.v2 ? Object.assign({}, d, { day: i + 1, salle: i + 1, id: key + '-' + i + '-' + k }) : Object.assign({}, d, { day: i + 1, id: 's' + i + '-' + k, pages: [d.src], thumb: d.src })));
   if (!(assets.docs || []).length) assets.docs = upTo('docs');
   if (!(assets.audio || []).length) assets.audio = upTo('audio');
   if (g.finalImages) assets.final = g.finalImages;
@@ -23,7 +23,7 @@ const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'i
 const rooms = new Map();   // code → partie
 const socks = new Map();   // sid → connexion SSE { res, room, player, host }
 const newCode = () => { let c; do c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.randomInt(23)]).join(''); while (rooms.has(c)); return c; };
-const freshGame = () => ({ done: {}, phase: 'lobby', step: 0, hints: 0, totalHints: 0, skipped: 0, start: null, end: null, feed: [], solver: '' });
+const freshGame = () => ({ done: {}, phase: 'lobby', step: 0, hints: 0, totalHints: 0, errors: 0, skipped: 0, start: null, end: null, feed: [], solver: '' });
 
 /* Course (équipes contre équipes / chacun pour soi) : résumé de chaque unité (équipe ou joueur) */
 function raceOf(R) {
@@ -33,7 +33,7 @@ function raceOf(R) {
 /* Ce que les écrans ont le droit de voir : jamais les réponses ni les indices non demandés */
 function view(r) {
   const G = r.game, steps = G.steps, A = G.assets, s = steps[r.step], playing = r.phase !== 'lobby', day = playing ? r.step + 1 : 0;
-  return {
+  const out = {
     code: r.code, gid: G.id, gtitre: G.titre, logo: G.logo, duree: G.duree || 0, penalite: G.penalite || 0, shared: playing && !!s.secrets, embed: !!r.embed, phase: r.phase, step: r.step, total: steps.length, intro: G.intro,
     titre: playing ? s.titre : '', question: playing ? s.question : '', message: playing ? s.message : '',
     indices: playing ? s.indices.slice(0, r.hints) : [], moreHints: playing && r.hints < s.indices.length,
@@ -45,6 +45,11 @@ function view(r) {
     feed: r.feed.slice(-6), start: r.start, end: r.end, now: Date.now(), totalHints: r.totalHints, skipped: r.skipped,
     mode: (r.parent || r).mode || 'coop', unitName: r.uname || '', race: raceOf(r.parent || r)
   };
+  if (G.v2) { /* jeux de la 2ᵉ génération : thème, cadenas, pénalités d'erreur, fin illustrée */
+    Object.assign(out, { meta: G.meta, input: playing ? s.input : null, errors: r.errors, perdu: r.totalHints * G.penaltyHint + r.errors * G.penaltyErr, fin: r.phase === 'final' ? G.fin : null });
+    out.docs.forEach((d) => { d.salle = d.day; }); out.audio.forEach((d) => { d.salle = d.day; });
+  }
+  return out;
 }
 const send = (s, ev, data) => { try { s.res.write('event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n'); } catch (e) { /* connexion fermée */ } };
 const toRoom = (r, ev, data) => { for (const s of socks.values()) if (s.room === r) send(s, ev, data); };
@@ -59,10 +64,12 @@ function share(r) {
 }
 const push = (r) => { r.seen = Date.now(); toRoom(r, 'state', view(r)); share(r); if (r.parent) { r.parent.seen = r.seen; push(r.parent); } };
 
+/* effets sonores des jeux de la 2ᵉ génération (la TV les joue) */
+function fxr(r, name) { if (!r.game.v2) return; toRoom(r, 'fx', name); if (r.parent && (name === 'ok' || name === 'final')) toRoom(r.parent, 'fx', name); }
 function solve(r, who) { r.phase = 'solved'; r.solver = who; r.done[r.step] = { who, skip: !who }; }
 function next(r) {
   if (r.phase !== 'solved') return;
-  if (r.step === r.game.steps.length - 1) { r.phase = 'final'; r.end = Date.now(); if (r.parent && !r.parent.finishOrder.includes(r.uid)) r.parent.finishOrder.push(r.uid); return; }
+  if (r.step === r.game.steps.length - 1) { r.phase = 'final'; r.end = Date.now(); if (r.parent && !r.parent.finishOrder.includes(r.uid)) r.parent.finishOrder.push(r.uid); fxr(r, 'final'); return; }
   r.step++; r.hints = 0; r.phase = 'play'; r.solver = '';
 }
 function hint(r) { if (r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length) { r.hints++; r.totalHints++; } }
@@ -78,7 +85,7 @@ const H = {
       r = { code: keep ? d.code : newCode(), key: keep ? d.key : crypto.randomUUID(), game: G, players: new Map(), seen: Date.now(), ...freshGame() };
       const sv = keep && d.save;
       if (sv && Number.isInteger(sv.step) && sv.step >= 0 && sv.step < G.steps.length && ['play', 'solved', 'final'].includes(sv.phase)) {
-        Object.assign(r, { step: sv.step, phase: sv.phase, start: +sv.start || Date.now(), end: sv.end ? +sv.end : null, totalHints: +sv.totalHints || 0, skipped: +sv.skipped || 0 });
+        Object.assign(r, { step: sv.step, phase: sv.phase, start: +sv.start || Date.now(), end: sv.end ? +sv.end : null, totalHints: +sv.totalHints || 0, errors: +sv.errors || 0, skipped: +sv.skipped || 0 });
       }
       rooms.set(r.code, r);
     }
@@ -116,7 +123,8 @@ const H = {
     if (!r.game.norm(raw)) return ack({ error: 'Écrivez une réponse.' });
     p.last = Date.now();
     const good = !!r.game.steps[r.step].ok(r.game.norm(raw));
-    if (good) { p.score++; solve(r, p.name); }
+    if (good) { p.score++; solve(r, p.name); } else if (r.game.v2 && (r.game.steps[r.step].input || {}).type === 'choice') r.errors++;
+    fxr(r, good ? 'ok' : 'ko');
     /* La TV affiche les essais ratés, mais jamais la bonne réponse */
     r.feed.push({ name: p.name, good, text: good ? '' : raw.slice(0, 60).replace(/[<>]/g, '') }); r.feed = r.feed.slice(-20);
     ack({ good }); push(r);
@@ -125,8 +133,8 @@ const H = {
   'player:next'(s) { if (s.room && s.player) { next(s.room); push(s.room); } },
   'player:show'(s, d) {
     if (!s.room || !s.player || !d) return;
-    const doc = (s.room.game.assets.docs || []).find((x) => x.id === d.id && x.day <= s.room.step + 1);
-    if (doc && s.room.phase !== 'lobby') toRoom(s.room, 'show', { id: doc.id, page: d.page | 0, by: s.player.name });
+    const id = typeof d === 'string' ? d : d.id, doc = (s.room.game.assets.docs || []).find((x) => x.id === id && x.day <= s.room.step + 1);
+    if (doc && s.room.phase !== 'lobby') toRoom(s.room, 'show', s.room.game.v2 ? id : { id: doc.id, page: d.page | 0, by: s.player.name });
   }
 };
 
@@ -191,7 +199,7 @@ async function handle(req, res, pn, url) {
   if (pn === '/api/escape/emit' && req.method === 'POST') { const b = await body(req); return json(res, 200, emit(String(b.sid || ''), String(b.ev || ''), b.data)), true; }
   if (pn === '/api/escape/games') { json(res, 200, GAME_IDS.map((id) => { const g = GAMES[id]; return { id, titre: g.titre, emoji: g.emoji, accroche: g.accroche, logo: g.logo, enigmes: g.steps.length }; })); return true; }
   if (pn === '/escape/qr') { const t = String(url.searchParams.get('t') || ' ').slice(0, 300); res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' }); res.end(QR.svg(t, { fg: '#000', bg: '#fff', margin: 1 })); return true; }
-  if (pn === '/escape/style.css') { page(res, 'escape.css', 'text/css'); return true; }
+  if (pn === '/escape/style.css') { page(res, 'escape-vercors.css', 'text/css'); return true; }
   if (pn === '/escape/io.js') { page(res, 'escape-io.js', 'text/javascript'); return true; }
   if (pn === '/escape' || pn === '/escape/') { page(res, 'escape.html'); return true; }
   if (pn === '/escape/play') { /* le code de la partie dit de quel jeu il s'agit */
@@ -205,7 +213,7 @@ async function handle(req, res, pn, url) {
   if (sub === '/') { page(res, 'escape-tv.html', null, G); return true; }
   if (sub === '/play') { page(res, 'escape-play.html', null, G); return true; }
   if (sub.startsWith('/a/')) { asset(req, res, G, sub.slice(1)); return true; }
-  const f = FILES[sub.slice(1)]; if (f) { page(res, 'escape-' + G.id + f[0], f[1]); return true; }
+  const f = FILES[sub.slice(1)]; if (f) { page(res, 'escape-' + (f[0] === '-common.js' && G.common ? G.common : (G.client || G.id)) + f[0], f[1]); return true; }
   res.writeHead(404); res.end('Introuvable'); return true;
 }
 

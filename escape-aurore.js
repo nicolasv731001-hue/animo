@@ -54,7 +54,7 @@ const steps = [
 
 const fin = "Mot de passe accepté. La capsule se détache de la station. Par le hublot, la Terre grandit. Ici ARIA : merci, équipage. Bon retour à la maison.";
 module.exports = {
-  id: 'aurore', titre: 'Station Aurore', emoji: '🚀', font: 'Share+Tech+Mono',
+  id: 'aurore', common: 'vercors', titre: 'Station Aurore', emoji: '🚀', font: 'Share+Tech+Mono',
   accroche: "Année 2087 : réveillés à bord d'une station à moitié hors service, vous avez 60 minutes d'oxygène pour rejoindre la capsule de retour.",
   logo: 'a/terre.svg', finalImages: ['a/terre.svg'], intro, steps, fin, norm, duree: 3600e3, penalite: 120e3
 };

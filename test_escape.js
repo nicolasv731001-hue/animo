@@ -45,6 +45,14 @@ ESC.disconnect(ph); ok(last(tv2.res, 'state').players.length >= 0, 'déconnexion
   ESC.emit(t.sid, 'host:action', 'next');
   const si = A.steps.findIndex((st) => st.secrets); while (R.step < si) { ESC.emit(t.sid, 'host:action', 'skip'); ESC.emit(t.sid, 'host:action', 'next'); }
   const s1 = last(p1.res, 'secrets'), s2 = last(p2.res, 'secrets'); ok(s1 && s2 && s1.length + s2.length === A.steps[si].secrets.length && !s1.some((x) => s2.includes(x)), 'secrets répartis sans doublon'); }
+// 3b) jeux 2ᵉ génération : Dossier 404 et station Icare
+for (const gid of ['dossier404', 'icare']) { const A = ESC.GAMES[gid]; ok(A && A.v2 && A.steps.length === 6, gid + ' chargé');
+  A.steps.forEach((st) => { (st.docs || []).forEach((d) => ok(d.mail || A.assets.files[d.src], gid + ' fichier ' + d.src)); (st.audio || []).forEach((d) => ok(A.assets.files[d.src], gid + ' son ' + d.src)); });
+  ['ambiance', 'ok', 'ko', 'final'].forEach((n) => ok(A.assets.files['a/sfx-' + n + '.mp3'], gid + ' sfx ' + n)); ok(A.assets.files[A.fin.image], gid + ' image finale');
+  const t = ESC.connect(fake()), p = ESC.connect(fake()), c = ESC.emit(t.sid, 'host:create', { game: gid }).ack.code; ESC.emit(p.sid, 'player:join', { code: c, pid: 'z', name: 'Z' }); ESC.emit(t.sid, 'host:action', 'start');
+  let v = last(t.res, 'state'); ok(v.meta && v.meta.titre === A.titre && v.input && v.perdu === 0 && v.docs.every((d) => d.salle >= 1), gid + ' vue v2'); ok(!JSON.stringify(v).includes('reponses'), gid + ' pas de réponses dans la vue');
+  const R = ESC.rooms.get(c); R.players.get('z').last = 0; ok(ESC.emit(p.sid, 'player:answer', A.steps[0].reponses[0]).ack.good, gid + ' bonne réponse'); ok(p.res.ev.some((x) => x.startsWith('event: fx')), gid + ' effet sonore');
+  const ci = A.steps.findIndex((st) => st.input && st.input.type === 'choice'); if (ci >= 0) { R.step = ci; R.phase = 'play'; R.players.get('z').last = 0; ESC.emit(p.sid, 'player:answer', 'XXXX'); ok(R.errors === 1 && last(t.res, 'state').perdu === A.penaltyErr, gid + ' erreur d\'accusation pénalisée'); } }
 // 4) HTTP réel
 const srv = http.createServer((q, r) => ESC.handle(q, r, new URL(q.url, 'http://x').pathname, new URL(q.url, 'http://x')).then((h) => { if (!h) { r.writeHead(404); r.end(); } }));
 srv.listen(0, async () => {
@@ -56,6 +64,7 @@ srv.listen(0, async () => {
   ok((await get('/escape')).s === 200 && (await get('/escape/vercors/')).s === 200 && (await get('/escape/vercors/play')).s === 200, 'pages');
   for (const f of ['style.css', 'common.js', 'tv.js', 'play.js']) ok((await get('/escape/vercors/' + f)).s === 200, f);
   ok((await get('/escape/aurore/')).b.toString().includes('Station Aurore') && (await get('/escape/aurore/a/terre.svg')).h['content-type'] === 'image/svg+xml' && (await get('/escape/aurore/tv.js')).s === 200, 'aurore http');
+  ok((await get('/escape/dossier404/')).s === 200 && (await get('/escape/icare/tv.js')).b.toString().includes('EMBED') && (await get('/escape/dossier404/a/sfx-ok.mp3')).h['content-type'] === 'audio/mpeg' && (await get('/escape/icare/style.css')).b.toString().includes('--bg'), 'v2 http');
   ok((await get('/escape/qr?t=hello')).b.toString().includes('<svg'), 'qr');
   ok(JSON.parse((await get('/api/escape/games')).b)[0].id === 'vercors', 'liste');
   const rd = await get('/escape/play?s=' + code); ok(rd.s === 302 && rd.h.location.includes('/escape/vercors/play?s=' + code), 'redirection code');
