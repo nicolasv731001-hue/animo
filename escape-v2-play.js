@@ -74,6 +74,7 @@ function showJoin(error = '') {
 
 const show = id => socket.emit('player:show', id);
 
+let seenHints = 0;
 function render() {
   const s = state, m = s.meta, app = $('#app');
   const typing = document.activeElement === field;
@@ -98,15 +99,15 @@ function render() {
         el('p', {}, ''), btn(s.step === s.total - 1 ? '🏆 Voir le final' : 'Continuer ▶', () => socket.emit('player:next'), 'primary')),
       el('div', { class: 'letter' }, el('b', {}, m.narrateur + ' : '), s.message),
       el('div', { class: 'question' }, s.question),
+      ...s.indices.map((h, i) => el('div', { class: 'hint' }, `Indice ${i + 1} : ${h}`)),
       s.phase === 'play' && secrets.length && el('div', { class: 'secret' }, el('b', {}, '🔒 Pour vos yeux seulement : dites-le aux autres !'), ...secrets.map(t => el('p', {}, t))),
       ...s.audio.filter(a => a.salle === s.step + 1).map(audio),
       el('div', { class: 'thumbs' }, ...today.map(d => thumb(d, show))),
       s.phase === 'play' && el('div', { class: 'answer' }, answer(s.input), msg),
-      ...s.indices.map((h, i) => el('div', { class: 'hint' }, `Indice ${i + 1} : ${h}`)),
       s.phase === 'play' && s.moreHints && el('p', {}, btn('💡 Demander un indice', () => confirm('Un indice fait perdre du temps à l’équipe. L’afficher ?') && socket.emit('player:hint')))
     ];
   }
-  const y = scrollY;
+  const y = s.indices.length > seenHints && s.phase === 'play' ? 0 : scrollY; seenHints = s.step === lastStep ? s.indices.length : 0;
   app.replaceChildren(head, ...body.filter(Boolean));
   scrollTo(0, y);
   if (typing) field.focus({ preventScroll: true });

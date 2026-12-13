@@ -52,6 +52,7 @@ function showJoin(error = '') {
 
 const show = (id, page) => socket.emit('player:show', { id, page });
 
+let seenHints = 0;
 function render() {
   const s = state, app = $('#app');
   const typing = document.activeElement === input;
@@ -80,8 +81,8 @@ function render() {
         el('p', {}, ''), btn(s.step === s.total - 1 ? '🏆 Voir le final' : 'Jour suivant ▶', () => socket.emit('player:next'), 'primary')),
       el('div', { class: 'letter type' }, 'Lilia : ' + s.message),
       el('div', { class: 'question' }, s.question),
-      s.phase === 'play' && form,
       ...s.indices.map((h, i) => el('div', { class: 'hint' }, `Indice ${i + 1} : ${h}`)),
+      s.phase === 'play' && form,
       s.phase === 'play' && s.moreHints && el('p', {}, btn('💡 Demander un indice', () => confirm("Afficher un indice pour toute l'équipe ?") && socket.emit('player:hint'))),
       el('h3', {}, 'Documents du jour'),
       el('div', { class: 'thumbs' }, ...today.map(d => thumb(d, show))),
@@ -90,7 +91,7 @@ function render() {
       atelier && el('p', {}, btn('🧩 Ouvrir l\'atelier', () => openAtelier(atelier), 'primary'))
     ];
   }
-  const y = scrollY;
+  const y = s.indices.length > seenHints && s.phase === 'play' ? 0 : scrollY; seenHints = s.step === lastStep ? s.indices.length : 0;
   app.replaceChildren(head, ...body.filter(Boolean));
   scrollTo(0, y);
   if (typing) input.focus({ preventScroll: true });

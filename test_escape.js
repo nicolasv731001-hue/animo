@@ -48,6 +48,7 @@ ESC.disconnect(ph); ok(last(tv2.res, 'state').players.length >= 0, 'déconnexion
 // 3b) jeux 2ᵉ génération : Dossier 404 et station Icare
 for (const gid of ['dossier404', 'icare']) { const A = ESC.GAMES[gid]; ok(A && A.v2 && A.steps.length === 6, gid + ' chargé');
   A.steps.forEach((st) => { (st.docs || []).forEach((d) => ok(d.mail || A.assets.files[d.src], gid + ' fichier ' + d.src)); (st.audio || []).forEach((d) => ok(A.assets.files[d.src], gid + ' son ' + d.src)); });
+  { const used = new Set(A.steps.flatMap((st) => [...(st.docs || []), ...(st.audio || [])].map((d) => d.src)).concat([A.fin.image])); Object.keys(A.assets.files).filter((f) => !/sfx-/.test(f)).forEach((f) => ok(used.has(f), gid + ' fichier jamais montré aux joueurs : ' + f)); }
   ['ambiance', 'ok', 'ko', 'final'].forEach((n) => ok(A.assets.files['a/sfx-' + n + '.mp3'], gid + ' sfx ' + n)); ok(A.assets.files[A.fin.image], gid + ' image finale');
   const t = ESC.connect(fake()), p = ESC.connect(fake()), c = ESC.emit(t.sid, 'host:create', { game: gid }).ack.code; ESC.emit(p.sid, 'player:join', { code: c, pid: 'z', name: 'Z' }); ESC.emit(t.sid, 'host:action', 'start');
   let v = last(t.res, 'state'); ok(v.meta && v.meta.titre === A.titre && v.input && v.perdu === 0 && v.docs.every((d) => d.salle >= 1), gid + ' vue v2'); ok(!JSON.stringify(v).includes('reponses'), gid + ' pas de réponses dans la vue');

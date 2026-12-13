@@ -90,3 +90,6 @@ body.urgence::before{animation:pulse 1.4s infinite alternate}
 /* affiché dans la soirée Animo : les commandes sont sur la télécommande de l'animateur */
 body.embed #controls,body.embed .controls .back{display:none}
 body.embed .qr,body.embed .code{display:none}
+
+/* indices bien visibles sur téléphone */
+.hint{border:2px solid var(--accent,var(--gold));border-left-width:8px;font-size:1.08em;font-weight:600;padding:12px 14px;margin:12px 0;background:rgba(255,255,255,.1);color:var(--text,var(--paper));box-shadow:0 0 14px rgba(255,255,255,.12)}
