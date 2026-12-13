@@ -507,32 +507,41 @@ R['anim:break'] = anim({
   play: (ev, st, role) => (() => { if (!st.sq || st.idx >= st.sq.length) return null; return [{ t: 'slides', items: [st.sq[st.idx]], secs: st.per, key: 'b' + st.idx }, { t: 'note', text: 'Image ' + (st.idx + 1) + ' / ' + st.sq.length }].concat(st.cfg.noMsg ? [] : [{ t: 'note', text: (st.cfg.text || 'Pause !') + ' — on reprend dans…' }], st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : []); })() || (st.cfg.noMsg ? [{ t: 'big', text: '🍽️' }] : [{ t: 'big', text: '🍽️' }, { t: 'title', text: st.cfg.text || 'Pause !' }, { t: 'note', text: 'On reprend dans…' }]).concat(st.cfg.music && role !== 'player' ? [{ t: 'audio', src: st.cfg.music, key: 'brk' + st.startedAt }] : [])
 });
 
+R['anim:mission'] = anim({
+  init(ev, st) { let E; try { E = require('./extras3'); } catch (x) { E = null; } st.n = E ? (E.missionQuick(ev, true).n || 0) : 0; st.secs = 15; st.cfg.time = 15; },
+  duration: () => 15,
+  play: (ev, st) => [{ t: 'big', text: '🕵️' }, { t: 'title', text: 'Missions secrètes !' }, { t: 'note', text: 'Regarde ton téléphone… et ne dis rien 🤫' }, { t: 'pill', text: st.n + ' mission(s) distribuée(s)' }]
+});
+
+/* Escape games de la rubrique « 🗝 Escape games » joués pendant la soirée : l'écran géant et les téléphones affichent le jeu dans un cadre. */
+const escEngine = anim({
+  init(ev, st, item) {
+    const gid = String((item && item.key) || st.key || '').replace(/^escape-/, ''); let E; try { E = require('./escape'); } catch (x) { E = null; }
+    const r = E && E.GAMES[gid] && E.createRoom(gid); st.gid = gid; st.room = r || null; st.cfg.time = 0;
+  },
+  controls(ev, st) {
+    let E; try { E = require('./escape'); } catch (x) { return []; } const p = st.room && E.phase(st.room.code); if (!p) return [];
+    if (p.phase === 'lobby') return [{ a: 'es:start', l: '▶ Lancer l\'enquête (' + p.players + ' joueur(s))', primary: 1 }];
+    if (p.phase === 'final') return [{ a: 'es:restart', l: '↺ Recommencer' }];
+    return [p.phase === 'solved' ? { a: 'es:next', l: p.step === p.total - 1 ? '🏆 Voir le final' : '▶ Énigme suivante', primary: 1 } : { a: 'es:hint', l: '💡 Indice' }, { a: 'es:skip', l: '⏭ Passer l\'énigme' }, { a: 'es:back', l: '◀ Revenir' }].filter((x) => !(p.phase === 'solved' && x.a === 'es:skip'));
+  },
+  host(ev, st, a) { let E; try { E = require('./escape'); } catch (x) { return; } if (st.room && /^es:/.test(a)) E.act(st.room.code, a.slice(3)); },
+  play(ev, st, role, pid) {
+    if (!st.room) return [{ t: 'big', text: '🗝' }, { t: 'note', text: 'Escape game indisponible (trop de parties en cours).' }];
+    const base = '/escape/' + st.gid + '/';
+    if (role === 'screen') return [{ t: 'frame', src: base + '?e=1&c=' + st.room.code + '&k=' + st.room.key }];
+    if (role === 'player') return [{ t: 'frame', src: base + 'play?s=' + st.room.code + '&e=1&n=' + encodeURIComponent(pname(ev, pid) || 'Joueur'), close: true }];
+    return [{ t: 'big', text: '🗝' }, { t: 'title', text: 'Escape game en cours' }, { t: 'note', text: 'Les invités jouent depuis leur téléphone. Utilise les boutons de commande pour mener le jeu.' }];
+  }
+});
+R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine;
+
 R['anim:slot'] = anim({
   bigTimer: true,
   init(ev, st) { st.cfg.time = (+st.cfg.minutes || 10) * 60; },
   duration: (st) => +st.cfg.time,
   controls: () => [{ a: 'time', d: 300, l: '+5 min' }],
   play: (ev, st, role) => [{ t: 'big', text: st.emoji || '🎧' }, { t: 'title', text: st.cfg.text || st.name || 'Moment libre' }].concat(st.cfg.sub ? [{ t: 'note', text: st.cfg.sub }] : [])
-});
-
-R['anim:mission'] = anim({
-  bigTimer: true,
-  init(ev, st) {
-    const X3 = require('./extras3'), c = st.cfg; st.cfg.time = Math.max(1, +c.minutes || 10) * 60;
-    const pts = Math.max(0, Math.min(500, Math.round(+c.pts || 20)));
-    const lines = (Array.isArray(c.list) ? c.list : String(c.list || '').split('\n')).map((x) => String(x).trim()).filter(Boolean);
-    if (lines.length) X3.host(ev, 'mission.set', { list: lines.map((x) => { const m = x.match(/^(.*?)\s*[;|]\s*(\d+)\s*$/); return m ? { text: m[1], pts: +m[2] } : { text: x, pts }; }) });
-    const r = X3.host(ev, 'mission.quick', { minutes: Math.max(1, +c.minutes || 10) }); st.n = (r && r.n) || 0;
-  },
-  duration: (st) => +st.cfg.time,
-  controls: () => [{ a: 'time', d: 300, l: '+5 min' }, { a: 'again', d: 1, l: '♻️ Nouvelles missions' }],
-  host(ev, st, a) { if (a === 'again') { const r = require('./extras3').host(ev, 'mission.quick', { minutes: Math.max(1, +st.cfg.minutes || 10) }); if (r && r.n != null) st.n = r.n; } },
-  play(ev, st, role) {
-    const as = Object.values((ev.missions && ev.missions.assign) || {}), cl = as.filter((x) => x.state === 'claimed').length, dn = as.filter((x) => x.state === 'done').length;
-    const bl = [{ t: 'big', text: '🕵️' }, { t: 'title', text: 'Missions secrètes' }, { t: 'note', text: 'Regarde ton téléphone… et ne dis rien 🤫' }];
-    if (role !== 'player') bl.push({ t: 'pill', text: as.length + ' mission(s) distribuée(s) · ' + cl + ' à valider · ' + dn + ' validée(s)' });
-    return bl;
-  }
 });
 
 R['anim:daily'] = anim({

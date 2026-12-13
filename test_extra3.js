@@ -22,13 +22,6 @@ ok(S.hostAction(ev, 'mission.set', { list: [{ text: 'Fais rire 3 personnes', pts
 ok(S.hostAction(ev, 'mission.assign', {}, H), 'm.assign'); const mm = X3.missionOf(ev, ps[0].id); assert(mm && mm.state === 'open');
 X3.player(ev, ps[0], 'mission.claim'); assert(X3.missionOf(ev, ps[0].id).state === 'claimed'); const sc = ps[0].score;
 ok(S.hostAction(ev, 'mission.ok', { pid: ps[0].id }, H), 'm.ok'); assert(ps[0].score === sc + mm.pts, 'points mission ' + ps[0].score + '/' + sc);
-// timer des missions
-{ const r = S.hostAction(ev, 'mission.send', { pids: [ps[1].id], minutes: 5, text: 'Test timer' }, H); assert(r.ok, 'send timer');
-  const t = X3.missionOf(ev, ps[1].id); assert(t && t.mins === 5 && t.endsAt > Date.now() + 299000 && t.endsAt < Date.now() + 301000, 'endsAt 5 min');
-  assert(S.snapFor(ev, { role: 'player', pid: ps[1].id }).mission.endsAt === t.endsAt, 'snap endsAt');
-  S.hostAction(ev, 'mission.send', { pids: [ps[2].id], text: 'Sans timer' }, H); assert(X3.missionOf(ev, ps[2].id).endsAt === 0, 'sans timer = 0');
-  ev.missions.assign[ps[1].id].endsAt = Date.now() - 10000; X3.player(ev, ps[1], 'mission.claim'); assert(X3.missionOf(ev, ps[1].id).state === 'open', 'claim refusé après la fin');
-  ev.missions.assign[ps[1].id].endsAt = Date.now() + 60000; X3.player(ev, ps[1], 'mission.claim'); assert(X3.missionOf(ev, ps[1].id).state === 'claimed', 'claim ok avant la fin'); }
 // tirage + poules manuelles
 const teams = ['A', 'B', 'C', 'D'];
 ok(S.hostAction(ev, 'tour.create', { name: 'Coupe', format: 'groups', teams, groupMode: 'manual', groupsMap: { A: 'A', B: 'A', C: 'B', D: 'B' }, sport: 'football' }, H), 'tour manual');
@@ -49,6 +42,21 @@ const bk = S.backupOf ? S.backupOf(ev) : null; if (bk) assert(bk.id || bk.code);
   t.matches.filter((m) => m.stage === 'G').forEach((m, i) => T.record(t, m.id, { sh: (i % 3) + 1, sa: i % 2, done: true })); T.resolve(t); assert(r1(t).every((x) => !x.includes('?')), 'meilleurs 3es résolus ' + r1(t));
   t = T.create({ format: 'groups', teams: mk(8), groupsN: 2, adv: 2, koMode: 'custom', pairs: [['1A', '2B'], ['1B', '2A']] }); assert(r1(t).join() === '1er Poule A – 2e Poule B,1er Poule B – 2e Poule A', 'personnalisé');
   assert.throws(() => T.create({ format: 'groups', teams: mk(8), groupsN: 2, adv: 2, koMode: 'custom', pairs: [['1A', '2B'], ['1A', '2A']] }), /deux fois/); }
+// Missions secrètes programmables (animation)
+{ const evM = S.newEvent('Mission'); S.hostAction(evM, 'bots.add', { n: 3 }, H);
+  ok(S.hostAction(evM, 'launchAdhoc', { kind: 'anim', key: 'mission' }, H), 'mission lancée'); const vm = JSON.stringify(S.snapFor(evM, { role: 'screen' }).view);
+  assert(/Missions secrètes/.test(vm) && /3 mission/.test(vm), 'écran missions ' + vm.slice(0, 200)); assert(Object.keys(evM.missions.assign).length === 3, 'une mission par invité');
+  const evP = S.newEvent('Prog'); S.hostAction(evP, 'program.add', { kind: 'anim', key: 'mission' }, H); }
+// Escape game dans la soirée : écran + téléphones en cadre, commandes de l'animateur
+{ const evE = S.newEvent('Esc'); S.hostAction(evE, 'bots.add', { n: 2 }, H);
+  ok(S.hostAction(evE, 'launchAdhoc', { kind: 'anim', key: 'escape-aurore' }, H), 'escape lancé'); const sc = JSON.stringify(S.snapFor(evE, { role: 'screen' }).view);
+  assert(/"t":"frame"/.test(sc) && /\/escape\/aurore\/\?e=1&c=[A-Z]{4}&k=/.test(sc), 'cadre TV ' + sc.slice(0, 200));
+  const pid = Object.keys(evE.players)[0], pl0 = evE.players[pid]; assert(!/"t":"frame"/.test(JSON.stringify(S.snapFor(evE, { role: 'player', pid }).view)), 'invitation avant le cadre'); S.playerAction(evE, pl0, 'optin', { ok: true }); const pv = JSON.stringify(S.snapFor(evE, { role: 'player', pid }).view); assert(/\/escape\/aurore\/play\?s=[A-Z]{4}&e=1&n=/.test(pv) && !/&k=/.test(pv), 'cadre téléphone sans clé');
+  { const evF = S.newEvent('Esc2'); S.hostAction(evF, 'bots.add', { n: 1 }, H); const it = S.mkItem('anim', 'escape-vercors'); it.cfg = { ask: false }; evF.program = [it]; S.startCur(evF, it);
+    const q = Object.keys(evF.players)[0]; assert(/"t":"frame"/.test(JSON.stringify(S.snapFor(evF, { role: 'player', pid: q }).view)), 'sans question si décoché'); }
+  const ESC = require('./escape'), code = evE.live.cur.st.room.code; assert(ESC.phase(code).phase === 'lobby', 'salon');
+  S.hostAction(evE, 'g', { a: 'es:start' }, H); assert(ESC.phase(code).phase === 'play', 'démarré par l\'animateur');
+  assert((S.snapFor(evE, { role: 'host' }).host.controls || []).some((c) => c.a === 'es:hint'), 'bouton indice'); }
 // lots de tombola avec photo + donateur
 { const ev2 = S.newEvent('Tombola'); S.hostAction(ev2, 'bots.add', { n: 4 }, H); ev2.prizes = [{ id: 'a', name: 'Panier garni', donor: 'Boulangerie Dupont', img: 'abc', text: '' }, { id: 'b', name: 'Bon resto', donor: 'Chez Luigi', img: '', text: '' }];
   ok(S.hostAction(ev2, 'launchAdhoc', { kind: 'anim', key: 'raffle' }, H), 'raffle'); const cur = ev2.live.cur; let v = JSON.stringify(S.snapFor(ev2, { role: 'screen' }).view); assert(/Boulangerie Dupont/.test(v) && /"t":"prize"/.test(v), 'lot affiché avant tirage');

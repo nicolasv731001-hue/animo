@@ -290,7 +290,7 @@ Un moteur générique pour créer tes propres jeux de réponses libres. Dans le 
 - **🔔 Alerte avant un moment libre** (réglable, 2 min par défaut) : bandeau orange + bip « Place au DJ dans 1 min 40 s — préviens la personne ! ».
 - **📄 Exporter le déroulé (PDF)** : feuille imprimable minute par minute (début, fin, durée, détail du calcul) à donner au DJ / traiteur / co-animateur (Imprimer → Enregistrer en PDF).
 - **Bataille navale** : chaque équipe **place ses bateaux** sur son téléphone (choisir un bateau, toucher une case, 🔄 pivoter, 🎲 au hasard), **valide**, et la partie démarre quand les deux équipes sont prêtes (ou « Lancer la partie maintenant »). **Taille de grille (4 à 10) et nombre/longueur des bateaux réglables** (ex. 5×5 avec « 3,2,2 »).
-- **🕵️ Missions secrètes** : bouton rapide dans « Animations rapides » — chaque invité reçoit une mission secrète différente (missions par défaut, ou les tiennes dans Outils) et l'écran annonce « Regarde ton téléphone ». **Timer** : tu peux fixer une durée (3, 5, 10, 15 min ou autre) ; le téléphone affiche « Ta mission secrète est… tu as N minutes », une pastille de compte à rebours reste visible en haut de l'écran, et le bouton « Mission accomplie » disparaît une fois le temps écoulé. Tu valides ou refuses ensuite dans Outils → Missions secrètes.
+- **🕵️ Missions secrètes** : bouton rapide dans « Animations rapides » — chaque invité reçoit une mission secrète différente (missions par défaut, ou les tiennes dans Outils) et l'écran annonce « Regarde ton téléphone ».
 - **Roue / Tombola / Loto** : formulaires expliqués (format « texte ; points » (le « ; » ou le « | » marchent), ordre des lots…) ; en haut de chaque animation, un bloc **ℹ️ Comment ça marche** ; survol des boutons « Animations rapides » = explication.
 - La carte « Quiz express » (peu utile) a été retirée de l'onglet Programme ; l'import Excel/CSV reste dans chaque jeu.
 
@@ -402,3 +402,23 @@ La même page « Musique » (ou « Jeux », etc.) est accessible depuis Avant et
 - Jeux, Musique et Écran & photos sont uniquement dans « Pendant » (réglages et commandes ensemble). « Avant » contient Programme, Équipes & public, Réglages, Sécurité & checklists.
 - Sélecteur « Ajouter un jeu » : chaque jeu affiche un badge d'ambiance (😌 Calme · 🔥 Ambiance moyenne · 🔥🔥 Animé · 🔥🔥🔥 Très animé, calculé comme les prévisions d'ambiance), « ✔ Déjà au programme : N fois » (ou « Pas encore programmé ») et la complexité des règles. Les anciens petits ronds ●○○○ étaient ce niveau de complexité.
 - Toutes les tuiles ont maintenant la flèche ▾ pour se replier (en plus du déplacement et du redimensionnement via 🔒 Tuiles).
+
+## 🗝 Escape games (nouvelle rubrique)
+- Page d'accueil → bouton **🗝 Escape games** (`/escape`) : liste des jeux. Chaque jeu se lance sur la TV (`/escape/<jeu>/`), un code à 4 lettres + QR s'affiche, les joueurs rejoignent depuis leur téléphone (ou saisissent le code sur `/escape`).
+- Jeu n°1 : **L'Héritage de la Résistance** (15 jours d'énigmes). Fonctionne sans aucune dépendance (même serveur Animo, temps réel par SSE).
+- Les **réponses sont dans `escape-vercors.js`** (jamais envoyées aux téléphones) → garde le dépôt GitHub **privé**.
+- Les images/sons sont regroupés dans **un seul fichier** `escape-vercors.pack` (≈ 21 Mo) + `escape-vercors.json` : ça évite la limite de 100 fichiers par envoi GitHub.
+- Ajouter un jeu : `node escape-pack.js <id> <dossier-images> <assets.json>`, créer `escape-<id>.js` (modèle : `escape-vercors.js`), ajouter `<id>` à `GAME_IDS` dans `escape.js`.
+- Test : `node test_escape.js`.
+
+## 🕵️ Missions secrètes programmables + 🔮 Prévision
+- « Missions secrètes » est maintenant un jeu du sélecteur (catégorie animations) : on peut le mettre au programme.
+- La carte **🔮 Prévision de la soirée** (baromètre d'ambiance) est de retour dans **Avant › Programme** (elle n'apparaît que si le programme contient des éléments).
+
+## 🗝 Escape games dans la soirée
+- **Deux jeux** : L'Héritage de la Résistance et **Station Aurore** (60 min d'oxygène, informations secrètes réparties sur les téléphones).
+- Dans la soirée, ce sont des animations : tu les **ajoutes au programme** (sélecteur de jeux) ou tu les lances d'un clic dans **Pendant › Soirée › Animations rapides** (🕵️ / 🚀). Tu choisis celui que tu veux, quand tu veux.
+- Au lancement, les invités **déjà connectés** reçoivent la question **« Tu participes ? Oui / Non »** (c'est une case à cocher dans les réglages du jeu, cochée par défaut : tu peux la décocher pour embarquer tout le monde directement). Ceux qui disent oui voient le jeu sur leur téléphone (pas de code à saisir, leur pseudo est repris) ; les autres regardent la TV ; l'écran géant affiche l'histoire et les documents. Ils jouent seuls ou à plusieurs autour d'un téléphone ; ce sont eux qui saisissent les réponses : dès qu'une bonne réponse est tapée, l'équipe passe à l'étape suivante (toi, tu lances le jeu et tu peux donner des indices).
+- Toi, tu pilotes avec les boutons de commande : ▶ Lancer, 💡 Indice, ▶ Énigme suivante, ⏭ Passer, ◀ Revenir. Le petit ✕ en haut du téléphone masque le jeu sans l'arrêter.
+- Hors soirée, la rubrique `/escape` reste utilisable seule (code à 4 lettres + QR).
+- Ajouter un 3ᵉ jeu : voir plus haut + créer ses fichiers `escape-<id>-tv.js / -play.js / -common.js / .css`, l'ajouter à `GAME_IDS` (escape.js) et au catalogue (catalog.js, clé `escape-<id>`, et engines2.js).

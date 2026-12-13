@@ -182,7 +182,7 @@ function curLive(ev, cur) {
       if (out.answers.length) out.waiting = allPlayers(ev).filter((p) => !p.kicked && L.isOnline(p) && !st.ans[p.id]).map((p) => p.av + ' ' + p.name).slice(0, 30); }
     out.wrong = rd && Array.isArray(rd.opts) && typeof rd.correct === 'number' ? ids.filter((id) => st.ans[id] && st.ans[id].i != null && st.ans[id].i !== rd.correct).length : null;
   } catch (e) { /* ignore */ }
-  if (ev.settings.invite) { const o = cur.optin || {}, ps = allPlayers(ev).filter((p) => !p.kicked); out.optin = { yes: ps.filter((p) => o[p.id] === true).map((p) => p.av + ' ' + p.name), no: ps.filter((p) => o[p.id] === false).map((p) => p.av + ' ' + p.name), wait: ps.filter((p) => o[p.id] == null && L.isOnline(p)).map((p) => p.av + ' ' + p.name) }; }
+  if (needInv(ev, cur)) { const o = cur.optin || {}, ps = allPlayers(ev).filter((p) => !p.kicked); out.optin = { yes: ps.filter((p) => o[p.id] === true).map((p) => p.av + ' ' + p.name), no: ps.filter((p) => o[p.id] === false).map((p) => p.av + ' ' + p.name), wait: ps.filter((p) => o[p.id] == null && L.isOnline(p)).map((p) => p.av + ' ' + p.name) }; }
   out.time = st.cfg && (st.cfg.timeForce != null ? +st.cfg.timeForce : st.cfg.time != null ? +st.cfg.time : null);
   return out;
 }
@@ -194,7 +194,7 @@ function snapFor(ev, cl) {
   if (live.snd && targetOk(live.snd.to, role)) s.snd = live.snd;
   if (cur) {
     const eng = ENG[cur.mode]; s.curInfo = { since: cur.startedAt, itemId: cur.itemId, key: cur.key, title: cur.title, emoji: cur.emoji, mode: cur.mode, phase: cur.st.phase };
-    const inv = ev.settings.invite && role === 'player' && cur.optin[pid] !== true;
+    const inv = needInv(ev, cur) && role === 'player' && cur.optin[pid] !== true;
     if (inv) s.view = cur.optin[pid] === false ? [{ t: 'big', text: '👀' }, { t: 'title', text: 'Tu regardes ce jeu' }, { t: 'note', text: 'Tu pourras rejoindre le prochain !' }, { t: 'btns', send: 'optin', items: [{ id: 'y', label: '✋ Finalement je joue', d: { ok: true } }] }] : [{ t: 'big', text: cur.emoji }, { t: 'title', text: cur.title }, { t: 'text', text: (GAME[cur.key] || ANIM[cur.key] || {}).desc || '' }, { t: 'btns', title: 'Tu participes ?', send: 'optin', items: [{ id: 'y', label: '✅ Oui, je joue !', d: { ok: true } }, { id: 'n', label: 'Non merci', cls: 'ghost', d: { ok: false } }] }];
     else { try { s.view = eng.view(ev, cur.st, role === 'host' ? 'screen' : role, pid); } catch (e) { console.error('view', cur.mode, e.stack); s.view = [{ t: 'wait', text: 'Erreur d\'affichage' }]; } }
   } else if (role === 'player') s.view = lobbyBlocks(ev, role, pid);
@@ -293,6 +293,7 @@ setInterval(() => Object.values(DB.events).forEach((ev) => { if (ev.clients.size
 
 let LAG = 0; { let last = Date.now(); setInterval(() => { const n = Date.now(); LAG = Math.max(0, n - last - 500); last = n; }, 500).unref(); }
 // ---------- HTTP utilitaires ----------
+const ESC = require('./escape');
 const STATIC = { 'pause.html': 'text/html', 'souvenir.html': 'text/html', 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'vdj-bridge.js': 'text/javascript', 'host12.js': 'text/javascript', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const MIME_OK = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'audio/mpeg': 1, 'audio/ogg': 1, 'audio/wav': 1, 'audio/mp4': 1, 'audio/webm': 1, 'audio/aac': 1, 'audio/x-m4a': 1, 'audio/x-wav': 1 };
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); }
@@ -301,7 +302,7 @@ function readBody(req, limit) {
 }
 async function readJSON(req) { const b = await readBody(req, 2.5e6); try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { return {}; } }
 function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && DB.sessions[tok]; return s ? Object.assign({ token: tok }, s) : null; }
-const COHOST_OK = new Set(['mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'mission.send', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
+const COHOST_OK = new Set(['mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
 const fails = {};
 function throttle(ip) { const f = fails[ip]; return f && f.n >= 6 && f.until > now(); }
 function failed(ip) { const f = fails[ip] = fails[ip] || { n: 0, until: 0 }; f.n++; f.until = now() + 60000; }
@@ -415,15 +416,18 @@ function playerAction(ev, p, a, d) {
   else if (a === 'pred.vote') { const pr = ev.preds.find((x) => x.id === d.id); if (pr && pr.state === 'open' && pr.opts[+d.i] != null) pr.votes[p.id] = +d.i; }
   else if (a.startsWith('duel.')) { if (a === 'duel.act') D.cornerAct(ev, p.id, d); else D.corner(ev, p.id, a.slice(5), d); }
   else if (cur) {
-    if (ev.settings.invite && cur.optin[p.id] !== true) return;
+    if (needInv(ev, cur) && cur.optin[p.id] !== true) return;
     ENG[cur.mode].act(ev, cur.st, p.id, a, d);
   }
   dirty(ev);
 }
 
 // ---------- Routes ----------
+/* Les escape games demandent « tu participes ? » aux invités connectés, sauf si l'animateur a décoché « Demander aux joueurs » dans les réglages du jeu */
+const needInv = (ev, cur) => !!(ev.settings.invite || (cur && /^escape-/.test(cur.key || '') && !(cur.st && cur.st.cfg && cur.st.cfg.ask === false)));
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), pn = url.pathname, ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  if (pn.startsWith('/escape') || pn.startsWith('/api/escape/')) { try { if (await ESC.handle(req, res, pn, url)) return; } catch (e) { console.error('escape', e); try { res.writeHead(500); res.end('Erreur'); } catch (_) {} return; } }
   try {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
     if (req.method === 'GET' && !pn.startsWith('/api/') && !pn.startsWith('/m/')) {

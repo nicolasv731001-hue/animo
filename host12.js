@@ -36,6 +36,7 @@
         if (themeOf(t, tab) === cat) tiles.push({ key, node: k, dw: RIGHT.test(t) ? 4 : 6 });
       });
     });
+    if (cat === 'prog' && isHost() && H.forecastCard) { const fc = H.forecastCard(); if (fc) tiles.unshift({ key: 'forecast', node: fc, dw: 12 }); }
     H.tileGrid(root, tiles, 'th' + cat);
   };
   V.th_themeOf = themeOf;

@@ -353,9 +353,8 @@
     box.appendChild(el('div', 'small muted', 'Estimation automatique d\'après l\'ordre, la variété, les pauses, la durée et le nombre de joueurs. Ce n\'est pas une garantie : à toi de juger.'));
     return sect('🔮 Prévision de la soirée', box);
   }
+  window._H.forecastCard = forecastCard;
   const prog9 = V.prog; V.prog = (root) => { prog9(root); if (!isHost()) return; const c = forecastCard(); if (c) root.insertBefore(c, root.firstChild); };
-  /* les vues « par thème » (host12) lisent la version brute de l'onglet Programme : il faut y ajouter la prévision aussi */
-  { const rawP = (window._Vraw || {}).prog; if (rawP && !rawP._fc) { const w = (root) => { rawP(root); if (!isHost()) return; const c = forecastCard(); if (c) root.insertBefore(c, root.firstChild); }; w._fc = 1; window._Vraw.prog = w; } }
   setInterval(() => { pvBtn(); pvTick(); modeBtns(); }, 1000);
   init().then(() => { chip(); setInterval(() => { if (CODE()) sync(); }, 8000); setInterval(checkSto, 120000); checkSto(); setInterval(chip, 1500); });
 })();

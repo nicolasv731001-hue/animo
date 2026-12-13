@@ -1,0 +1,211 @@
+'use strict';
+/* Rubrique « Escape games » : plusieurs jeux d'enquête jouables sur une TV + les téléphones des joueurs.
+   Sans dépendance : la communication temps réel passe par SSE (serveur → écrans) et POST (écrans → serveur).
+   Pour ajouter un jeu : escape-<id>.js (histoire, énigmes, réponses) + escape-<id>.pack/.json (images, via escape-pack.js),
+   puis l'ajouter à la liste GAME_IDS ci-dessous. */
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const QR = require('./qr');
+
+const GAME_IDS = ['vercors', 'aurore'];
+const GAMES = {};
+GAME_IDS.forEach((id) => {
+  const g = require('./escape-' + id);
+  let assets = { docs: [], audio: [], final: [], atelier: {}, files: {} };
+  try { assets = JSON.parse(fs.readFileSync(path.join(__dirname, 'escape-' + id + '.json'), 'utf8')); } catch (e) { console.error('escape-' + id + '.json manquant'); }
+  const upTo = (key) => g.steps.flatMap((st, i) => (st[key] || []).map((d, k) => Object.assign({}, d, { day: i + 1, id: 's' + i + '-' + k, pages: [d.src], thumb: d.src })));
+  if (!(assets.docs || []).length) assets.docs = upTo('docs');
+  if (!(assets.audio || []).length) assets.audio = upTo('audio');
+  if (g.finalImages) assets.final = g.finalImages;
+  GAMES[id] = Object.assign({}, g, { assets, pack: path.join(__dirname, 'escape-' + id + '.pack'), fd: null });
+});
+const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', mp3: 'audio/mpeg', svg: 'image/svg+xml' };
+
+const rooms = new Map();   // code → partie
+const socks = new Map();   // sid → connexion SSE { res, room, player, host }
+const newCode = () => { let c; do c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[crypto.randomInt(23)]).join(''); while (rooms.has(c)); return c; };
+const freshGame = () => ({ phase: 'lobby', step: 0, hints: 0, totalHints: 0, skipped: 0, start: null, end: null, feed: [], solver: '' });
+
+/* Ce que les écrans ont le droit de voir : jamais les réponses ni les indices non demandés */
+function view(r) {
+  const G = r.game, steps = G.steps, A = G.assets, s = steps[r.step], playing = r.phase !== 'lobby', day = playing ? r.step + 1 : 0;
+  return {
+    code: r.code, gid: G.id, gtitre: G.titre, logo: G.logo, duree: G.duree || 0, penalite: G.penalite || 0, shared: playing && !!s.secrets, embed: !!r.embed, phase: r.phase, step: r.step, total: steps.length, intro: G.intro,
+    titre: playing ? s.titre : '', question: playing ? s.question : '', message: playing ? s.message : '',
+    indices: playing ? s.indices.slice(0, r.hints) : [], moreHints: playing && r.hints < s.indices.length,
+    explication: r.phase === 'solved' || r.phase === 'final' ? s.explication : '', solver: r.solver || '',
+    docs: (A.docs || []).filter((d) => d.day <= day), audio: (A.audio || []).filter((a) => a.day <= day),
+    atelier: Object.fromEntries(Object.entries(A.atelier || {}).filter(([j]) => +j <= day)),
+    fin: r.phase === 'final' ? { message: G.fin, images: A.final || [] } : null,
+    players: [...r.players.values()].map((p) => ({ name: p.name, score: p.score, online: p.socks.size > 0 })),
+    feed: r.feed.slice(-6), start: r.start, end: r.end, now: Date.now(), totalHints: r.totalHints, skipped: r.skipped
+  };
+}
+const send = (s, ev, data) => { try { s.res.write('event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n'); } catch (e) { /* connexion fermée */ } };
+const toRoom = (r, ev, data) => { for (const s of socks.values()) if (s.room === r) send(s, ev, data); };
+/* Les fragments secrets sont répartis entre les joueurs connectés ; chacun ne reçoit que les siens */
+function share(r) {
+  const list = (r.phase === 'play' && r.game.steps[r.step].secrets) || [];
+  const on = [...r.players.values()].filter((p) => p.socks.size);
+  on.forEach((p, seat) => {
+    const mine = !list.length ? [] : on.length <= list.length ? list.filter((_, k) => k % on.length === seat) : [list[seat % list.length]];
+    p.socks.forEach((id) => { const c = socks.get(id); if (c) send(c, 'secrets', mine); });
+  });
+}
+const push = (r) => { r.seen = Date.now(); toRoom(r, 'state', view(r)); share(r); };
+
+function solve(r, who) { r.phase = 'solved'; r.solver = who; }
+function next(r) {
+  if (r.phase !== 'solved') return;
+  if (r.step === r.game.steps.length - 1) { r.phase = 'final'; r.end = Date.now(); return; }
+  r.step++; r.hints = 0; r.phase = 'play'; r.solver = '';
+}
+function hint(r) { if (r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length) { r.hints++; r.totalHints++; } }
+
+/* Équivalent des événements socket.io de l'application d'origine. ack(valeur) répond à l'écran qui a émis. */
+const H = {
+  'host:create'(s, d, ack) {
+    d = d || {}; const G = GAMES[d.game]; if (!G) return ack({ error: 'Jeu inconnu' });
+    let r = rooms.get(d.code);
+    if (!r || r.key !== d.key || r.game !== G) {
+      const keep = /^[A-Z]{4}$/.test(d.code) && !rooms.has(d.code) && typeof d.key === 'string' && d.key.length < 80;
+      if (rooms.size >= 300) return ack({ error: 'Trop de parties en cours, réessayez plus tard.' });
+      r = { code: keep ? d.code : newCode(), key: keep ? d.key : crypto.randomUUID(), game: G, players: new Map(), seen: Date.now(), ...freshGame() };
+      const sv = keep && d.save;
+      if (sv && Number.isInteger(sv.step) && sv.step >= 0 && sv.step < G.steps.length && ['play', 'solved', 'final'].includes(sv.phase)) {
+        Object.assign(r, { step: sv.step, phase: sv.phase, start: +sv.start || Date.now(), end: sv.end ? +sv.end : null, totalHints: +sv.totalHints || 0, skipped: +sv.skipped || 0 });
+      }
+      rooms.set(r.code, r);
+    }
+    s.room = r; s.host = true; ack({ code: r.code, key: r.key }); push(r);
+  },
+  'host:action'(s, a) {
+    if (!s.host || !s.room) return; const r = s.room;
+    if (a === 'start' && r.phase === 'lobby') { r.phase = 'play'; r.start = Date.now(); }
+    else if (a === 'next') next(r);
+    else if (a === 'hint') hint(r);
+    else if (a === 'skip' && r.phase === 'play') { r.skipped++; solve(r, ''); }
+    else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; }
+    else if (a === 'restart') { Object.assign(r, freshGame()); r.players.forEach((p) => { p.score = 0; }); }
+    push(r);
+  },
+  'player:join'(s, d, ack) {
+    d = d || {}; const r = rooms.get(String(d.code || '').toUpperCase());
+    if (!r) return ack({ error: 'Partie introuvable. Vérifiez le code affiché sur la TV.' });
+    const pid = String(d.pid || '').slice(0, 40), name = String(d.name || '').replace(/[<>]/g, '').trim().slice(0, 16);
+    if (!pid || !name) return ack({ error: 'Indiquez votre prénom.' });
+    let p = r.players.get(pid);
+    if (!p) { if (r.players.size >= 60) return ack({ error: 'La partie est complète.' }); p = { name, score: 0, socks: new Set(), last: 0 }; r.players.set(pid, p); }
+    p.name = name;
+    if (s.player && s.player !== p) s.player.socks.delete(s.sid);
+    p.socks.add(s.sid); s.player = p;
+    s.room = r; ack({ ok: true }); push(r);
+  },
+  'player:answer'(s, text, ack) {
+    if (!s.room || !s.player) return ack({ error: 'Reconnectez-vous.' });
+    const r = s.room, p = s.player;
+    if (r.phase !== 'play') return ack({ error: 'Cette énigme est déjà résolue.' });
+    if (Date.now() - p.last < 2000) return ack({ error: 'Attendez deux secondes.' });
+    const raw = String(text || '').trim().slice(0, 200);
+    if (!r.game.norm(raw)) return ack({ error: 'Écrivez une réponse.' });
+    p.last = Date.now();
+    const good = !!r.game.steps[r.step].ok(r.game.norm(raw));
+    if (good) { p.score++; solve(r, p.name); }
+    /* La TV affiche les essais ratés, mais jamais la bonne réponse */
+    r.feed.push({ name: p.name, good, text: good ? '' : raw.slice(0, 60).replace(/[<>]/g, '') }); r.feed = r.feed.slice(-20);
+    ack({ good }); push(r);
+  },
+  'player:hint'(s) { if (s.room && s.player) { hint(s.room); push(s.room); } },
+  'player:next'(s) { if (s.room && s.player) { next(s.room); push(s.room); } },
+  'player:show'(s, d) {
+    if (!s.room || !s.player || !d) return;
+    const doc = (s.room.game.assets.docs || []).find((x) => x.id === d.id && x.day <= s.room.step + 1);
+    if (doc && s.room.phase !== 'lobby') toRoom(s.room, 'show', { id: doc.id, page: d.page | 0, by: s.player.name });
+  }
+};
+
+function connect(res) {
+  const sid = crypto.randomBytes(9).toString('hex'), s = { sid, res, room: null, player: null, host: false };
+  socks.set(sid, s); send(s, 'hello', { sid });
+  return s;
+}
+function disconnect(s) {
+  socks.delete(s.sid);
+  if (s.room && s.player) { s.player.socks.delete(s.sid); push(s.room); }
+}
+function emit(sid, ev, data) {
+  const s = socks.get(sid); if (!s) return { gone: true };
+  const h = H[ev]; if (!h) return {};
+  let out = {}; h(s, data, (v) => { out = { ack: v }; }); return out;
+}
+
+setInterval(() => { for (const [c, r] of rooms) if (Date.now() - r.seen > 12 * 3600e3) rooms.delete(c); }, 3600e3).unref();
+setInterval(() => { for (const s of socks.values()) { try { s.res.write(': ♥\n\n'); } catch (e) { /* */ } } }, 20000).unref();
+
+/* ---------- HTTP ---------- */
+const FILES = { 'style.css': ['.css', 'text/css'], 'common.js': ['-common.js', 'text/javascript'], 'tv.js': ['-tv.js', 'text/javascript'], 'play.js': ['-play.js', 'text/javascript'] };
+const page = (res, f, type, G) => {
+  res.writeHead(200, { 'Content-Type': (type || 'text/html') + '; charset=utf-8', 'Cache-Control': 'no-cache' });
+  if (!G || (type && type !== 'text/html')) return fs.createReadStream(path.join(__dirname, f)).pipe(res);
+  const font = G.font ? '<link href="https://fonts.googleapis.com/css2?family=' + G.font + '&display=swap" rel="stylesheet">' : '';
+  res.end(fs.readFileSync(path.join(__dirname, f), 'utf8').replace('<!--FONT-->', font).replace('<!--TITLE-->', String(G.titre).replace(/</g, '&lt;')));
+};
+const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); req.on('error', () => ok({})); });
+
+function asset(req, res, G, name) {
+  const ent = (G.assets.files || {})[name]; if (!ent) { res.writeHead(404); return res.end(); }
+  if (!G.fd) { try { G.fd = fs.openSync(G.pack, 'r'); } catch (e) { res.writeHead(404); return res.end(); } }
+  let [off, len] = ent, start = 0, end = len - 1, code = 200;
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (m && (m[1] || m[2])) { if (m[1]) { start = +m[1]; if (m[2]) end = Math.min(+m[2], len - 1); } else { start = Math.max(0, len - +m[2]); } if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + len }); return res.end(); } code = 206; }
+  const buf = Buffer.alloc(end - start + 1); fs.readSync(G.fd, buf, 0, buf.length, off + start);
+  const h = { 'Content-Type': MIME[name.split('.').pop()] || 'application/octet-stream', 'Content-Length': buf.length, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' };
+  if (code === 206) h['Content-Range'] = 'bytes ' + start + '-' + end + '/' + len;
+  res.writeHead(code, h); res.end(buf);
+}
+
+/* Renvoie true si la requête a été traitée */
+async function handle(req, res, pn, url) {
+  if (pn === '/api/escape/io' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+    res.write('retry: 2000\n\n'); const s = connect(res); req.on('close', () => disconnect(s)); return true;
+  }
+  if (pn === '/api/escape/emit' && req.method === 'POST') { const b = await body(req); return json(res, 200, emit(String(b.sid || ''), String(b.ev || ''), b.data)), true; }
+  if (pn === '/api/escape/games') { json(res, 200, GAME_IDS.map((id) => { const g = GAMES[id]; return { id, titre: g.titre, emoji: g.emoji, accroche: g.accroche, logo: g.logo, enigmes: g.steps.length }; })); return true; }
+  if (pn === '/escape/qr') { const t = String(url.searchParams.get('t') || ' ').slice(0, 300); res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' }); res.end(QR.svg(t, { fg: '#000', bg: '#fff', margin: 1 })); return true; }
+  if (pn === '/escape/style.css') { page(res, 'escape.css', 'text/css'); return true; }
+  if (pn === '/escape/io.js') { page(res, 'escape-io.js', 'text/javascript'); return true; }
+  if (pn === '/escape' || pn === '/escape/') { page(res, 'escape.html'); return true; }
+  if (pn === '/escape/play') { /* le code de la partie dit de quel jeu il s'agit */
+    const c = String(url.searchParams.get('s') || '').toUpperCase(), r = rooms.get(c);
+    res.writeHead(302, { Location: r ? '/escape/' + r.game.id + '/play?s=' + c : '/escape' }); res.end(); return true;
+  }
+  const m = /^\/escape\/([a-z0-9-]+)(\/.*)?$/.exec(pn); if (!m) return false;
+  const G = GAMES[m[1]]; if (!G) { res.writeHead(404); res.end('Jeu introuvable'); return true; }
+  const sub = m[2] || '';
+  if (!sub) { res.writeHead(302, { Location: '/escape/' + G.id + '/' }); res.end(); return true; }
+  if (sub === '/') { page(res, 'escape-tv.html', null, G); return true; }
+  if (sub === '/play') { page(res, 'escape-play.html', null, G); return true; }
+  if (sub.startsWith('/a/')) { asset(req, res, G, sub.slice(1)); return true; }
+  const f = FILES[sub.slice(1)]; if (f) { page(res, 'escape-' + G.id + f[0], f[1]); return true; }
+  res.writeHead(404); res.end('Introuvable'); return true;
+}
+
+/* Utilisés par la soirée Animo : l'animation « Escape game » crée une partie, l'animateur la pilote depuis ses boutons */
+function createRoom(gid) {
+  const G = GAMES[gid]; if (!G || rooms.size >= 300) return null;
+  const r = { code: newCode(), key: crypto.randomUUID(), game: G, players: new Map(), seen: Date.now(), embed: true, ...freshGame() }; rooms.set(r.code, r); return { code: r.code, key: r.key };
+}
+function act(code, a) {
+  const r = rooms.get(code); if (!r) return false;
+  if (a === 'start' && r.phase === 'lobby') { r.phase = 'play'; r.start = Date.now(); }
+  else if (a === 'next') next(r); else if (a === 'hint') hint(r);
+  else if (a === 'skip' && r.phase === 'play') { r.skipped++; solve(r, ''); }
+  else if (a === 'back' && r.phase !== 'lobby') { if (r.phase === 'play' && r.step > 0) r.step--; r.phase = 'play'; r.hints = 0; r.end = null; }
+  else if (a === 'restart') { Object.assign(r, freshGame()); r.players.forEach((p) => { p.score = 0; }); }
+  else return false;
+  push(r); return true;
+}
+const phase = (code) => { const r = rooms.get(code); return r ? { phase: r.phase, step: r.step, total: r.game.steps.length, players: r.players.size, moreHints: r.phase === 'play' && r.hints < r.game.steps[r.step].indices.length } : null; };
+
+module.exports = { createRoom, act, phase, handle, GAMES, GAME_IDS, rooms, socks, connect, disconnect, emit, view };

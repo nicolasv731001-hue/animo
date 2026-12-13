@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Escape games · Animo</title>
+<link rel="stylesheet" href="/escape/style.css">
+</head>
+<body>
+<div class="eschead">
+  <p><a href="/">← Animo</a></p>
+  <h1>🗝 Escape games</h1>
+  <p>Des enquêtes à résoudre en équipe : une TV ou un vidéoprojecteur pour l'histoire, les téléphones des joueurs pour répondre.</p>
+  <form id="f" style="display:flex;gap:8px;max-width:26em;margin:14px 0">
+    <input id="c" maxlength="4" placeholder="Code de la partie (4 lettres)" autocapitalize="characters" autocomplete="off">
+    <button class="primary" type="submit">Rejoindre</button>
+  </form>
+  <p style="font-size:14px;opacity:.8">Vous avez un code ? Saisissez-le ici sur votre téléphone. Sinon, choisissez un jeu ci-dessous sur l'ordinateur relié à la TV.</p>
+</div>
+<div class="escgames" id="list"></div>
+<script>
+document.getElementById('f').onsubmit = e => { e.preventDefault(); const c = document.getElementById('c').value.trim().toUpperCase(); if (c) location.href = '/escape/play?s=' + encodeURIComponent(c); };
+fetch('/api/escape/games').then(r => r.json()).then(list => {
+  const box = document.getElementById('list');
+  list.forEach(g => {
+    const d = document.createElement('div'); d.className = 'escgame';
+    d.innerHTML = '<img alt="" src="/escape/' + g.id + '/' + g.logo + '"><h3></h3><p></p><p style="font-size:14px;opacity:.8"></p><div class="row"><a class="btn" href="/escape/' + g.id + '/">📺 Lancer sur la TV</a></div>';
+    d.querySelector('h3').textContent = (g.emoji || '🗝') + ' ' + g.titre;
+    d.querySelectorAll('p')[0].textContent = g.accroche;
+    d.querySelectorAll('p')[1].textContent = g.enigmes + ' énigmes · en équipe';
+    box.appendChild(d);
+  });
+});
+</script>
+</body>
+</html>

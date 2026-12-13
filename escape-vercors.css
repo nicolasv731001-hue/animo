@@ -1,0 +1,85 @@
+:root{--night:#171c17;--night2:#222a22;--paper:#eadfc4;--ink:#2a2118;--red:#a8322a;--gold:#d9a441;--line:#3d4a3c}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(circle at 50% 0,#2b342a,var(--night) 70%) fixed;color:var(--paper);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+h1,h2,h3,.type{font-family:'Special Elite','Courier New',monospace;font-weight:400}
+h3{color:var(--gold);margin:14px 0 8px}
+button{font:inherit;cursor:pointer;background:var(--night2);color:var(--paper);border:1px solid var(--line);border-radius:6px;padding:9px 14px}
+button:hover,button.on{border-color:var(--gold)}
+button.on{background:#4a3c1c}
+button.off{opacity:.4;text-decoration:line-through}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+input{font:inherit;font-size:18px;width:100%;padding:12px;border-radius:6px;border:2px solid var(--gold);background:var(--paper);color:var(--ink)}
+.letter{background:var(--paper);color:var(--ink);padding:18px 22px;border-radius:3px;white-space:pre-line;box-shadow:0 8px 30px #0008}
+.question{border-left:4px solid var(--red);padding:6px 12px;margin:14px 0;font-weight:600}
+.hint{background:#4a3c1c;border-radius:6px;padding:8px 12px;margin-top:8px}
+.solved{background:#23432b;border:1px solid #5f9e6b;border-radius:8px;padding:14px 18px;margin:12px 0}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.thumb{padding:6px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.25}
+.thumb img{width:100%;height:110px;object-fit:cover;object-position:top;border-radius:3px;background:#fff}
+audio{width:100%;margin-top:4px}
+#viewer{position:fixed;inset:0;background:#0d0f0dfa;z-index:10;display:flex;flex-direction:column}
+#viewer .bar{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px}
+#viewer .bar strong{margin-right:auto}
+#viewer .chips{flex-wrap:nowrap;overflow-x:auto;justify-content:safe center;font-size:13px;flex:none}
+#viewer .chips button{flex:none}
+.stage{flex:1;position:relative;overflow:hidden;touch-action:none;cursor:grab;min-height:0}
+.stage.light{background:#fff}
+.sheet,.board{position:absolute;left:0;top:0;transform-origin:0 0}
+.sheet img{display:block;max-width:none}
+.sheet canvas{position:absolute;left:0;top:0}
+.layer{position:absolute;left:0;top:0;max-width:none;user-select:none;mix-blend-mode:multiply}
+.layer.sel{outline:2px dashed #c1121f88}
+
+/* TV */
+.tv{font-size:clamp(14px,1.15vw,24px)}
+.tv button,.tv .thumb{font-size:.85em}
+.top{display:flex;gap:1.5em;align-items:center;padding:.7em 1.4em;border-bottom:1px solid var(--line)}
+.top h1{font-size:1.5em;margin-right:auto}
+.top .time{font:1.6em monospace;color:var(--gold)}
+.progress{display:flex;gap:4px;padding:0 1.4em;margin-top:8px}
+.progress i{flex:1;height:7px;border-radius:4px;background:var(--line)}
+.progress i.done{background:var(--gold)}
+.progress i.cur{background:var(--red)}
+.cols{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 15em;gap:1.4em;padding:1em 1.4em 5em}
+.side{text-align:center}
+.side .qr{width:100%;background:#fff;border-radius:8px;padding:6px}
+.code{font:2em monospace;letter-spacing:.2em;color:var(--gold)}
+.players{list-style:none;margin-top:8px;text-align:left}
+.players li{display:flex;justify-content:space-between;padding:2px 6px}
+.players li.gone{opacity:.4}
+.feed{margin-top:10px;font-size:.85em;text-align:left;opacity:.85}
+.controls{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px;background:#101410ee;border-top:1px solid var(--line)}
+.lobby{display:grid;grid-template-columns:1.2fr 1fr;gap:3em;align-items:center;padding:3em 5vw;min-height:100vh}
+.lobby h1{font-size:2.8em;line-height:1.15;margin-bottom:.6em}
+.lobby .logo{width:7em;background:#fff;border-radius:8px;padding:6px;margin-top:1.5em}
+.lobby .qr{width:min(100%,48vh);background:#fff;border-radius:10px;padding:8px}
+.big{font-size:1.3em;padding:.6em 2em}
+.final{text-align:center;padding:2em 8vw 6em}
+.final h1{font-size:3em;color:var(--gold)}
+.final img{max-height:60vh;max-width:100%;border-radius:8px;margin:1em 0}
+.final .letter{text-align:left;max-width:60em;margin:1em auto}
+@media(max-width:900px){.cols,.lobby{grid-template-columns:1fr}.cols{padding-bottom:12em}}
+
+/* Téléphone */
+.phone{max-width:640px;margin:0 auto;padding:14px 14px 90px}
+.phone header{display:flex;justify-content:space-between;gap:8px;margin-bottom:10px;color:var(--gold)}
+.phone form{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#101410;border-top:1px solid var(--line)}
+.tabs button{flex:1;border:0;border-radius:0;padding:16px 4px;background:none}
+.tabs button.on{background:#4a3c1c}
+.msg{min-height:1.4em;margin-top:6px;font-weight:600}
+
+/* --- liste des escape games (page /escape) --- */
+.escgames{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;padding:0 18px 30px;max-width:1100px;margin:0 auto}
+.escgame{background:var(--night2);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.escgame img{width:100%;height:150px;object-fit:contain;background:#0006;border-radius:6px}
+.escgame .row{display:flex;gap:8px;flex-wrap:wrap}
+.escgame a.btn{display:inline-block;text-decoration:none;font:inherit;background:var(--red);color:#fff;border-radius:6px;padding:9px 14px}
+.escgame a.btn.ghost{background:var(--night);border:1px solid var(--line);color:var(--paper)}
+.eschead{max-width:1100px;margin:0 auto;padding:22px 18px 8px}
+.eschead a{color:var(--gold)}
+
+/* affiché dans la soirée Animo : les commandes sont sur la télécommande de l'animateur */
+body.embed #controls,body.embed .controls .back{display:none}
+body.embed.tv main{padding-bottom:12px}
+body.embed .qr,body.embed .code{display:none}

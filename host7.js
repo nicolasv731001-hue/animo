@@ -39,66 +39,13 @@
     for (let i = 0; i < nt; i++) { const n = input('tn' + i, 'Nom', { v: (tc[i] && tc[i].n) || T[i].n }), c = input('tc' + i, 'Cri', { v: (tc[i] && tc[i].cry) || '' }); box.appendChild(row(el('span', null, T[i].e), n, c, btn('OK', async () => { const r = await H('team.set', { i, n: n.value, cry: c.value }); if (r && r.err) A.toast(r.err); }, 'ghost sm'))); }
     box.appendChild(btn('🎤 Présenter toutes les équipes à l\'écran', () => H('team.present'))); return box;
   }
-  /* ---------- Envoyer une mission secrète (fenêtre) ---------- */
-  function missionModal() {
-    const st = { who: 'all', n: 3, pick: new Set(), online: false, what: 'random', sel: '', text: '', pts: 20, ann: false, mins: 5 };
-    modal('🕵️ Envoyer une mission secrète', (box, close) => {
-      const body = el('div'); box.appendChild(body);
-      const seg = (opts, cur, fn) => { const r = el('div', 'btnrow'); opts.forEach(([k, l]) => r.appendChild(btn(l, () => { fn(k); }, k === cur ? 'ok sm' : 'ghost sm'))); return r; };
-      const lab = (t) => { const d = el('div', null, t); d.style.cssText = 'font-weight:800;margin:.9em 0 .3em'; return d; };
-      const chk = (t, v, fn) => { const l = el('label', 'small'); l.style.cssText = 'display:flex;gap:.5em;align-items:center;margin:.3em 0'; const i = document.createElement('input'); i.type = 'checkbox'; i.checked = !!v; i.onchange = () => fn(i.checked); l.append(i, document.createTextNode(t)); return l; };
-      const draw = () => {
-        body.textContent = ''; const PL = (HS().players || []).filter((p) => !p.minor || true), hold = (X3().missions || {}).holders || {};
-        /* 1. qui */
-        body.appendChild(lab('1. À qui ?'));
-        body.appendChild(seg([['all', '👥 Tout le monde'], ['rand', '🎲 Au hasard'], ['pick', '👆 Je choisis']], st.who, (k) => { st.who = k; draw(); }));
-        if (st.who === 'rand') { const r = el('div', 'small'); r.style.cssText = 'display:flex;gap:.5em;align-items:center;margin:.4em 0'; const n = document.createElement('input'); n.type = 'number'; n.min = 1; n.max = 200; n.value = st.n; n.style.width = '4.5em'; n.oninput = () => { st.n = +n.value || 1; }; r.append(document.createTextNode('Tirer au sort'), n, document.createTextNode('personne(s) parmi ' + PL.length + ' inscrite(s)')); body.appendChild(r); }
-        if (st.who !== 'pick') body.appendChild(chk('Seulement les invités connectés en ce moment', st.online, (v) => { st.online = v; }));
-        else {
-          const ctl = el('div', 'btnrow'); ctl.append(btn('Tout cocher', () => { PL.forEach((p) => st.pick.add(p.id)); draw(); }, 'ghost sm'), btn('Tout décocher', () => { st.pick.clear(); draw(); }, 'ghost sm'), btn('🎲 Au hasard…', () => { const n = +prompt('Combien de personnes tirer au sort ?', '3') || 0; if (n > 0) { st.pick.clear(); PL.slice().sort(() => Math.random() - 0.5).slice(0, n).forEach((p) => st.pick.add(p.id)); draw(); } }, 'ghost sm')); body.appendChild(ctl);
-          const lst = el('div'); lst.style.cssText = 'max-height:30vh;overflow:auto;border:1px solid var(--line);border-radius:.8em;padding:.3em .6em;margin:.4em 0';
-          if (!PL.length) lst.appendChild(el('div', 'muted small', 'Aucun invité inscrit pour le moment.'));
-          PL.forEach((p) => lst.appendChild(chk((p.on ? '🟢 ' : '⚪ ') + (p.av || '') + ' ' + p.name + (hold[p.id] === 'open' ? ' · a déjà une mission' : hold[p.id] === 'claimed' ? ' · attend ta validation' : hold[p.id] === 'done' ? ' · mission réussie ✅' : ''), st.pick.has(p.id), (v) => { v ? st.pick.add(p.id) : st.pick.delete(p.id); sum.textContent = st.pick.size + ' sélectionné(s)'; })));
-          body.appendChild(lst);
-        }
-        const sum = el('div', 'small muted', st.who === 'pick' ? st.pick.size + ' sélectionné(s)' : ''); if (st.who === 'pick') body.appendChild(sum);
-        /* 2. quelle mission */
-        body.appendChild(lab('2. Quelle mission ?'));
-        body.appendChild(seg([['random', '🎲 Au hasard (une différente chacun)'], ['list', '📋 Dans la liste'], ['own', '✏️ La mienne']], st.what, (k) => { st.what = k; draw(); }));
-        if (st.what === 'list') {
-          const ml = ((X3().missions || {}).list || []).map((x) => x.text), lib = (X3().library || []).filter((t) => !ml.includes(t)), all = ml.concat(lib); if (!st.sel || !all.includes(st.sel)) st.sel = all[0] || '';
-          const s = document.createElement('select'); s.style.cssText = 'width:100%;margin:.4em 0'; all.forEach((t) => { const o = document.createElement('option'); o.value = t; o.textContent = t; if (t === st.sel) o.selected = true; s.appendChild(o); }); s.onchange = () => { st.sel = s.value; }; body.appendChild(s);
-        }
-        if (st.what === 'own') { const t = document.createElement('textarea'); t.rows = 2; t.maxLength = 120; t.placeholder = 'Ex. : Fais danser le DJ sans qu\'il comprenne pourquoi 🎧'; t.style.cssText = 'width:100%;margin:.4em 0'; t.value = st.text; t.oninput = () => { st.text = t.value; }; body.appendChild(t); }
-        if (st.what !== 'random') { const r = el('div', 'small'); r.style.cssText = 'display:flex;gap:.5em;align-items:center;margin:.3em 0'; const p = document.createElement('input'); p.type = 'number'; p.min = 0; p.max = 500; p.value = st.pts; p.style.width = '5em'; p.oninput = () => { st.pts = +p.value || 0; }; r.append(document.createTextNode('Points si réussie :'), p); body.appendChild(r); }
-        else body.appendChild(el('div', 'small muted', 'Chaque personne tire une mission de ta liste (ou des missions par défaut si elle est vide), différente autant que possible.'));
-        /* 3. timer */
-        body.appendChild(lab('3. Combien de temps ?'));
-        const presets = [[0, 'Sans timer'], [3, '3 min'], [5, '5 min'], [10, '10 min'], [15, '15 min']];
-        const tr = el('div', 'btnrow'); presets.forEach(([v, l]) => tr.appendChild(btn(l, () => { st.mins = v; draw(); }, st.mins === v ? 'ok sm' : 'ghost sm'))); body.appendChild(tr);
-        { const r = el('div', 'small'); r.style.cssText = 'display:flex;gap:.5em;align-items:center;margin:.4em 0'; const mi = document.createElement('input'); mi.type = 'number'; mi.min = 0; mi.max = 120; mi.value = st.mins; mi.style.width = '4.5em'; mi.oninput = () => { st.mins = Math.max(0, Math.min(120, +mi.value || 0)); }; r.append(document.createTextNode('ou autre durée :'), mi, document.createTextNode('minute(s) — 0 = sans timer')); body.appendChild(r); }
-        body.appendChild(el('div', 'small muted', st.mins ? 'Le téléphone affiche « Ta mission est… tu as ' + st.mins + ' min » avec un compte à rebours en haut de l\'écran. Tu valides ensuite ou non.' : 'Pas de limite de temps : la mission reste ouverte jusqu\'à ce que tu la valides.'));
-        body.appendChild(chk('Annoncer sur l\'écran qu\'une mission part (sans la dévoiler)', st.ann, (v) => { st.ann = v; }));
-        /* envoi */
-        const go = btn('📨 Envoyer', async () => {
-          const d = { online: st.online, announce: st.ann, minutes: st.mins || 0 };
-          if (st.who === 'pick') { if (!st.pick.size) return A.toast('Choisis au moins une personne'); d.pids = Array.from(st.pick); } else if (st.who === 'rand') d.random = Math.max(1, st.n || 1);
-          if (st.what === 'list') { if (!st.sel) return A.toast('Aucune mission dans la liste'); d.text = st.sel; d.pts = st.pts; } else if (st.what === 'own') { if (!st.text.trim()) return A.toast('Écris ta mission'); d.text = st.text.trim(); d.pts = st.pts; }
-          const r = await H('mission.send', d); if (r && r.ok) { A.toast('🕵️ Mission envoyée à ' + r.n + ' invité(s)' + (r.names && r.n <= 5 ? ' : ' + r.names.join(', ') : '')); close(); }
-        }, 'ok'); go.style.marginTop = '1em'; body.appendChild(go);
-      };
-      draw();
-    });
-  }
-  window._H.missionSend = missionModal;
-
   /* ---------- Missions ---------- */
   function missBox() {
     const m = X3().missions || { list: [], assigned: 0, done: 0 }, box = el('div'); let list = (m.list || []).map((x) => ({ id: x.id, text: x.text, pts: x.pts }));
     const ta = (D.mt == null && (D.mt = list.map((x) => x.text).join('\n')), area('mt', 'Une mission par ligne', 5)), pts = input('mp', 'Points', { type: 'number', v: (list[0] && list[0].pts) || 20 }); pts.style.width = '6em';
     const lib = (X3().library || []);
     box.append(ta, row(pts, btn('💾 Enregistrer', async () => { const old = {}; list.forEach((x) => { old[x.text] = x.id; }); const nl = ta.value.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ id: old[t], text: t, pts: +pts.value || 20 })); await H('mission.set', { list: nl }); }), btn('📚 Idées', () => { ta.value = (ta.value ? ta.value + '\n' : '') + lib.slice(0, 8).join('\n'); }, 'ghost sm')),
-      row(input('mm', 'Minutes (0 = sans timer)', { type: 'number', v: 0 }), btn('🎯 Distribuer une mission à chaque invité', () => H('mission.assign', { minutes: +(D.mm || 0) || 0 })), btn('♻️ Redistribuer', () => H('mission.assign', { reset: true, minutes: +(D.mm || 0) || 0 }), 'ghost sm')), el('div', 'small muted', m.assigned + ' attribuée(s) · ' + m.done + ' réussie(s)'));
+      row(btn('🎯 Distribuer une mission à chaque invité', () => H('mission.assign', {})), btn('♻️ Redistribuer', () => H('mission.assign', { reset: true }), 'ghost sm')), el('div', 'small muted', m.assigned + ' attribuée(s) · ' + m.done + ' réussie(s)'));
     (X3().claims || []).forEach((c) => { const r = el('div', 'card'); r.append(el('div', null, '🙋 ' + c.name + ' dit avoir accompli : ' + c.text + ' (+' + c.pts + ')'), row(btn('✔ Valider', () => H('mission.ok', { pid: c.pid })), btn('✖ Refuser', () => H('mission.no', { pid: c.pid }), 'ghost sm'))); box.appendChild(r); });
     return box;
   }
