@@ -48,6 +48,7 @@ function answer(input) {
     return el('div', { class: 'choices' }, ...input.options.map(o =>
       btn(o, () => confirm(`Accuser ${o} ? Une erreur coûte du temps.`) && send(o))));
   }
+  if (['symboles', 'placer', 'cables', 'boussole'].includes(input.type)) return extraAnswer(input, send, say);
   return textForm;
 }
 
@@ -61,7 +62,11 @@ function join() {
 }
 socket.on('connect', () => { if (joined || (code && name)) join(); else showJoin(); });
 socket.on('secrets', l => { if (JSON.stringify(l) !== JSON.stringify(secrets)) { secrets = l; if (state && joined) render(); } });
-socket.on('state', s => { state = s; if (!themed) { theme(s.meta); themed = true; } if (joined) render(); });
+let offset = 0;
+const chrono = () => { const l = state.duree - ((state.end || Date.now() + offset) - state.start) - state.perdu; return l > 0 ? '⏱ ' + clock(l) : '⏱ PROLONGATIONS'; };
+setInterval(() => { const c = $('#chrono'); if (c && state && (state.phase === 'play' || state.phase === 'solved')) c.textContent = chrono(); }, 500);
+socket.on('fx', name => { if (name !== 'ko') return; document.body.classList.add('flash'); navigator.vibrate?.(200); setTimeout(() => document.body.classList.remove('flash'), 1200); });
+socket.on('state', s => { offset = s.now - Date.now(); state = s; if (!themed) { theme(s.meta); themed = true; } if (joined) render(); });
 
 function showJoin(error = '') {
   const c = el('input', { placeholder: 'Code de la partie', value: code, maxlength: '4', autocapitalize: 'characters' });
@@ -80,9 +85,9 @@ function render() {
   const typing = document.activeElement === field;
   if (s.step !== lastStep || s.phase === 'lobby') {
     if (s.step !== lastStep) tab = 'jeu';
-    lastStep = s.step; draft = field.value = ''; digits = []; say('');
+    lastStep = s.step; draft = field.value = ''; digits = []; resetPicks(); say('');
   }
-  const head = el('header', {}, el('span', {}, name), el('span', {}, s.phase === 'lobby' ? s.code : `${m.lieu} ${s.step + 1}/${s.total}`));
+  const head = el('header', {}, el('span', {}, name), el('b', { id: 'chrono' }, s.phase === 'play' || s.phase === 'solved' ? chrono() : ''), el('span', {}, s.phase === 'lobby' ? s.code : `${m.lieu} ${s.step + 1}/${s.total}`));
   let body;
   if (s.phase === 'lobby') {
     body = [el('h1', {}, m.titre), el('p', {}, 'Vous êtes dans l’équipe ! Regardez la TV, la partie va commencer.'), el('p', { class: 'letter' }, m.intro)];

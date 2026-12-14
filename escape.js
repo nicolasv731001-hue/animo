@@ -6,17 +6,20 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const QR = require('./qr');
 
-const GAME_IDS = ['vercors', 'aurore', 'dossier404', 'icare'];
+const MORE = require('./escape-more');   // jeux de la 2e génération regroupés dans un seul fichier
+const GAME_IDS = ['vercors', 'aurore', 'dossier404', 'icare'].concat(Object.keys(MORE));
 const GAMES = {};
 GAME_IDS.forEach((id) => {
-  const g = require('./escape-' + id);
+  const g = MORE[id] || require('./escape-' + id);
+  const pk = g.pack || id;   // paquet partagé (ex. « v2 ») : les fichiers y sont rangés sous « <jeu>/a/… »
   let assets = { docs: [], audio: [], final: [], atelier: {}, files: {} };
-  try { assets = JSON.parse(fs.readFileSync(path.join(__dirname, 'escape-' + id + '.json'), 'utf8')); } catch (e) { console.error('escape-' + id + '.json manquant'); }
+  try { assets = JSON.parse(fs.readFileSync(path.join(__dirname, 'escape-' + pk + '.json'), 'utf8')); } catch (e) { console.error('escape-' + pk + '.json manquant'); }
+  if (g.pack) { const ns = id + '/', f = {}; Object.keys(assets.files || {}).forEach((k) => { if (k.startsWith(ns)) f[k.slice(ns.length)] = assets.files[k]; }); assets = { docs: [], audio: [], final: [], atelier: {}, files: f }; }
   const upTo = (key) => g.steps.flatMap((st, i) => (st[key] || []).map((d, k) => g.v2 ? Object.assign({}, d, { day: i + 1, salle: i + 1, id: key + '-' + i + '-' + k }) : Object.assign({}, d, { day: i + 1, id: 's' + i + '-' + k, pages: [d.src], thumb: d.src })));
   if (!(assets.docs || []).length) assets.docs = upTo('docs');
   if (!(assets.audio || []).length) assets.audio = upTo('audio');
   if (g.finalImages) assets.final = g.finalImages;
-  GAMES[id] = Object.assign({}, g, { assets, pack: path.join(__dirname, 'escape-' + id + '.pack'), fd: null });
+  GAMES[id] = Object.assign({}, g, { assets, pack: path.join(__dirname, 'escape-' + pk + '.pack'), fd: null });
 });
 const MIME = { webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', mp3: 'audio/mpeg', svg: 'image/svg+xml' };
 
@@ -126,7 +129,7 @@ const H = {
     if (good) { p.score++; solve(r, p.name); } else if (r.game.v2 && (r.game.steps[r.step].input || {}).type === 'choice') r.errors++;
     fxr(r, good ? 'ok' : 'ko');
     /* La TV affiche les essais ratés, mais jamais la bonne réponse */
-    r.feed.push({ name: p.name, good, text: good ? '' : raw.slice(0, 60).replace(/[<>]/g, '') }); r.feed = r.feed.slice(-20);
+    r.feed.push({ name: p.name, good, text: good || ['symboles', 'placer', 'cables', 'boussole'].includes((r.game.steps[r.step].input || {}).type) ? '' : raw.slice(0, 60).replace(/[<>]/g, '') }); r.feed = r.feed.slice(-20);
     ack({ good }); push(r);
   },
   'player:hint'(s) { if (s.room && s.player) { hint(s.room); push(s.room); } },
@@ -180,11 +183,11 @@ const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { 
 
 function asset(req, res, G, name) {
   const ent = (G.assets.files || {})[name]; if (!ent) { res.writeHead(404); return res.end(); }
-  if (!G.fd) { try { G.fd = fs.openSync(G.pack, 'r'); } catch (e) { res.writeHead(404); return res.end(); } }
+  const part = ent[2] || 0; G.fds = G.fds || {}; if (!G.fds[part]) { try { G.fds[part] = fs.openSync(part ? G.pack.replace(/\.pack$/, '-' + (part + 1) + '.pack') : G.pack, 'r'); } catch (e) { res.writeHead(404); return res.end(); } }
   let [off, len] = ent, start = 0, end = len - 1, code = 200;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (m && (m[1] || m[2])) { if (m[1]) { start = +m[1]; if (m[2]) end = Math.min(+m[2], len - 1); } else { start = Math.max(0, len - +m[2]); } if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + len }); return res.end(); } code = 206; }
-  const buf = Buffer.alloc(end - start + 1); fs.readSync(G.fd, buf, 0, buf.length, off + start);
+  const buf = Buffer.alloc(end - start + 1); fs.readSync(G.fds[part], buf, 0, buf.length, off + start);
   const h = { 'Content-Type': MIME[name.split('.').pop()] || 'application/octet-stream', 'Content-Length': buf.length, 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=31536000, immutable' };
   if (code === 206) h['Content-Range'] = 'bytes ' + start + '-' + end + '/' + len;
   res.writeHead(code, h); res.end(buf);

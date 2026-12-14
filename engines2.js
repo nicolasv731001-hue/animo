@@ -543,7 +543,7 @@ const escEngine = anim({
     return [{ t: 'big', text: '🗝' }, { t: 'title', text: 'Escape game en cours' }, { t: 'pill', text: st.mode === 'teams' ? '🏁 Équipes contre équipes' : st.mode === 'solo' ? '🏁 Chacun pour soi' : '🤝 Tous ensemble' }, { t: 'note', text: st.mode === 'coop' ? 'Les invités jouent ensemble depuis leur téléphone. Utilise les boutons de commande pour mener le jeu.' : 'Chaque ' + (st.mode === 'teams' ? 'équipe' : 'joueur') + ' avance à son rythme : la progression s\'affiche sur l\'écran géant. Les points sont attribués dans l\'ordre d\'arrivée.' }].concat(st.cfg.mode === 'teams' && st.mode === 'coop' ? [{ t: 'note', text: '⚠ Pas assez d\'équipes dans la soirée (2 minimum) : le jeu se joue tous ensemble.' }] : []);
   }
 });
-R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine; R['anim:escape-dossier404'] = escEngine; R['anim:escape-icare'] = escEngine;
+R['anim:escape-vercors'] = escEngine; R['anim:escape-aurore'] = escEngine; R['anim:escape-dossier404'] = escEngine; R['anim:escape-icare'] = escEngine; ['casse', 'labyrinthe', 'templiers', 'archimage', 'bunker', 'vapeur', 'orsatech', 'statuette'].forEach((k) => { R['anim:escape-' + k] = escEngine; });
 
 R['anim:slot'] = anim({
   bigTimer: true,

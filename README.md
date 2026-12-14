@@ -446,3 +446,9 @@ Dans la carte Joueurs, chaque exclu a « 🗑 Effacer » (et « Effacer tous les
 
 ### Messages à l'écran : taille et emplacement
 Quand l'animateur valide un message d'invité (« ✔ Afficher en grand ») ou envoie un message (carte « Envoyer un message » ou bouton « 📺 En grand » sur un message du chat), il choisit : taille (petite → énorme), emplacement (9 positions), cible (écran + téléphones / écran seul / téléphones seuls) et durée. Le nom de l'auteur est affiché au-dessus. « ✔ Chat seul » garde l'ancien comportement.
+
+### 8 nouveaux escape games (3e génération)
+Casse numérique 💾, Le labyrinthe des souvenirs 🧠, Le trésor des Templiers ⚔️, L'archimage disparu 🧙, Le dernier bunker ☢️, La machine à remonter le temps ⚙️, Opération Orsatech 🕶️, La statuette maudite 🗿. Ils apparaissent dans « 🗝 Escape games » (picker et tuile « Animations rapides ») comme les autres : tous ensemble, équipes contre équipes (et chacun pour soi pour le labyrinthe, sans informations secrètes).
+- Histoire et réponses : `escape-more.js` (un seul fichier pour les 8). Images et sons de tous les jeux « v2 » : `escape-v2.pack` + `escape-v2-2.pack` (≤ 10 Mo chacun) + `escape-v2.json` (un paquet partagé, bruitages dédoublonnés) — reconstruction : `node escape-pack.js v2 dossier404=<dossier> icare=<dossier> casse=<dossier> …`.
+- Nouvelles interactions sur téléphone (dans `escape-v2-common.js`) : câbles à relier, roues à symboles, glisser-déposer, boussole, faux site web, flux chiffré en direct, exploration de pièces, photo recto/verso ou jour/nuit. Chrono visible sur le téléphone, éclair rouge sur erreur.
+- Les réponses sont dans `escape-more.js` : garder le dépôt GitHub **privé**.

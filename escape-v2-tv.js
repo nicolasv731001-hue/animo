@@ -120,7 +120,7 @@ function render() {
           qr(), el('div', { class: 'code' }, s.code),
           playerList(),
           el('div', { class: 'feed' }, ...s.feed.slice().reverse().map(f =>
-            el('p', {}, f.good ? `✅ ${f.name} a trouvé !` : `❌ ${f.name} : ${f.text}`))))));
+            el('p', {}, f.good ? `✅ ${f.name} a trouvé !` : f.text ? `❌ ${f.name} : ${f.text}` : `❌ ${f.name} s’est trompé`))))));
     controls = [
       s.phase === 'solved'
         ? btn(s.step === s.total - 1 ? '🏆 Voir le final' : 'Continuer ▶', () => act('next'), 'primary')

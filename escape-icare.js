@@ -56,4 +56,4 @@ const fin = {
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 steps.forEach((st) => { st.ok = (r) => st.reponses.map(norm).includes(r); });
 const DUREE = 2700e3, PENALITE_INDICE = 90e3, PENALITE_ERREUR = 120e3;
-module.exports = { id: 'icare', v2: true, client: 'v2', titre: 'La station Icare', emoji: '🤖', accroche: "An 2150 : une IA défaillante a verrouillé la station. Six secteurs, 45 minutes d'oxygène.", logo: (fin.image || ''), meta, steps, fin, norm, duree: DUREE, penaltyHint: PENALITE_INDICE, penaltyErr: PENALITE_ERREUR };
+module.exports = { id: 'icare', v2: true, client: 'v2', pack: 'v2', titre: 'La station Icare', emoji: '🤖', accroche: "An 2150 : une IA défaillante a verrouillé la station. Six secteurs, 45 minutes d'oxygène.", logo: (fin.image || ''), meta, steps, fin, norm, duree: DUREE, penaltyHint: PENALITE_INDICE, penaltyErr: PENALITE_ERREUR };

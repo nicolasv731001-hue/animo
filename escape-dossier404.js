@@ -63,4 +63,4 @@ const fin = {
 const norm = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 steps.forEach((st) => { st.ok = (r) => st.reponses.map(norm).includes(r); });
 const DUREE = 3600e3, PENALITE_INDICE = 120e3, PENALITE_ERREUR = 300e3;
-module.exports = { id: 'dossier404', v2: true, client: 'v2', titre: 'Le Dossier 404', emoji: '🕵️', accroche: 'Un détective a disparu. Fouillez son bureau, ouvrez ses cadenas et désignez le coupable (60 minutes).', logo: (fin.image || ''), meta, steps, fin, norm, duree: DUREE, penaltyHint: PENALITE_INDICE, penaltyErr: PENALITE_ERREUR };
+module.exports = { id: 'dossier404', v2: true, client: 'v2', pack: 'v2', titre: 'Le Dossier 404', emoji: '🕵️', accroche: 'Un détective a disparu. Fouillez son bureau, ouvrez ses cadenas et désignez le coupable (60 minutes).', logo: (fin.image || ''), meta, steps, fin, norm, duree: DUREE, penaltyHint: PENALITE_INDICE, penaltyErr: PENALITE_ERREUR };
