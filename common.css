@@ -326,3 +326,4 @@ html.htablet .hostpage button,html.htablet .hostpage select,html.htablet .hostpa
 .phone-body .msgov.sz1{font-size:1em}.phone-body .msgov.sz2{font-size:1.4em}.phone-body .msgov.sz3{font-size:1.9em}.phone-body .msgov.sz4{font-size:2.4em}
 .overlay{padding:3vh 3vw}.overlay.p-tl,.overlay.p-tc,.overlay.p-tr{align-items:start}.overlay.p-ml,.overlay.p-mc,.overlay.p-mr{align-items:center}.overlay.p-bl,.overlay.p-bc,.overlay.p-br{align-items:end}
 .overlay.p-tl,.overlay.p-ml,.overlay.p-bl{justify-items:start}.overlay.p-tc,.overlay.p-mc,.overlay.p-bc{justify-items:center}.overlay.p-tr,.overlay.p-mr,.overlay.p-br{justify-items:end}
+.pi{flex-wrap:wrap}.pi>.t{flex:1 1 12em;min-width:10em}

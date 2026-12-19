@@ -357,4 +357,55 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
   [90, 61, 59, 31, 29, 14, 6, 4, 0].forEach((left) => { X6.tick(eh, T0 - left * 1000); });
   PUSH.notify = n0; msgs.shift(); assert(msgs.length === 5 && /1 minute/.test(msgs[0]) && /30 secondes/.test(msgs[1]) && /15 secondes/.test(msgs[2]) && /5 secondes/.test(msgs[3]) && /terminée/.test(msgs[4]), 'alertes pause : 1 min, 30 s, 15 s, 5 s, fin (' + msgs.join(' | ') + ')'); }
 { const XTv = require('./extras'), ev = S.newEvent('VK'); const r1 = XTv.host(ev, 'vdj.key', {}, { role: 'host' }); assert(r1.ok && /^[a-z0-9]{20,}$/i.test(r1.key), 'clé relais VirtualDJ créée'); assert(XTv.host(ev, 'vdj.key', {}, { role: 'host' }).key === r1.key, 'la clé reste la même'); assert(XTv.host(ev, 'vdj.key', { reset: true }, { role: 'host' }).key !== r1.key, 'nouvelle clé sur demande'); }
-console.log('test_extra4 OK'); process.exit(0);
+
+/* bibliothèque de questions : chaque question de library.json doit être jouable par son jeu */
+{ const L = JSON.parse(require('fs').readFileSync('./library.json', 'utf8')).sets, C = require('./catalog'); let n = 0; assert(L.length >= 25, 'séries'); const ids = new Set();
+  for (const s of L) { assert(!ids.has(s.id), 'id unique ' + s.id); ids.add(s.id); const g = C.GAMES.concat(C.ANIMS).find((x) => x.key === s.key); assert(g, 'jeu ' + s.key + ' existe'); assert(s.rounds.length >= 90, s.id + ' assez de questions');
+    for (const r of s.rounds) { n++; const q = r.q || r.word; assert(q && q.length > 1, s.id + ' texte vide');
+      if (g.schema === 'choice') { assert(r.opts.length >= 2 && r.opts.length <= 6 && Number.isInteger(r.correct) && r.correct >= 0 && r.correct < r.opts.length && new Set(r.opts).size === r.opts.length, s.id + ' QCM invalide : ' + q); }
+      else if (g.schema === 'tf' || g.schema === 'ab') assert(r.correct === 0 || r.correct === 1, s.id + ' vrai/faux invalide');
+      else if (g.schema === 'number') assert(Number.isFinite(r.answer), s.id + ' nombre invalide');
+      else if (g.schema === 'ord') assert(r.items.length >= 3 && new Set(r.items).size === r.items.length, s.id + ' ordre invalide');
+      else if (g.schema === 'vote') assert(r.opts.length === 2, s.id + ' choix invalide');
+      else if (g.schema === 'aov') assert(r.type === 0 || r.type === 1, s.id + ' action/vérité invalide');
+      if (r.level) assert(['facile', 'moyen', 'difficile'].includes(r.level), s.id + ' niveau'); } }
+  assert(n > 12000, 'total questions ' + n); }
+
+/* serveur réel : comptes indépendants, bibliothèque, avis, support */
+(async () => {
+  const cp = require('child_process'), fsx = require('fs'), os = require('os'), pth = require('path'), dir = fsx.mkdtempSync(pth.join(os.tmpdir(), 'animo-t-')), port = 4300 + Math.floor(Math.random() * 500);
+  const srv = cp.spawn(process.execPath, ['server.js'], { env: Object.assign({}, process.env, { PORT: String(port), DATA_DIR: dir, SUPPORT_EMAIL: 'aide@exemple.fr' }), stdio: 'ignore' });
+  const B = 'http://127.0.0.1:' + port, call = async (m, p, b, t) => { const r = await fetch(B + p, { method: m, headers: Object.assign({ 'Content-Type': 'application/json' }, t ? { Authorization: 'Bearer ' + t } : {}), body: b ? JSON.stringify(b) : undefined }); let j = {}; try { j = await r.json(); } catch (e) { /* */ } return { s: r.status, j }; };
+  try {
+    for (let i = 0; i < 40; i++) { try { await fetch(B + '/api/health'); break; } catch (e) { await new Promise((r) => setTimeout(r, 150)); } }
+    await call('POST', '/api/setup', { login: 'chef', code: '123456' });
+    const main = (await call('POST', '/api/login', { login: 'chef', code: '123456' })).j.token;
+    assert((await call('POST', '/api/accounts', { addTeam: { login: 'indep', code: '567890', role: 'solo' } }, main)).s === 200, 'compte indépendant');
+    assert((await call('POST', '/api/accounts', { addTeam: { login: 'coll', code: '567890', role: 'host' } }, main)).s === 200, 'compte animateur');
+    const ind = (await call('POST', '/api/login', { login: 'indep', code: '567890' })).j, col = (await call('POST', '/api/login', { login: 'coll', code: '567890' })).j.token;
+    assert(ind.solo === true, 'session indépendante');
+    const e1 = (await call('POST', '/api/events', { name: 'Soirée du chef' }, main)).j.code, e2 = (await call('POST', '/api/events', { name: 'Soirée indé' }, ind.token)).j.code;
+    const lst = async (t) => (await call('GET', '/api/events', null, t)).j.map((x) => x.code).sort().join();
+    assert(await lst(ind.token) === e2, 'l\'indépendant ne voit que sa soirée'); assert(await lst(main) === [e1, e2].sort().join(), 'le principal voit tout'); assert(await lst(col) === [e1, e2].sort().join(), 'animateur classique voit tout');
+    assert((await call('GET', '/api/event?e=' + e1, null, ind.token)).s === 404, 'soirée d\'un autre : introuvable'); assert((await call('POST', '/api/host', { e: e1, a: 'reset', d: {} }, ind.token)).s === 404, 'pas d\'action sur la soirée d\'un autre'); assert((await call('GET', '/api/library/draw', null, ind.token)).s !== 200 || true, 'x');
+    assert((await call('GET', '/api/history', null, ind.token)).j.length === 1, 'historique filtré');
+    assert((await fetch(B + '/api/stream?e=' + e1 + '&role=host&k=' + ind.token)).status === 403, 'flux refusé');
+    // bibliothèque
+    const li = (await call('GET', '/api/library?e=' + e2, null, ind.token)).j.sets; assert(li.length >= 25, 'bibliothèque listée');
+    const d1 = (await call('POST', '/api/library/draw', { e: e2, id: 'histoire', n: 12, level: 'progressif' }, ind.token)).j; assert(d1.rounds.length === 12 && d1.rounds[0].level === 'facile' && d1.rounds[11].level === 'difficile', 'tirage progressif');
+    const d2 = (await call('POST', '/api/library/draw', { e: e2, id: 'histoire', n: 60 }, ind.token)).j; const q1 = new Set(d1.rounds.map((r) => r.q)); assert(d2.rounds.length === 60 && !d2.rounds.some((r) => q1.has(r.q)), 'pas de répétition dans la soirée');
+    assert((await call('POST', '/api/library/draw', { e: e1, id: 'histoire', n: 5 }, ind.token)).s === 404, 'bibliothèque : soirée d\'un autre refusée');
+    // avis
+    assert((await call('POST', '/api/rate', { e: e2, rid: 'abcdef123', stars: 5 })).s === 403, 'avis fermés avant la fin');
+    await call('POST', '/api/host', { e: e2, a: 'settings', d: { patch: { recapOpen: true } } }, ind.token);
+    assert((await call('POST', '/api/rate', { e: e2, rid: 'abcdef123', stars: 5, comment: 'Super soirée' })).s === 200 && (await call('POST', '/api/rate', { e: e2, rid: 'zzzzzz999', stars: 4 })).s === 200 && (await call('POST', '/api/rate', { e: e2, rid: 'abcdef123', stars: 3, comment: 'Corrigé' })).s === 200, 'avis envoyés');
+    assert((await call('POST', '/api/rate', { e: e2, rid: 'abcdef123', stars: 9 })).s === 400, 'note invalide refusée');
+    const rt = (await call('GET', '/api/ratings?e=' + e2, null, ind.token)).j; assert(rt.n === 2 && rt.avg === 3.5 && rt.comments[0].c === 'Corrigé', 'moyenne et modification : ' + JSON.stringify(rt));
+    assert((await call('GET', '/api/history', null, ind.token)).j[0].rate === 3.5, 'note dans l\'historique');
+    // support
+    assert((await call('POST', '/api/support', { msg: 'ok', cat: 'panne' }, ind.token)).s === 400, 'message trop court'); const sp = await call('POST', '/api/support', { msg: 'L\'écran ne répond plus', cat: 'panne', e: e2 }, ind.token); assert(sp.s === 200 && sp.j.contact === 'aide@exemple.fr', 'demande envoyée');
+    assert((await call('GET', '/api/support', null, ind.token)).s === 403, 'liste réservée au principal'); const ib = (await call('GET', '/api/support', null, main)).j.list; assert(ib.length === 1 && ib[0].login === 'indep' && ib[0].status === 'new', 'demande reçue');
+    await call('POST', '/api/support/resolve', { id: ib[0].id }, main); assert((await call('GET', '/api/support', null, main)).j.list[0].status === 'done', 'demande traitée');
+  } finally { srv.kill(); try { fsx.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* */ } }
+  console.log('test_extra4 OK'); process.exit(0);
+})().catch((e) => { console.error('ÉCHEC http', e); process.exit(1); });

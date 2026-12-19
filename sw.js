@@ -1,28 +1,18 @@
-/* Tournoi Pro — service worker : coquille hors ligne + notifications push */
-const C = 'tp-shell-v3';
-self.addEventListener('install', () => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  const r = e.request, u = new URL(r.url);
-  if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/panneau')) return; // le panneau (temps réel) gère son propre réseau
-  e.respondWith(fetch(r).then((res) => { if (res.ok) { const cp = res.clone(); caches.open(C).then((c) => c.put(r, cp)); } return res; }).catch(() => caches.match(r, { ignoreSearch: true })));
-});
+/* Service worker Animo : reçoit les notifications même téléphone verrouillé / appli fermée. */
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', (e) => {
-  e.waitUntil((async () => {
-    let m = { title: 'Tournoi', body: 'Nouveau résultat', url: '/' };
-    try {
-      const sub = await self.registration.pushManager.getSubscription();
-      if (sub) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sub.endpoint));
-        const h = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-        const r = await fetch('/api/push/pending?e=' + h, { cache: 'no-store' }); m = await r.json();
-      }
-    } catch (er) { /* */ }
-    await self.registration.showNotification(m.title, { body: m.body, icon: '/icon/192.png', badge: '/icon/192.png', data: { url: m.url }, tag: 'tp-live', renotify: true, vibrate: [200, 100, 200] });
-  })());
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Animo', body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Animo', { body: d.body || '', icon: '/icon.svg', badge: '/icon.svg', tag: d.tag || 'animo', renotify: true, vibrate: [200, 100, 200], data: { url: d.url || '/' } }));
 });
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/';
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => { for (const c of l) if (c.url.includes(url) && 'focus' in c) return c.focus(); return self.clients.openWindow(url); }));
+  e.notification.close(); const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { for (const c of cs) { if ('focus' in c) return c.focus(); } return self.clients.openWindow(url); }));
+});
+
+/* mode hors-ligne de la page buvette : on garde la page et ses scripts en cache */
+const BAR_CACHE = 'animo-bar-v1', BAR_FILES = ['/bar.html', '/common.js', '/common.css', '/catalog.js', '/qr.js', '/icon.svg', '/manifest.webmanifest'];
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin || !BAR_FILES.includes(u.pathname)) return;
+  e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(BAR_CACHE).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });

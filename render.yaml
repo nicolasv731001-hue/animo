@@ -1,21 +1,21 @@
 services:
   - type: web
-    name: tournoi-pro
+    name: animo
     runtime: node
     plan: free
-    buildCommand: echo "rien à installer"
+    buildCommand: ""
     startCommand: node server.js
-    healthCheckPath: /api/health
+    healthCheckPath: /
     envVars:
-      - key: PANNEAU_KEY
-        sync: false       # clé secrète du lien de la console du panneau : /panneau/admin/<clé> (8 à 64 caractères : lettres, chiffres, - _)
-      - key: PANNEAU_AIDE_KEY
-        sync: false       # facultatif : clé du lien du 2e animateur : /panneau/aide/<clé>
-      - key: GITHUB_TOKEN
-        sync: false       # sauvegarde + comptes du quiz : jeton GitHub (Contents : Read and write)
-      - key: DATA_REPO
-        sync: false       # dépôt PRIVÉ de données, ex. pseudo/donnees-evenements
-      - key: ADMIN_CODE
-        sync: false       # quiz : code admin (12 caractères minimum)
-      - key: SIGNUP_CODE
-        sync: false       # loto : code exigé pour créer un compte animateur (facultatif)
+      - key: HOST_LOGIN
+        sync: false
+      - key: HOST_CODE
+        sync: false
+      - key: COHOST_LOGIN
+        sync: false
+      - key: COHOST_CODE
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      - key: DATA_DIR
+        value: /data

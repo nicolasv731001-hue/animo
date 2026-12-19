@@ -48,7 +48,7 @@
   /* ---------- liste des soirées ---------- */
   async function showEvents() {
     if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('disco'); const list = await A.api('/api/events');
-    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : ''));
+    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), btn('🆘 Aide', help, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : el('span', 'row', [btn('🆘 Aide', help, 'ghost sm')])));
     if (ME.role === 'host') { const n = el('div', 'card'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)'), th = select('nth', C.THEMES.map((t) => [t.id, t.emoji + ' ' + t.name]));
       let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
       const tp = select('ntp', [['', '✨ Soirée vide']].concat(tpls.map((t) => [t.id, t.emoji + ' ' + t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' });
@@ -62,14 +62,44 @@
       c.append(r); g.appendChild(c); });
     if (!list.length) g.appendChild(el('div', 'muted', 'Aucune soirée pour le moment.')); app.appendChild(g);
   }
+
+  async function ratingsBox(r) {
+    const d = await A.api('/api/ratings?e=' + r.code);
+    modal('⭐ Avis — ' + r.name, (box) => {
+      box.append(el('p', null, 'Note moyenne : ' + String(d.avg).replace('.', ',') + ' / 5 sur ' + d.n + ' avis'));
+      d.dist.forEach((n, i) => { const w = d.n ? Math.round(n / d.n * 100) : 0, row2 = el('div', 'row'); row2.append(el('span', null, (i + 1) + ' ★'), (() => { const b = el('div'); b.style.cssText = 'flex:1;height:.6em;border-radius:1em;background:linear-gradient(90deg,#facc15 ' + w + '%,var(--line) ' + w + '%)'; return b; })(), el('span', 'small muted', String(n))); box.appendChild(row2); });
+      if (d.comments.length) box.appendChild(el('h3', null, 'Commentaires')); d.comments.forEach((c) => box.appendChild(el('div', 'gbi', '« ' + c.c + ' » — ' + c.s + ' ★')));
+    });
+  }
+  async function help() {
+    const sup = ME.support || '';
+    modal('🆘 Aide et contact', (box, close) => {
+      box.append(el('h3', null, 'Un souci pendant une soirée ?'), el('ul', 'small', [
+        el('li', null, 'Un téléphone ne se connecte plus : il suffit de rescanner le QR code, le joueur retrouve son score.'),
+        el('li', null, 'L\'écran géant est figé : recharge la page (F5), la soirée continue.'),
+        el('li', null, 'Un invité indésirable : carte « Joueurs » → exclure (puis 🗑 pour l\'effacer de la liste).'),
+        el('li', null, 'Avant une grosse soirée : fais une répétition avec des joueurs fictifs (onglet Avant).')]));
+      const cat = select('hc', [['panne', '🔴 Panne / bug'], ['question', '❓ Question'], ['idee', '💡 Idée / amélioration'], ['facturation', '🧾 Facturation']]), msg = el('textarea'); msg.rows = 4; msg.placeholder = 'Décris ce qui se passe (que faisais-tu ? que voyais-tu ?)';
+      box.append(el('h3', null, 'Écrire au support'), field('Sujet', cat), msg, btn('📨 Envoyer', async () => { try { const e = (location.search.match(/e=([A-Z0-9]+)/) || [])[1] || ''; await A.api('/api/support', { msg: msg.value, cat: cat.value, e }); A.toast('Message envoyé, merci !'); close(); } catch (x) { A.toast(x.message || 'Erreur'); } }));
+      if (sup) box.append(el('p', 'small muted', 'Tu peux aussi écrire à : ' + sup));
+      if (ME.main) box.append(el('hr'), btn('📥 Demandes reçues', () => { close(); inbox(); }, 'ghost'));
+    });
+  }
+  async function inbox() {
+    const d = await A.api('/api/support');
+    modal('📥 Demandes reçues (' + d.list.filter((x) => x.status !== 'done').length + ' à traiter)', (box, close) => {
+      if (!d.list.length) box.append(el('p', 'muted', 'Aucune demande.'));
+      d.list.forEach((x) => { const c = el('div', 'gbi'); c.append(el('div', 'small muted', new Date(x.t).toLocaleString('fr-FR') + ' · ' + x.login + (x.e ? ' · soirée ' + x.e : '') + ' · ' + x.cat + (x.status === 'done' ? ' · ✅ traité' : '')), el('div', null, x.msg), el('div', 'small muted', x.ua + ' · serveur ' + x.up + ' s · ' + x.rss + ' Mo'), btn(x.status === 'done' ? '↩ Rouvrir' : '✅ Marquer traité', async () => { await A.api('/api/support/resolve', { id: x.id }); close(); inbox(); }, 'ghost sm')); box.appendChild(c); });
+    });
+  }
   async function history() {
     const rows = await A.api('/api/history');
     modal('📊 Historique des soirées', (box) => {
       if (!rows.length) { box.append(el('p', 'muted', 'Aucune soirée terminée ou jouée pour le moment.')); return; }
       const mx = (k) => Math.max(1, ...rows.map((r) => r[k] || 0)), bar = (v, m, c) => { const d = el('div'); d.style.cssText = 'height:.55em;border-radius:1em;background:linear-gradient(90deg,' + c + ' ' + Math.round(v / m * 100) + '%,var(--line) ' + Math.round(v / m * 100) + '%)'; return d; };
-      const tb = el('table'); tb.style.cssText = 'width:100%;border-collapse:collapse'; tb.appendChild(el('tr', null, ['Soirée', 'Date', 'Joueurs', 'Jeux', 'Participation', 'Meilleur score', 'Durée'].map((x) => { const t = el('th', null, x); t.style.textAlign = 'left'; t.style.fontSize = '.8em'; return t; })));
+      const tb = el('table'); tb.style.cssText = 'width:100%;border-collapse:collapse'; tb.appendChild(el('tr', null, ['Soirée', 'Date', 'Joueurs', 'Jeux', 'Participation', 'Meilleur score', 'Durée', 'Avis'].map((x) => { const t = el('th', null, x); t.style.textAlign = 'left'; t.style.fontSize = '.8em'; return t; })));
       rows.forEach((r) => { const tr = el('tr'); const c = (kids) => { const td = el('td'); td.style.padding = '.35em .4em'; td.append(...[].concat(kids)); return td; };
-        const a = el('a', null, r.name); a.href = '/host.html?e=' + r.code; tr.append(c(a), c(new Date(r.created).toLocaleDateString('fr-FR')), c([r.players + '', bar(r.players, mx('players'), 'var(--ac)')]), c(r.games + ''), c([r.avgPart + '%', bar(r.avgPart, 100, '#22c55e')]), c(r.top ? r.top + ' (' + r.topScore + ')' : '—'), c(r.mins ? r.mins + ' min' : '—')); tb.appendChild(tr); });
+        const a = el('a', null, r.name); a.href = '/host.html?e=' + r.code; tr.append(c(a), c(new Date(r.created).toLocaleDateString('fr-FR')), c([r.players + '', bar(r.players, mx('players'), 'var(--ac)')]), c(r.games + ''), c([r.avgPart + '%', bar(r.avgPart, 100, '#22c55e')]), c(r.top ? r.top + ' (' + r.topScore + ')' : '—'), c(r.mins ? r.mins + ' min' : '—'), c(r.rateN ? (() => { const b2 = btn('⭐ ' + String(r.rate).replace('.', ',') + ' (' + r.rateN + ')', () => ratingsBox(r), 'ghost sm'); return b2; })() : '—')); tb.appendChild(tr); });
       box.append(tb, el('p', 'small muted', 'Participation = part des joueurs connectés qui ont joué, en moyenne sur les jeux.'));
     });
   }
@@ -77,12 +107,12 @@
     const a = await A.api('/api/accounts');
     modal('👥 Comptes', (box, close) => {
       box.append(el('h3', null, 'Co-animateur'), el('p', 'muted small', 'Peut lancer les jeux, attribuer des points, envoyer messages/sons/images, gérer tournois et tableaux de marque. Ne peut pas modifier le programme, les réglages, les codes ni supprimer.'));
-      const l = input('cl', 'Identifiant co-animateur', { v: a.cohost || '' }), c = input('cc', 'Nouveau code (4 caractères min.)', { type: 'password' });
+      const l = input('cl', 'Identifiant co-animateur', { v: a.cohost || '' }), c = input('cc', 'Nouveau code (6 caractères min.)', { type: 'password' });
       box.append(field('Identifiant', l), field('Code', c), btn('Enregistrer le co-animateur', async () => { await A.api('/api/accounts', { cohostLogin: l.value, cohostCode: c.value }); A.toast('Co-animateur enregistré'); close(); }));
       if (a.cohost) box.append(btn('Supprimer le co-animateur', async () => { await A.api('/api/accounts', { removeCohost: true }); close(); }, 'danger sm'));
       box.append(el('hr'), el('h3', null, 'Équipe d\'animation'), el('p', 'muted small', 'Crée un accès pour un collègue : « Animateur » = tous les droits sauf la gestion des accès (il peut préparer la soirée à l\'avance) ; « Co-animateur » = droits limités.'));
-      (a.team || []).forEach((t) => box.append(el('div', 'row', [el('span', 'grow', '👤 ' + t.login + ' — ' + (t.role === 'host' ? 'Animateur' : 'Co-animateur')), btn('Supprimer', async () => { if (confirm('Supprimer l\'accès de ' + t.login + ' ?')) { await A.api('/api/accounts', { delTeam: t.id }); close(); accounts(); } }, 'danger sm')])));
-      const tl = input('tl', 'Identifiant du collègue'), tc = input('tc', 'Code (4 caractères min.)', { type: 'password' }), tr = select('tr', [['host', 'Animateur (prépare + anime)'], ['cohost', 'Co-animateur (limité)']]);
+      (a.team || []).forEach((t) => box.append(el('div', 'row', [el('span', 'grow', '👤 ' + t.login + ' — ' + (t.role === 'host' ? (t.solo ? 'Animateur indépendant (ne voit que ses soirées)' : 'Animateur') : 'Co-animateur')), btn('Supprimer', async () => { if (confirm('Supprimer l\'accès de ' + t.login + ' ?')) { await A.api('/api/accounts', { delTeam: t.id }); close(); accounts(); } }, 'danger sm')])));
+      const tl = input('tl', 'Identifiant du collègue'), tc = input('tc', 'Code (6 caractères min.)', { type: 'password' }), tr = select('tr', [['host', 'Animateur (prépare + anime, voit toutes les soirées)'], ['solo', 'Animateur indépendant (ne voit que ses propres soirées)'], ['cohost', 'Co-animateur (limité)']]);
       box.append(field('Identifiant', tl), field('Code', tc), field('Rôle', tr), btn('➕ Créer l\'accès', async () => { try { await A.api('/api/accounts', { addTeam: { login: tl.value, code: tc.value, role: tr.value } }); A.toast('Accès créé'); D.tl = D.tc = ''; close(); accounts(); } catch (e) { A.toast(e.message || 'Erreur'); } }));
       if (!a.env) { const n = input('nc', 'Nouveau code animateur', { type: 'password' }); box.append(el('hr'), field('Changer mon code', n), btn('Changer', async () => { await A.api('/api/accounts', { newCode: n.value }); A.toast('Code modifié'); close(); }, 'ghost')); }
     });
