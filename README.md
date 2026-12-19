@@ -488,4 +488,5 @@ Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi
 ## ☑ Banques : tu en mets autant que tu veux, tu coches, seul le coché est joué
 - **Questions / manches de tous les jeux** (quiz, vrai/faux, ordre…) : une case par question, compteur « N cochées sur M », recherche, « Tout cocher / décocher », « Cocher les résultats » de la recherche, « 🎲 N au hasard », « Supprimer les décochées ». Jusqu'à 2000 par jeu. Tout décoché = toutes sont jouées (jamais de jeu vide).
 - **Listes de réglages** (missions secrètes, cases de la roue, lots de la tombola/enchères, mots, catégories) : même panneau, avec zone « coller des centaines de lignes ». Présent aussi dans la fenêtre « 🚀 Lancer maintenant » des Animations rapides.
+- **Import Excel / CSV / TXT** dans chaque banque (bouton « 📥 Importer un fichier », 1re colonne = un élément, case « 1re ligne = titres »). Pour les questions complètes (réponses, bonne réponse…), utilise « Importer un fichier Excel ou CSV » de l éditeur (modèle téléchargeable).
 - Test : `node test_bank.js`.

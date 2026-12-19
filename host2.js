@@ -72,7 +72,9 @@
       if (!m.length) list.appendChild(el('div', 'small muted', items.length ? 'Aucun résultat.' : 'La liste est vide : ajoute des éléments ci-dessous.'));
       box.appendChild(list);
       const ad = el('textarea'); ad.rows = 3; ad.placeholder = 'Ajouter : colle ici tes lignes (une par ligne, tu peux en coller des centaines)…';
-      box.append(ad, row(btn('➕ Ajouter à la liste', () => { const have = new Set(items.map((x) => x.t.toLowerCase())); let n = 0; ad.value.split('\n').map((x) => x.trim()).filter(Boolean).forEach((t) => { if (!have.has(t.toLowerCase())) { items.push({ t, on: true }); have.add(t.toLowerCase()); n++; } }); ad.value = ''; onChange(items); draw(); A.toast(n + ' élément(s) ajouté(s)'); }, 'ok sm')));
+      const fi = el('input'); fi.type = 'file'; fi.accept = '.csv,.txt,.xlsx,text/csv'; fi.hidden = true; const hd = el('input'); hd.type = 'checkbox';
+      fi.onchange = async () => { const fl = fi.files[0]; if (!fl) return; try { const rows = /\.xlsx$/i.test(fl.name) ? await readXlsx(fl) : parseCSV(await fl.text()); const lines = rows.slice(hd.checked ? 1 : 0).map((r) => (Array.isArray(r) ? r.map((c) => String(c == null ? '' : c).trim()).find(Boolean) : String(r)) || '').filter(Boolean); ad.value = lines.join('\n'); A.toast(lines.length + ' ligne(s) lues : vérifie puis clique « Ajouter »'); } catch (e) { A.toast('Lecture impossible : ' + e.message); } fi.value = ''; };
+      box.append(ad, row(btn('📥 Importer un fichier Excel / CSV', () => fi.click(), 'ghost sm'), el('label', 'small', [hd, ' 1re ligne = titres (ignorée)']), el('span', 'small muted', '1re colonne = un élément')), fi, row(btn('➕ Ajouter à la liste', () => { const have = new Set(items.map((x) => x.t.toLowerCase())); let n = 0; ad.value.split('\n').map((x) => x.trim()).filter(Boolean).forEach((t) => { if (!have.has(t.toLowerCase())) { items.push({ t, on: true }); have.add(t.toLowerCase()); n++; } }); ad.value = ''; onChange(items); draw(); A.toast(n + ' élément(s) ajouté(s)'); }, 'ok sm')));
     };
     draw(); return box;
   }
