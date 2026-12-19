@@ -492,3 +492,6 @@ Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi
 - Test : `node test_bank.js`.
 - **Un texte unique (Défi du jour, message de pause, thème photo…)** : même banque mais « un seul coché à la fois » (le coché est celui envoyé).
 - **Préparer sans lancer** : dans « Animations rapides » (missions, roue, tombola…), « 💾 Enregistrer pour plus tard » garde tes listes importées et tes cases cochées **dans la soirée** (côté serveur, retrouvées sur tout appareil). Le soir J : ouvre le bouton, ajuste les cases, « 🚀 Lancer maintenant ». « Effacer la préparation » remet à zéro.
+
+## 🛠 Ajustements proposés (Prévision de la soirée)
+Sous la prévision, des propositions applicables en un clic : ajouter des pauses (plus de 75 min sans pause), commencer par un jeu qui met l'ambiance, finir sur un temps fort, casser 3 jeux calmes d'affilée, mettre de côté les jeux les plus calmes si le programme dépasse la durée prévue. « Tout appliquer » ou un par un ; annulable avec « Annuler ».

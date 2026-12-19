@@ -21,4 +21,14 @@ assert(n === 10, 'le moteur reçoit seulement les 10 cochées (reçu ' + n + ')'
   assert(!ev.live.cur, 'enregistrer ne lance rien');
   S.hostAction(ev, 'prepClear', { key: 'mission' }, { role: 'host' }); assert(!ev.prep.mission, 'préparation effacée');
 }
+{
+  const X2 = require('./extras2'), ev2 = S.newEvent({ login: 't3', role: 'host' }, {}); ev2.settings.duration = 120;
+  const ks = ['quizsport', 'quiz', 'quizcine', 'quizgeo', 'bombe', 'tapotage', 'quizanimaux', 'quizhistoire', 'quizscience', 'quizgourmand'];
+  ev2.program = ks.map((k) => { const i = S.mkItem('game', k); i.mins = 20; return i; });
+  const adj = X2.adjustments(ev2, S.mkItem); assert(adj.length >= 2, 'des ajustements sont proposés (reçu ' + adj.length + ')');
+  assert(adj.some((a) => a.key === 'pause') && adj.some((a) => a.key === 'long'), 'pauses + programme trop long');
+  const n0 = ev2.program.length, r = S.hostAction(ev2, 'adjust', { key: 'pause' }, { role: 'host' }); assert(r.ok && ev2.program.length > n0 && ev2.program.some((x) => x.key === 'break'), 'pause insérée');
+  const r2 = S.hostAction(ev2, 'adjust', { all: true }, { role: 'host' }); assert(r2.ok, 'tout appliquer');
+  assert(!X2.adjustments(ev2, S.mkItem).some((a) => a.key === 'long'), 'plus trop long après ajustement');
+}
 console.log('test_bank OK'); process.exit(0);

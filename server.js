@@ -264,7 +264,7 @@ function snapFor(ev, cl) {
       kicked: Object.values(ev.players).filter((p) => p.kicked && !p.forgot).map((p) => ({ id: p.id, name: p.name, av: p.av })),
       players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', band: p.band || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, emoji: (x.cfg && x.cfg.emoji) || '', title: x.title, alertMin: x.cfg && x.cfg.alertMin != null ? +x.cfg.alertMin : undefined, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
-      goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), forecast: X2.forecast(ev), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
+      goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), forecast: (() => { const f = X2.forecast(ev); if (f) f.adj = X2.adjustments(ev, mkItem).map((a) => ({ key: a.key, text: a.text })); return f; })(), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
     };
     try { const st0 = cur && cur.st; let f = []; if (st0) { if (st0.pair) f = st0.pair.slice(); else if (st0.duel && st0.duel.p) f = st0.duel.p.slice(); else if (st0.drawer) f = [st0.drawer]; else if (st0.turn) f = [st0.turn]; } s.host.focus = f.filter((id) => ev.players[id]).slice(0, 3); } catch (e) { s.host.focus = []; }
     try { s.host.pview = cur ? ENG[cur.mode].view(ev, cur.st, 'player', null) : lobbyBlocks(ev, 'player', null); } catch (e) { s.host.pview = [{ t: 'wait', text: '…' }]; }
@@ -374,7 +374,7 @@ function hostAction(ev, a, d, sess) {
   if (!isHost && !COHOST_OK.has(a) && !/^(board|poll|rank)\./.test(a)) return { err: 'Droit insuffisant (animateur uniquement)' };
   d = d || {};
   if (a === 'undo') { const r = X6.undo(ev); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (['launch', 'launchAdhoc', 'stop', 'next', 'score', 'teamScore', 'kick', 'unkick'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'score' || a === 'teamScore' ? 'points' : a);
+  if (['launch', 'launchAdhoc', 'adjust', 'stop', 'next', 'score', 'teamScore', 'kick', 'unkick'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'score' || a === 'teamScore' ? 'points' : a);
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(happy|pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr|rescue)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -387,6 +387,7 @@ function hostAction(ev, a, d, sess) {
   if (/^(tour|board|poll|rank)\./.test(a)) { const r = SP.host(ev, a, d); if (r.err) return r; if (a === 'tour.create') { AC.gen(ev); AC.applySquads(ev, d.squads); } dirty(ev); saveLater(); return r; }
   switch (a) {
     case 'launch': { const it = ev.program.find((x) => x.id === d.id); if (!it || !startCur(ev, it)) return { err: 'Jeu introuvable' }; break; }
+    case 'adjust': { const keys = d.all ? ['pause', 'start', 'end', 'calm', 'long'] : [String(d.key)]; let n = 0; keys.forEach((k) => { const a = X2.adjustments(ev, mkItem).find((x) => x.key === k); if (a) { ev.program = a.prog; n++; } }); if (!n) return { err: 'Plus rien à ajuster' }; saveLater(); return { ok: true, n }; }
     case 'prepSave': { const def = d.kind === 'anim' ? ANIM[d.key] : GAME[d.key]; if (!def) return { err: 'Jeu inconnu' }; ev.prep = ev.prep || {}; const c = prepClean(def, d.cfg, d.bank); if (Object.keys(ev.prep).length >= 80 && !ev.prep[d.key]) return { err: 'Trop de préparations' }; ev.prep[d.key] = { kind: d.kind === 'anim' ? 'anim' : 'game', cfg: c.cfg, bank: c.bank, t: now() }; saveLater(); return { ok: true }; }
     case 'prepClear': { if (ev.prep) delete ev.prep[String(d.key)]; saveLater(); return { ok: true }; }
     case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
