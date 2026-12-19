@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Fiche de route</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;background:#fff;max-width:900px;margin:0 auto;padding:18px;font-size:16px;line-height:1.4}
+header{display:flex;align-items:center;gap:14px;border-bottom:5px solid var(--c1,#3b82f6);padding-bottom:10px;margin-bottom:14px}header img{height:56px}h1{font-size:1.8rem}h2{font-size:1.15rem;color:var(--c1,#3b82f6);margin:18px 0 6px;border-bottom:1px solid #ddd;padding-bottom:3px}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 8px;border-bottom:1px solid #e5e5e5;text-align:left;vertical-align:top}th{font-size:.85rem;color:#555}td.h{font-weight:800;white-space:nowrap}.m{color:#666;font-size:.9rem}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}.b{border:1px solid #ddd;border-radius:10px;padding:10px;break-inside:avoid}.b img{width:110px;float:right;margin-left:8px}.b b{display:block}.b a{word-break:break-all;font-size:.82rem}
+.urg{background:#fff4f4;border:2px solid #dc2626;border-radius:10px;padding:10px;white-space:pre-line}button{padding:10px 16px;border:0;border-radius:8px;background:#3b82f6;color:#fff;font-size:1rem;cursor:pointer;margin-bottom:12px}
+.sec{background:#fff8e1;border:1px dashed #d97706;padding:6px 10px;border-radius:8px;font-size:.85rem;margin-top:6px}
+@media print{button{display:none}body{padding:0}h2{break-after:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+<button onclick="window.print()">🖨 Imprimer</button>
+<div id="o">Chargement…</div>
+<script>
+const key=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');const esc=(s)=>String(s==null?'':s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const qr=(u)=>'/api/qr?t='+encodeURIComponent(u);
+const ROLES={animateur:'Animateur',moderateur:'Modérateur',son:'Régisseur son'};
+fetch('/soiree/api/fiche',{headers:{'X-Key':key}}).then((r)=>r.ok?r.json():Promise.reject(new Error('Clé invalide'))).then((d)=>{
+  document.documentElement.style.setProperty('--c1',d.theme.c1);document.title='Fiche de route — '+d.name;
+  if(d.theme.font)document.body.style.fontFamily=d.theme.font;
+  const O=location.origin,B=O+d.base,dt=d.info.date?new Date(d.info.date+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+  let h=`<header>${d.theme.logo?`<img src="${esc(d.theme.logo)}" alt="">`:''}<div><h1>${esc(d.name)}</h1><div class="m">Fiche de route${dt?' · '+esc(dt):''}${d.info.start?' · début '+esc(d.info.start):''}${d.info.guests?' · '+d.info.guests+' invités':''}</div></div></header>`;
+  h+='<h2>🗓️ Programme</h2>'+(d.items.length?'<table><tr><th>Heure</th><th>Activité</th><th>Durée</th><th>Salle / code</th></tr>'+d.items.map((a)=>`<tr><td class="h">${esc(a.at||'—')}</td><td>${esc(a.icon)} <b>${esc(a.title)}</b></td><td>${a.mins?a.mins+' min':'libre'}</td><td>${a.ref?esc(a.ref)+(a.label?' <span class="m">('+esc(a.label)+')</span>':''):['tournoi','quiz','loto'].includes(a.kind)?'<span class="m">à relier</span>':''}</td></tr>`).join('')+'</table>':'<p class="m">Programme vide.</p>');
+  const L=[['📺 Écran projeté (ouvrir en plein écran, double-clic)',B+'/ecran',1],['📱 Appli du public (QR à afficher)',B+'/',1],['📸 Envoi de photos',B+'/photo',1],['🎛️ Régie (secret)',B+'/regie/'+key,0],['🎮 Télécommande 2ᵉ animateur (secret)',d.aide?B+'/remote/'+d.aide:'',0]].filter((x)=>x[1]);
+  h+='<h2>🔗 Liens</h2><div class="g">'+L.map(([t,u,q])=>`<div class="b">${q?`<img src="${qr(u)}" alt="">`:''}<b>${t}</b><a href="${esc(u)}">${esc(u)}</a>${q?'':'<div class="sec">Lien secret : ne pas diffuser</div>'}</div>`).join('')+'</div>';
+  if(d.team.length)h+='<h2>👥 Équipe</h2><table><tr><th>Nom</th><th>Rôle</th><th>Lien personnel</th><th>Expire</th></tr>'+d.team.map((m)=>`<tr><td>${esc(m.name)}</td><td>${esc(ROLES[m.role]||m.role)}</td><td class="m" style="word-break:break-all">${esc(B+'/remote/'+m.key)}</td><td class="m">${new Date(m.until).toLocaleString('fr-FR')}</td></tr>`).join('')+'</table>';
+  if(d.sponsors.length)h+='<h2>🤝 Partenaires à citer</h2><p>'+d.sponsors.map(esc).join(' · ')+'</p>';
+  h+='<h2>🚨 Numéros d’urgence</h2><div class="urg">'+esc((d.info.contacts?d.info.contacts+'\n':'')+'Urgences (Europe) : 112\nSAMU : 15 · Police : 17 · Pompiers : 18\nPersonnes sourdes ou malentendantes : 114 (SMS)')+'</div>';
+  if(d.info.notes)h+='<h2>📝 Notes</h2><p style="white-space:pre-line">'+esc(d.info.notes)+'</p>';
+  h+='<h2>🔒 Rappel données personnelles</h2><p class="m">'+esc(d.rgpd)+'</p>';
+  document.getElementById('o').innerHTML=h;
+}).catch((e)=>{document.getElementById('o').textContent=e.message;});
+</script></body></html>

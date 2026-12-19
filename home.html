@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animo — mon événement</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎉</text></svg>">
+<link rel="stylesheet" href="/app.css">
+<style>
+  body { background: radial-gradient(1200px 600px at 80% -10%, #1d4ed844, transparent), radial-gradient(900px 500px at -10% 110%, #ef444422, transparent), var(--bg); }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 2em 1.2em 4em; }
+  h1 { text-align: center; font-size: clamp(2.2rem, 7vw, 4.2rem); font-weight: 800; text-transform: uppercase; background: linear-gradient(90deg, #fff, #93c5fd); -webkit-background-clip: text; background-clip: text; color: transparent; padding-top: .6em; }
+  .sub { text-align: center; color: var(--mut); font-size: 1.1rem; margin: .5em auto 2em; max-width: 38em; }
+  .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1em; }
+  a.tool { display: block; text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 1.3em; transition: transform .15s, border-color .15s; }
+  a.tool:hover { transform: translateY(-3px); border-color: var(--acc2); }
+  a.tool b { font-size: 2.4rem; display: block; margin-bottom: .1em; }
+  a.tool h2 { font-size: 1.5rem; margin-bottom: .25em; }
+  a.tool p { color: var(--mut); font-size: .95rem; }
+  a.tool small { display: block; margin-top: .8em; color: var(--acc2); font-weight: 600; }
+  .soon { opacity: .5; pointer-events: none; }
+  .org { margin-top: 2em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 1.2em; }
+  .org h3 { margin-bottom: .3em; }
+  .org p { color: var(--mut); margin-bottom: .8em; }
+  .org form { display: flex; gap: .6em; flex-wrap: wrap; }
+  .org input { flex: 1; min-width: 200px; padding: .7em .9em; border-radius: var(--rs); border: 1px solid var(--line); background: var(--bg2); }
+</style>
+</head>
+<body>
+<div class="wrap" style="max-width:560px;padding-top:12vh">
+  <h1>🎉 Animo</h1>
+  <p class="sub">Entrez votre code pour ouvrir la régie de votre événement.</p>
+  <div class="org">
+    <h3>🔑 Mon événement</h3>
+    <form id="f"><input id="k" type="password" placeholder="Votre code" autocomplete="current-password" autofocus><button class="btn pri" type="submit">Ouvrir →</button></form>
+    <p id="err" style="color:#f87171;margin:.7em 0 0;min-height:1.2em"></p>
+  </div>
+</div>
+<script>
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = document.getElementById('k').value.trim(), err = document.getElementById('err'); if (!code) return;
+  err.textContent = '';
+  try {
+    const r = await fetch('/soiree/api/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }), j = await r.json();
+    if (r.ok && j.url) location.href = j.url; else err.textContent = j.error || 'Code incorrect';
+  } catch (x) { err.textContent = 'Connexion impossible, réessayez.'; }
+});
+</script>
+</body>
+</html>

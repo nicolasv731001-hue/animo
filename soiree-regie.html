@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Régie de la soirée</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: #0a1020; color: #eef3ff; padding: 14px; }
+  .wrap { max-width: 1000px; margin: 0 auto; display: grid; gap: 14px; }
+  h1 { font-size: 1.7rem; } h2 { font-size: 1.15rem; margin-bottom: 10px; }
+  .card { background: #131d36; border: 1px solid #263556; border-radius: 14px; padding: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  input, select, button { font: inherit; color: inherit; background: #0f1830; border: 1px solid #263556; border-radius: 8px; padding: 8px 10px; }
+  input[type=color] { padding: 0; width: 44px; height: 38px; } input[type=number] { width: 80px; } input.w { flex: 1; min-width: 140px; }
+  button { cursor: pointer; } button.pri { background: #3b82f6; border-color: #3b82f6; font-weight: 700; } button.go { background: #16a34a; border-color: #16a34a; font-weight: 700; } button.bad { background: #7a1f1f; }
+  .big button { padding: 14px 20px; font-size: 1.05rem; }
+  .pl { display: grid; gap: 6px; } .it { display: flex; gap: 8px; align-items: center; background: #0f1830; border-radius: 10px; padding: 8px 10px; } .it.now { outline: 2px solid #22c55e; } .it .t { flex: 1; }
+  .mut { color: #8fa0c4; font-size: .88rem; } .ok { color: #22c55e; } a { color: #60a5fa; }
+  img.pv { height: 36px; background: #fff; border-radius: 6px; } .links a { display: inline-block; margin-right: 12px; }
+  .mod img { height: 54px; border-radius: 6px; } textarea { font: inherit; color: inherit; background: #0f1830; border: 1px solid #263556; border-radius: 8px; padding: 8px 10px; width: 100%; }
+  #sec { display: none; background: #78350f; border-radius: 12px; padding: 10px 14px; }
+  nav#tabs { display: flex; gap: 6px; flex-wrap: wrap; } nav#tabs button { flex: 1; min-width: 110px; padding: 11px 8px; font-weight: 700; border-radius: 10px; }
+  nav#tabs button.on { background: #3b82f6; border-color: #3b82f6; } #bd { background: #ef4444; border-radius: 10px; padding: 0 7px; font-size: .8rem; margin-left: 4px; display: none; }
+  .card[data-tab] { display: none; } body[data-t=direct] .card[data-tab=direct], body[data-t=prog] .card[data-tab=prog], body[data-t=look] .card[data-tab=look], body[data-t=outils] .card[data-tab=outils] { display: block; }
+  #bar { position: sticky; top: 0; z-index: 50; background: #0a1020ee; backdrop-filter: blur(6px); padding: 8px 0; border-bottom: 1px solid #263556; display: grid; gap: 6px; }
+  #bar .row { margin: 0; } #bar button { padding: 12px 16px; font-size: 1.05rem; } #bar .go { flex: 1; font-size: 1.2rem; }
+  .sps { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .spc { background: #0f1830; border: 1px solid #263556; border-radius: 12px; padding: 10px; display: grid; gap: 6px; } .spc.drop { outline: 2px dashed #3b82f6; }
+  .spc { min-width: 0; } .spc input { width: 100%; min-width: 0; }
+  .spl { height: 90px; border-radius: 8px; background: #fff3 repeating-conic-gradient(#ffffff14 0 25%, transparent 0 50%) 0 0/16px 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #8fa0c4; font-size: .85rem; text-align: center; }
+  .spl img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; } .chips button { padding: 8px 12px; border-radius: 20px; }
+  #toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #ef4444; padding: 8px 14px; border-radius: 10px; display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎛️ Régie de la soirée</h1>
+  <div id="bar"><div class="row"><span id="status2" class="mut" style="flex:1"></span></div>
+    <div class="row"><button onclick="act('prev')">◀</button><button class="go" onclick="act('next')">Suivant ▶</button><button onclick="act('skiptransition')" title="Passer la transition">⏭</button><button onclick="act('stop')" title="Écran d’accueil">⏹</button></div></div>
+  <nav id="tabs"><button data-t="direct" onclick="tab('direct')">🎬 Direct<span id="bd"></span></button><button data-t="prog" onclick="tab('prog')">📋 Programme</button><button data-t="look" onclick="tab('look')">🎨 Habillage</button><button data-t="outils" onclick="tab('outils')">⚙️ Outils</button></nav>
+  <div id="sec"><b>Copie locale trouvée</b> <span id="sect"></span> — le serveur n’a plus de programme (redémarrage ?). <button class="pri" onclick="restoreLocal()">Restaurer le programme</button></div>
+  <div class="card big" data-tab="prog">
+    <h2>Pilotage</h2>
+    <div class="row"><span id="status" class="mut"></span></div>
+    <div class="row"><button class="bad" onclick="if(confirm('Terminer la soirée et afficher le classement final ?'))act('finish')">🏁 Terminer</button></div>
+    <div class="row mut">Durée de la transition : <input type="number" id="ts" min="0" max="60" onchange="act('transsecs',{secs:this.value})"> s</div>
+  </div>
+
+  <div class="card" data-tab="prog"><h2>Programme</h2><div class="pl" id="pl"></div>
+    <div class="mut" style="margin-top:10px">Ajout rapide (la salle est reliée toute seule s’il n’y en a qu’une) :</div><div class="chips" id="qk"></div>
+    <div class="row" style="margin-top:10px"><select id="nk"><option value="tournoi">🏆 Tournoi</option><option value="panneau">📟 Panneau de marque</option><option value="quiz">🎯 Quiz</option><option value="loto">🎱 Loto</option><option value="sponsors">🤝 Sponsors</option><option value="classement">🥇 Classement</option><option value="pause">☕ Pause</option><option value="tombola">🎟️ Tombola</option><option value="photos">📸 Mur de photos</option><option value="tirage">🎁 Tirage au sort</option></select>
+      <select id="nr"></select><input class="w" id="nt" placeholder="Titre affiché (facultatif)"><input type="number" id="ns" min="0" max="600" placeholder="durée s" title="Durée en secondes (sponsors, pause, classement : enchaîne tout seul ; 0 = manuel)"><button class="pri" onclick="addAct()">+ Ajouter</button></div>
+    <div class="mut">Quiz et loto : sans choix, la salle ou la partie est créée et reliée toute seule ; le bouton « 🎛 Console » ouvre sa console d’animation sans identifiant. Durée : pour sponsors, pause et classement, l’écran passe tout seul à la suite.</div></div>
+
+  <div class="card" data-tab="look"><h2>Habillage commun</h2>
+    <div class="row"><input class="w" id="tn" placeholder="Nom de l’événement"><label>Couleur 1 <input type="color" id="c1"></label><label>Couleur 2 <input type="color" id="c2"></label></div>
+    <div class="row"><img class="pv" id="lp" hidden><input type="file" id="lf" accept="image/*"><button onclick="rmLogo()">Retirer le logo</button><button class="pri" onclick="saveTheme()">Enregistrer</button></div>
+    <div class="mut">Appliqué à l’écran de la soirée (en-tête, transitions, sponsors) et à l’appli des téléphones.</div></div>
+
+  <div class="card" data-tab="look"><h2>Sponsors</h2><div id="sp"></div><div class="row" style="margin-top:8px"><button onclick="addSp()">+ Sponsor</button><button class="pri" onclick="saveSp()">Enregistrer</button></div><div class="mut">Les passages sont comptés à chaque affichage sur l’écran, pendant une activité « Sponsors ».</div></div>
+
+  <div class="card" data-tab="direct"><h2>Classement général</h2>
+    <div class="row mut">Points quiz (1er, 2ᵉ, 3ᵉ…) : <input class="w" id="pq" placeholder="10, 7, 5, 3, 2"> participation <input type="number" id="pp" min="0"> · loto par phase gagnée <input type="number" id="pl2" min="0"><button class="pri" onclick="savePts()">Enregistrer</button></div>
+    <div class="row"><input class="w" id="bn" placeholder="Pseudo (bonus manuel)"><input type="number" id="bp" placeholder="points"><input class="w" id="bo" placeholder="Motif (facultatif)"><button onclick="addBonus()">+ Bonus</button></div>
+    <div id="bl" class="mut"></div><div id="rk" style="margin-top:8px"></div></div>
+
+  <div class="card" data-tab="outils"><h2>🧪 Répétition à blanc</h2>
+    <div class="row"><button class="pri" onclick="if(confirm('Remplir la soirée avec de faux joueurs, un tournoi, des sponsors de démonstration ? Votre programme actuel est mis de côté et revient à la fin de la répétition.'))rehearse()">Lancer la répétition</button><button id="rend" onclick="act('rehearsal_end').then(()=>toast('Programme d’origine restauré'))">Terminer la répétition et tout remettre</button></div>
+    <div class="mut" id="rst">Crée un tournoi de démonstration, une salle de quiz et une partie de loto avec des joueurs fictifs, 3 sponsors, un tirage et un classement. Un bandeau « RÉPÉTITION » s’affiche sur l’écran. Rien n’est archivé.</div></div>
+
+  <div class="card" data-tab="look"><h2>🔊 Sons communs</h2>
+    <div class="row"><label><input type="checkbox" id="so"> Sons activés</label><label>Volume <input type="range" id="sv" min="0" max="1" step="0.05" style="width:120px"></label></div>
+    <div class="row"><label>Début d’activité <select id="s1"></select></label><button onclick="Sons.test($('s1').value)">▶</button><label>Fin d’activité <select id="s2"></select></label><button onclick="Sons.test($('s2').value)">▶</button><label>Gagnant <select id="s3"></select></label><button onclick="Sons.test($('s3').value)">▶</button><button class="pri" onclick="saveSounds()">Enregistrer</button></div>
+    <div class="mut">Les sons sont joués par l’écran projeté (touchez-le une fois pour activer l’audio du navigateur).</div></div>
+
+  <div class="card mod" data-tab="direct"><h2>🎉 Public : réactions, messages, photos</h2>
+    <div class="row"><label><input type="checkbox" id="al_react" onchange="allowSet()"> 🎉 Réactions</label><label><input type="checkbox" id="al_msg" onchange="allowSet()"> 💬 Messages</label><label><input type="checkbox" id="al_photo" onchange="allowSet()"> 📸 Photos</label><span class="mut" id="pc"></span></div>
+    <div id="mq" class="mut">Rien à valider.</div>
+    <div class="mut">Les messages et photos n’apparaissent sur l’écran qu’après votre validation. Les photos sont conservées en mémoire pendant la soirée (elles disparaissent si le serveur redémarre).</div></div>
+
+  <div class="card" data-tab="direct"><h2>🎁 Tirage au sort</h2>
+    <div class="row"><input class="w" id="dp" placeholder="Lot (ex. panier garni)"><button class="pri" onclick="act('draw',{prize:$('dp').value})">🎁 Tirer au sort</button><button onclick="if(confirm('Effacer les tirages ?'))act('drawclear')">Effacer</button></div>
+    <div class="mut">Le tirage se fait parmi le classement général et la liste ci-dessous (un nom par ligne). Un même nom ne gagne pas deux fois tant qu’il reste des participants.</div>
+    <textarea id="dl" rows="3" placeholder="Autres participants, un par ligne"></textarea><div class="row" style="margin-top:6px"><button onclick="act('drawpool',{names:$('dl').value}).then(()=>toast('Liste enregistrée'))">Enregistrer la liste</button><span class="mut" id="dw"></span></div></div>
+
+  <div class="card" data-tab="prog"><h2>📋 Modèles de soirée</h2>
+    <div class="row"><input class="w" id="tn2" placeholder="Nom du modèle (ex. Tournoi de printemps)"><button class="pri" onclick="act('tpl_save',{name:$('tn2').value}).then(()=>{$('tn2').value='';toast('Modèle enregistré')})">Enregistrer le programme actuel</button></div>
+    <div id="tp"></div><div class="mut">Un modèle garde le programme, l’habillage, les sponsors, le barème et les sons. Les salles de quiz/loto/tournoi sont à rechoisir à chaque fois.</div></div>
+
+  <div class="card links" data-tab="outils"><h2>Liens utiles</h2><a id="l4" target="_blank">🎮 Télécommande (2ᵉ animateur)</a><a id="l5" target="_blank">📚 Historique des événements</a><a href="/soiree/photo" target="_blank">📸 Page d’envoi des photos</a></div>
+
+  <div class="card links" data-tab="outils"><h2>Liens</h2><a id="l1" target="_blank">Écran de la soirée</a><a id="l2" target="_blank">Appli téléphones</a><a id="l3" target="_blank">Bilan / export PDF</a></div>
+</div>
+<div id="toast"></div>
+<script src="/soiree/sons.js"></script>
+<script>
+const SB = '/soiree/';
+const key = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+const $ = (i) => document.getElementById(i), esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let D = null, logoData, sponsors = [];
+function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; setTimeout(() => (t.style.display = 'none'), 3000); }
+async function api(body) {
+  const r = await fetch('/soiree/api/admin', { method: body ? 'POST' : 'GET', headers: { 'X-Key': key, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json(); if (!r.ok) { toast(j.error || 'Erreur'); throw new Error(j.error); } D = j; paint(); return j;
+}
+const act = (action, o) => api({ action, ...(o || {}) });
+function paint() {
+  const st = D.phase === 'idle' ? (D.finished ? 'Soirée terminée' : 'Écran d’accueil') : D.phase === 'transition' ? 'Transition → ' + (D.current ? D.current.title : '') : 'En cours : ' + (D.current ? D.current.title : '');
+  $('status').innerHTML = $('status2').innerHTML = '<b>' + esc(st) + '</b> · ' + (D.idx + 1 > 0 ? (D.idx + 1) + ' / ' : '') + D.total + ' activité(s)' + (D.rehearsal ? ' · 🧪 répétition' : '');
+  const nb = D.pendMsgs.length + D.pendPhotos.length; $('bd').textContent = nb; $('bd').style.display = nb ? 'inline' : 'none';
+  if (document.activeElement !== $('ts')) $('ts').value = D.transSecs;
+  $('pl').innerHTML = D.playlistFull.length ? D.playlistFull.map((a, i) => { const ic = D.playlist[i].icon; return `<div class="it ${i === D.idx ? 'now' : ''}"><span>${ic}</span><span class="t"><b>${esc(a.title)}</b> <span class="mut">${a.ref ? '· ' + esc(a.ref) : ''}${a.secs ? ' · ' + a.secs + ' s' : ''}</span></span><button class="go" onclick="act('goto',{idx:${i}})">▶</button><button onclick="act('move',{id:'${a.id}',dir:'up'})">↑</button><button onclick="act('move',{id:'${a.id}',dir:'down'})">↓</button><button onclick="rename('${a.id}')">✎</button><button class="bad" onclick="act('remove',{id:'${a.id}'})">✕</button></div>`; }).join('') : '<div class="mut">Aucune activité : ajoutez-en ci-dessous.</div>';
+  fillRefs();
+  if (!$('qk').children.length) $('qk').innerHTML = KS.map(([k, l, sec]) => `<button onclick="quick('${k}',${sec || 0})">${l}</button>`).join('');
+  $('rend').style.display = D.rehearsal ? '' : 'none'; $('rst').textContent = D.rehearsal ? '⚠ Répétition en cours : tout ce que vous voyez est fictif.' : $('rst').textContent;
+  const sel = (id, v) => { const e = $(id); if (!e.options.length) e.innerHTML = Sons.names.map((n) => `<option>${n}</option>`).concat(['<option>aucun</option>']).join(''); if (document.activeElement !== e) e.value = v; };
+  sel('s1', D.sounds.start); sel('s2', D.sounds.end); sel('s3', D.sounds.win);
+  if (document.activeElement !== $('so')) $('so').checked = D.sounds.on; if (document.activeElement !== $('sv')) $('sv').value = D.sounds.vol;
+  for (const k of ['react', 'msg', 'photo']) if (document.activeElement !== $('al_' + k)) $('al_' + k).checked = (D.allow || {})[k] !== false;
+  $('pc').textContent = D.photoCount + ' photo(s) affichée(s)';
+  $('mq').innerHTML = D.pendMsgs.concat([]).map((m) => `<div class="it"><span class="t"><b>${esc(m.name)}</b> ${esc(m.text)}</span><button onclick="act('msgok',{id:'${m.id}'})">✔ Afficher</button><button onclick="act('msgno',{id:'${m.id}'})">✖</button></div>`).concat(D.pendPhotos.map((p) => `<div class="it"><img src="/soiree/api/photo/${p.id}?k=${encodeURIComponent(key)}" alt=""><span class="t">${esc(p.name)}</span><button onclick="act('photook',{id:'${p.id}'})">✔ Afficher</button><button onclick="act('photono',{id:'${p.id}'})">✖</button></div>`)).join('') + D.photoIds.map((id) => `<span style="display:inline-block;margin:4px"><img src="/soiree/api/photo/${id}" style="height:44px;border-radius:6px"><a href="#" onclick="act('photodel',{id:'${id}'});return false" title="Retirer"> ✖</a></span>`).join('') || '<span class="mut">Rien à valider.</span>';
+  if (document.activeElement.id !== 'dl') $('dl').value = D.drawPool.join('\n');
+  $('dw').textContent = D.draws.length ? 'Gagnants : ' + D.draws.slice(-5).map((d) => d.winner + ' (' + d.prize + ')').join(' · ') : '';
+  $('tp').innerHTML = D.templates.map((t) => `<div class="it"><span class="t"><b>${esc(t.name)}</b> <span class="mut">${t.n} activité(s)</span></span><button class="go" onclick="if(confirm('Remplacer le programme actuel par ce modèle ?'))act('tpl_load',{id:'${t.id}'})">Charger</button><button class="bad" onclick="act('tpl_del',{id:'${t.id}'})">✖</button></div>`).join('') || '<div class="mut">Aucun modèle enregistré.</div>';
+  localCopy();
+  if (document.activeElement.id !== 'tn') { $('tn').value = D.themeFull.name; $('c1').value = D.themeFull.c1; $('c2').value = D.themeFull.c2; }
+  if (D.themeFull.hasLogo && logoData === undefined) { $('lp').src = '/soiree/api/logo?v=' + D.rev; $('lp').hidden = false; }
+  if (!sponsors.length && D.sponsorsFull.length) sponsors = D.sponsorsFull.map((s) => ({ ...s }));
+  drawSp();
+  if (document.activeElement.id !== 'pq') $('pq').value = D.pts.quiz.join(', ');
+  if (document.activeElement.id !== 'pp') $('pp').value = D.pts.quizPart; if (document.activeElement.id !== 'pl2') $('pl2').value = D.pts.loto;
+  $('bl').innerHTML = D.manual.map((m, i) => `${esc(m.name)} ${m.pts > 0 ? '+' : ''}${m.pts}${m.note ? ' (' + esc(m.note) + ')' : ''} <a href="#" onclick="act('unbonus',{i:${i}});return false">retirer</a>`).join(' · ');
+  $('rk').innerHTML = D.ranking.length ? D.ranking.map((e) => `<div class="it"><span>${e.rank}</span><span class="t">${esc(e.avatar || '')} ${esc(e.name)}</span><b>${e.pts} pts</b></div>`).join('') : '<div class="mut">Aucun point pour l’instant.</div>';
+  const o = location.origin; $('l1').href = '/soiree/ecran'; $('l2').href = '/soiree/'; $('l3').href = '/soiree/bilan/' + encodeURIComponent(key);
+}
+function fillRefs() {
+  const k = $('nk').value, l = D.sources[k] || [], sel = $('nr'), cur = sel.value;
+  sel.style.display = l.length || ['tournoi', 'quiz', 'loto'].includes(k) ? '' : 'none';
+  sel.innerHTML = '<option value="">(à choisir plus tard)</option>' + l.map((x) => `<option value="${esc(x.ref)}">${esc(x.label)}</option>`).join('');
+  if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+}
+$('nk').onchange = fillRefs;
+const KS = [['tournoi', '🏆 Tournoi'], ['panneau', '📟 Panneau'], ['quiz', '🎯 Quiz'], ['loto', '🎱 Loto'], ['sponsors', '🤝 Sponsors', 15], ['photos', '📸 Photos', 30], ['tirage', '🎁 Tirage'], ['tombola', '🎟️ Tombola'], ['classement', '🥇 Classement', 12], ['pause', '☕ Pause', 300]];
+function quick(k, secs) { const l = D.sources[k] || []; const ref = l.length === 1 ? l[0].ref : ''; api({ action: 'add', kind: k, ref, title: ref ? l[0].label.split(' (')[0] : '', secs: secs || 0, create: !ref && ['quiz', 'loto'].includes(k) }).then(() => toast(ref ? 'Ajouté et relié automatiquement' : ['quiz', 'loto'].includes(k) ? 'Ajouté : salle créée et reliée, bouton « Console » pour l’animer' : 'Ajouté' + (k === 'tournoi' ? ' : choisissez le tournoi avec ✎' : ''))); }
+function addAct() { const k = $('nk').value, r = $('nr').value, o = $('nr').selectedOptions[0]; api({ action: 'add', kind: k, ref: r, title: $('nt').value || (r && o ? o.textContent.split(' (')[0] : ''), secs: $('ns').value, create: !r && ['quiz', 'loto'].includes(k) }).then(() => { $('nt').value = ''; }); }
+function rename(id) { const a = D.playlistFull.find((x) => x.id === id), t = prompt('Titre affiché', a.title); if (t) act('edit', { id, title: t }); }
+function resize(file, max, cb) { const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/png')); }; im.src = r.result; }; r.readAsDataURL(file); }
+$('lf').onchange = (e) => { const f = e.target.files[0]; if (f) resize(f, 400, (d) => { logoData = d; $('lp').src = d; $('lp').hidden = false; }); };
+function rmLogo() { logoData = null; $('lp').hidden = true; }
+function saveTheme() { const b = { action: 'theme', name: $('tn').value, c1: $('c1').value, c2: $('c2').value }; if (logoData !== undefined) b.logo = logoData; api(b).then(() => { logoData = undefined; toast('Habillage enregistré'); }); }
+function drawSp() {
+  $('sp').innerHTML = '<div class="sps">' + sponsors.map((x, i) => {
+    const src = x.logo || (x.id && x.hasLogo ? '/soiree/api/sponsor/' + x.id + '?v=' + D.rev : '');
+    return `<div class="spc" ondragover="event.preventDefault();this.classList.add('drop')" ondragleave="this.classList.remove('drop')" ondrop="event.preventDefault();this.classList.remove('drop');spDrop(${i},event.dataTransfer.files[0])">
+      <div class="spl" onclick="document.getElementById('spf${i}').click()">${src ? `<img src="${esc(src)}" alt="">` : '＋ Logo<br>(cliquez ou glissez une image)'}</div>
+      <input type="file" id="spf${i}" accept="image/*" hidden onchange="spDrop(${i},this.files[0])">
+      <input value="${esc(x.name)}" placeholder="Nom du sponsor" oninput="sponsors[${i}].name=this.value"><input value="${esc(x.text)}" placeholder="Slogan (facultatif)" oninput="sponsors[${i}].text=this.value"><input value="${esc(x.url || '')}" placeholder="Lien du QR code (https://…)" oninput="sponsors[${i}].url=this.value">
+      <div class="row" style="margin:0"><span class="mut" style="flex:1">${x.id ? ((D.sponsorStats[x.id] || {}).views || 0) + ' passage(s) · ' + ((D.sponsorStats[x.id] || {}).secs || 0) + ' s · ' + ((D.sponsorStats[x.id] || {}).scans || 0) + ' scan(s)' : 'nouveau'}</span>${src ? `<button onclick="sponsors[${i}].logo=null;sponsors[${i}].hasLogo=false;sponsors[${i}].rm=true;drawSp()">Retirer le logo</button>` : ''}<button class="bad" onclick="sponsors.splice(${i},1);drawSp()">✕</button></div></div>`;
+  }).join('') + '</div>' + (sponsors.length ? '' : '<div class="mut">Aucun sponsor. Ajoutez-en un puis glissez son logo dans la case.</div>');
+}
+function addSp() { sponsors.push({ name: '', text: '' }); drawSp(); }
+function spDrop(i, f) { if (f && /^image\//.test(f.type)) resize(f, 500, (d) => { sponsors[i].logo = d; sponsors[i].hasLogo = true; sponsors[i].rm = false; drawSp(); }); }
+function saveSp() { api({ action: 'sponsors', list: sponsors.map((s) => ({ id: s.id, name: s.name, text: s.text, url: s.url || '', logo: s.rm ? '' : s.logo })) }).then(() => { sponsors = D.sponsorsFull.map((s) => ({ ...s })); drawSp(); toast('Sponsors enregistrés'); }); }
+function savePts() { act('pts', { quiz: $('pq').value.split(/[,\s]+/).filter(Boolean), quizPart: $('pp').value, loto: $('pl2').value }).then(() => toast('Barème enregistré')); }
+function addBonus() { act('bonus', { name: $('bn').value, pts: $('bp').value, note: $('bo').value }).then(() => { $('bn').value = ''; $('bp').value = ''; $('bo').value = ''; }); }
+/* ----- mode secours : la régie garde une copie locale du programme ----- */
+function localCopy() {
+  if (!D.playlistFull.length || D.rehearsal) return;
+  try { localStorage.setItem('soiree_regie_copy', JSON.stringify({ ts: Date.now(), config: { theme: { name: D.themeFull.name, c1: D.themeFull.c1, c2: D.themeFull.c2 }, playlist: D.playlistFull, sponsors: D.sponsorsFull.map((s) => ({ name: s.name, text: s.text })), pts: D.pts, transSecs: D.transSecs, sounds: D.sounds, drawPool: D.drawPool } })); } catch (e) { /* quota */ }
+}
+function checkRestore() {
+  try { const c = JSON.parse(localStorage.getItem('soiree_regie_copy') || 'null'); if (c && D && !D.playlistFull.length && !D.rehearsal) { $('sec').style.display = 'block'; $('sect').textContent = '(du ' + new Date(c.ts).toLocaleString('fr-FR') + ', ' + c.config.playlist.length + ' activités)'; } else $('sec').style.display = 'none'; } catch (e) { /* */ }
+}
+function restoreLocal() { const c = JSON.parse(localStorage.getItem('soiree_regie_copy')); act('restore', { config: c.config }).then(() => toast('Programme restauré')); }
+function rehearse() { toast('Préparation de la répétition…'); api({ action: 'rehearsal' }).then(() => toast('Répétition prête : lancez « Suivant ▶ »')); }
+function saveSounds() { act('sounds', { on: $('so').checked, vol: $('sv').value, start: $('s1').value, end: $('s2').value, win: $('s3').value }).then(() => toast('Sons enregistrés')); }
+fetch('/api/event', { headers: { 'X-Key': key } }).then((r) => r.json()).then((e) => { if (e.soiree) { if (e.soiree.remote) $('l4').href = e.soiree.remote; if (e.soiree.historique) $('l5').href = e.soiree.historique; } }).catch(() => {});
+function allowSet() { act('allow', { react: $('al_react').checked, msg: $('al_msg').checked, photo: $('al_photo').checked }); }
+function tab(t) { document.body.dataset.t = t; document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t)); try { localStorage.setItem('soiree_tab', t); } catch (e) { /* */ } }
+tab((() => { try { return localStorage.getItem('soiree_tab') || 'direct'; } catch (e) { return 'direct'; } })());
+api().then(checkRestore).catch(() => { document.body.innerHTML = '<p style="padding:2rem">Clé invalide.</p>'; });
+setInterval(() => { if (D && !['INPUT', 'SELECT'].includes(document.activeElement.tagName)) api().catch(() => {}); }, 5000);
+</script>
+<script src="/soiree/regie-extra.js"></script>
+<script src="/soiree/regie-quiz.js"></script>
+<script src="/soiree/regie-match.js"></script>
+<script src="/soiree/regie-fit.js"></script>
+</body>
+</html>

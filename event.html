@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mon événement</title>
+<link rel="stylesheet" href="/app.css">
+<style>
+  .wrap { max-width: 980px; margin: 0 auto; padding: 1.5em 1.2em 4em; }
+  h1 { font-size: 2.2rem; margin: .3em 0 .2em; }
+  h2 { margin: 1.6em 0 .5em; font-size: 1.3rem; }
+  .row { display: flex; gap: .8em; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: var(--rs); padding: .7em .9em; margin-bottom: .5em; flex-wrap: wrap; }
+  .row .lab { min-width: 170px; font-weight: 700; }
+  .row .lab small { display: block; color: var(--mut); font-weight: 400; }
+  .row code { flex: 1; min-width: 200px; overflow-wrap: anywhere; font-size: .82rem; color: var(--acc2); }
+  .row button, .row a.b { padding: .45em .8em; border-radius: var(--rs); border: 1px solid var(--line); background: var(--panel2); cursor: pointer; text-decoration: none; color: inherit; font-size: .9rem; }
+  .secret code { color: var(--warn); }
+  .qr { display: none; width: 190px; background: #fff; border-radius: 8px; margin: .4em 0 .4em auto; }
+  .note { color: var(--mut); font-size: .9rem; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p><a href="/" style="color:var(--mut)">← Accueil</a></p>
+  <h1>🔑 Mon événement</h1>
+  <p class="note">Cette page contient des liens secrets : ne la partagez pas. Les lignes en orange donnent le contrôle ; les autres peuvent être partagées au public.</p>
+  <div id="out">Chargement…</div>
+</div>
+<script>
+const key = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let n = 0;
+function row(label, sub, url, secret) {
+  const id = 'q' + (++n);
+  return `<div class="row ${secret ? 'secret' : ''}"><div class="lab">${secret ? '🔒 ' : ''}${esc(label)}<small>${esc(sub || '')}</small></div><code>${esc(url)}</code>
+    <a class="b" href="${esc(url)}" target="_blank" rel="noopener">Ouvrir</a><button data-copy="${esc(url)}">Copier</button><button data-qr="${id}" data-u="${esc(url)}">QR</button>
+    <img class="qr" id="${id}" alt="QR code"></div>`;
+}
+fetch('/api/event', { headers: { 'X-Key': key }, cache: 'no-store' }).then((r) => r.ok ? r.json() : Promise.reject(new Error('Clé invalide'))).then((d) => {
+  let h = (d.org ? '<p class="note">Espace de <b>' + esc(d.org.name) + '</b></p>' : '') + (d.orgs ? '<h2>👥 Organisateurs</h2>' + row('Gérer les organisateurs', 'créer un espace séparé (clé, soirée, panneau, tournois) pour chaque organisateur', d.orgs, true) : '') + '<h2>📟 Panneau de marque</h2>';
+  h += row('Console animateur', 'pilote le match', d.panneau.admin, true);
+  h += row('2ᵉ animateur', 'fautes et possession', d.panneau.aide, true);
+  h += row('Écran de projection', '2ᵉ écran / vidéoprojecteur', d.panneau.ecran);
+  h += row('Spectateurs', 'à mettre sur le QR code', d.panneau.public);
+  h += '<h2>🎉 Mode soirée</h2>' + row('Régie', 'playlist, thème, sponsors, points', d.soiree.regie, true) + row('Écran de la soirée', 'à projeter', d.soiree.ecran) + row('Appli téléphones', 'QR code à afficher, installable', d.soiree.mobile) + row('Bilan / PDF', 'export de fin de soirée', d.soiree.bilan, true) + row('Télécommande', 'à donner au 2e animateur (suivant, tirage, points, validation)', d.soiree.remote, true) + row('Fiche de route', 'programme, liens, codes de salle, urgences (imprimable)', d.soiree.fiche, true) + row('Rapport partenaires', 'passages, durée d’affichage, scans de QR code', d.soiree.rapport, true) + row('Historique', 'événements passés et palmarès par année', d.soiree.historique, true) + row('Envoi de photos', 'QR pour les invités', d.soiree.photo);
+  h += '<h2>🎯 Quiz Buzzer</h2>' + row('Quiz', 'animateur et joueurs (le code de salle se crée dans la page)', d.quiz);
+  h += '<h2>🎱 Loto live</h2>' + row('Loto', 'compte animateur, parties, écrans', d.loto);
+  h += '<h2>🏆 Tournoi Pro</h2>';
+  if (!d.tournois.length) h += '<p class="note">Aucun tournoi sur ce serveur. <a href="' + esc(d.tournoi) + '">Créer un tournoi</a></p>';
+  d.tournois.forEach((t) => {
+    h += `<p style="margin:.9em 0 .3em"><b>${esc(t.name)}</b> <span class="note">code ${esc(t.id)}</span></p>`;
+    h += row('Contrôle', 'animateur', t.control, true) + row('Affichage', 'projeté', t.display) + row('Spectateurs', 'QR code', t.watch) + row('Rapport', 'imprimable', t.report);
+  });
+  if (!d.backup.hidden) h += '<h2>💾 Sauvegarde</h2>' + (d.backup.enabled
+    ? `<p>Dépôt <b>${esc(d.backup.repo)}</b> : <span class="${d.backup.error ? 'bad' : 'ok'}">${d.backup.error ? 'erreur (' + esc(d.backup.error) + ')' : d.backup.files + ' fichier(s) sauvegardé(s)'}</span></p>`
+    : '<p class="note">Désactivée. Ajoutez <code>GITHUB_TOKEN</code> et <code>DATA_REPO</code> (dépôt privé) dans Render pour que tournois, panneau et quiz survivent aux redémarrages.</p>');
+  document.getElementById('out').innerHTML = h;
+}).catch((e) => { document.getElementById('out').innerHTML = '<p class="bad">' + esc(e.message) + '</p>'; });
+document.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-copy]'), q = e.target.closest('[data-qr]');
+  if (c) navigator.clipboard.writeText(c.dataset.copy).then(() => { const o = c.textContent; c.textContent = 'Copié ✔'; setTimeout(() => (c.textContent = o), 1200); });
+  if (q) { const im = document.getElementById(q.dataset.qr); if (!im.src) im.src = '/api/qr?t=' + encodeURIComponent(q.dataset.u); im.style.display = im.style.display === 'block' ? 'none' : 'block'; }
+});
+</script>
+</body>
+</html>

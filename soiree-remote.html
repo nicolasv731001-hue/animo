@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><title>Télécommande</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#0a1020;color:#eef3ff;padding:12px 12px 40px}
+.w{max-width:520px;margin:0 auto;display:grid;gap:12px}h1{font-size:1.3rem}.card{background:#131d36;border:1px solid #263556;border-radius:14px;padding:12px;display:grid;gap:8px}
+button,input{font:inherit;color:inherit;background:#0f1830;border:1px solid #263556;border-radius:10px;padding:12px}button{cursor:pointer;font-weight:700}button.go{background:#16a34a;border-color:#16a34a;font-size:1.3rem;padding:20px}button.pri{background:#3b82f6;border-color:#3b82f6}
+.r{display:flex;gap:8px}.r>*{flex:1;min-width:0}.m{color:#8fa0c4;font-size:.85rem}.it{display:flex;gap:8px;align-items:center;background:#0f1830;border-radius:10px;padding:8px 10px}.it.now{outline:2px solid #22c55e}.it .t{flex:1}
+.it img{height:54px;border-radius:6px}#toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#ef4444;padding:8px 14px;border-radius:10px;display:none}
+</style></head><body><div class="w">
+<h1>🎮 Télécommande <span id="rb" class="m"></span></h1>
+<div class="card"><div id="st"><b>Connexion…</b></div><div data-r="animateur" style="display:grid;gap:8px"><button class="go" onclick="act('next')">Suivant ▶</button><div class="r"><button onclick="act('prev')">◀ Précédent</button><button onclick="act('skiptransition')">Passer la transition</button></div></div></div>
+<div class="card" data-r="animateur son"><b>🔊 Jingles</b><div class="r" style="flex-wrap:wrap"><button onclick="act('jingle',{n:'fanfare'})">🎺 Fanfare</button><button onclick="act('jingle',{n:'tada'})">🎉 Tada</button><button onclick="act('jingle',{n:'ding'})">🔔 Ding</button><button onclick="act('jingle',{n:'gong'})">🥁 Gong</button><button onclick="act('jingle',{n:'cloche'})">⏰ Cloche</button><button onclick="act('jingle',{n:'suspense'})">😬 Suspense</button></div></div>
+<div class="card" data-r="animateur"><b>🎁 Tirage au sort</b><input id="pz" placeholder="Lot (ex. panier garni)"><button class="pri" onclick="act('draw',{prize:$('pz').value})">Tirer au sort</button><div id="dr" class="m"></div></div>
+<div class="card" data-r="animateur"><b>➕ Points bonus</b><div class="r"><input id="bn" placeholder="Pseudo"><input id="bp" type="number" placeholder="pts" style="max-width:90px"></div><button onclick="act('bonus',{name:$('bn').value,pts:$('bp').value}).then(()=>{$('bn').value='';$('bp').value=''})">Ajouter</button></div>
+<div class="card" data-r="animateur moderateur"><b>🛡️ À valider</b><div id="mod" class="m">Rien en attente.</div></div>
+<div class="card" data-r="animateur"><b>Programme</b><div id="pl" style="display:grid;gap:6px"></div></div>
+</div><div id="toast"></div>
+<script>
+const key=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');const $=(i)=>document.getElementById(i),esc=(s)=>String(s==null?'':s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let D=null;
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3000);}
+async function api(b){try{const r=await fetch('/soiree/api/admin',{method:b?'POST':'GET',headers:{'X-Key':key,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok){toast(j.error||'Erreur');if(r.status===401)document.body.innerHTML='<p style="padding:2rem">Lien invalide.</p>';return null;}D=j;paint();return j;}catch(e){toast('Hors ligne');return null;}}
+const act=(a,o)=>api({action:a,...(o||{})});
+function paint(){const role=(D.me&&D.me.role)||'animateur';document.querySelectorAll('[data-r]').forEach((el)=>{el.hidden=!el.dataset.r.split(' ').includes(role);});const T=D.timing||{};const s=D.phase==='idle'?(D.finished?'Soirée terminée':'Écran d’accueil'):D.phase==='transition'?'Transition → '+(D.current?D.current.title:''):'En cours : '+(D.current?D.current.title:'');
+$('st').innerHTML='<b>'+esc(s)+'</b><div class="m">'+(D.idx+1)+' / '+D.total+(T.planMins&&D.current&&D.phase==='activity'?' · ⏱ '+Math.floor(T.elapsedSecs/60)+' min'+(T.curMins?' / '+T.curMins:'')+(T.alert?' ⚠ dépassé':''):'')+(D.next?' · ensuite '+esc(D.next.icon+' '+D.next.title):'')+'</div>';$('rb').textContent=(D.rehearsal?'(répétition) ':'')+(role==='moderateur'?'· modérateur':role==='son'?'· son':'');
+$('pl').innerHTML=D.playlistFull.map((a,i)=>`<div class="it ${i===D.idx?'now':''}"><span>${D.playlist[i].icon}</span><span class="t">${esc(a.title)}</span><button onclick="act('goto',{idx:${i}})">▶</button></div>`).join('');
+$('dr').textContent=D.draws.length?'Derniers : '+D.draws.slice(-3).map((d)=>d.winner+' ('+d.prize+')').join(' · '):'';
+const mod=D.pendMsgs.map((m)=>`<div class="it"><span class="t"><b>${esc(m.name)}</b> ${esc(m.text)}</span><button onclick="act('msgok',{id:'${m.id}'})">✔</button><button onclick="act('msgno',{id:'${m.id}'})">✖</button></div>`).concat(D.pendPhotos.map((p)=>`<div class="it"><img src="/soiree/api/photo/${p.id}?k=${encodeURIComponent(key)}" alt=""><span class="t">${esc(p.name)}</span><button onclick="act('photook',{id:'${p.id}'})">✔</button><button onclick="act('photono',{id:'${p.id}'})">✖</button></div>`));
+$('mod').innerHTML=mod.length?mod.join(''):'Rien en attente.';}
+api();setInterval(()=>{if(!['INPUT'].includes(document.activeElement.tagName))api();},3000);
+</script></body></html>

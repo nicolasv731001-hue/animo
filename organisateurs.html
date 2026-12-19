@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Organisateurs</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:#0a1020;color:#eef3ff;padding:16px}
+.w{max-width:820px;margin:0 auto;display:grid;gap:14px}h1{font-size:1.6rem}.card{background:#131d36;border:1px solid #263556;border-radius:14px;padding:14px;display:grid;gap:8px}
+input,button{font:inherit;color:inherit;background:#0f1830;border:1px solid #263556;border-radius:8px;padding:9px 12px}button{cursor:pointer}button.pri{background:#3b82f6;border-color:#3b82f6;font-weight:700}button.bad{background:#7a1f1f}
+.r{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.m{color:#8fa0c4;font-size:.88rem}a{color:#60a5fa}code{background:#0f1830;padding:2px 6px;border-radius:6px;word-break:break-all}
+</style></head><body><div class="w"><h1>👥 Organisateurs</h1>
+<div class="card"><div class="m">Chaque organisateur a <b>sa propre clé</b> et son propre espace : soirée, panneau de marque, tournois, historique, photos. Donnez-lui uniquement son lien « Mon événement ». Les salles de quiz et de loto restent communes (elles ont chacune leur code). Une <b>adresse personnalisée</b> (ex. soiree.monclub.fr) ouvre directement l’appli de ses téléphones ; elle doit aussi être déclarée chez votre hébergeur (voir le README).</div>
+<div class="r"><input id="nm" placeholder="Nom (club, asso, ami…)" maxlength="40" style="flex:1"><button class="pri" onclick="add()">+ Créer un organisateur</button></div></div>
+<div class="card"><b>🎟 Licences</b><div class="m">Gratuit jusqu’à <span id="fr">30</span> téléphones connectés en même temps. Au-delà, l’organisateur saisit un code de licence dans sa régie (Outils → Formule). Les codes se vendent hors du logiciel (lien de paiement, virement, facture) puis vous les lui envoyez.</div>
+<div class="r"><select id="lk"><option value="soiree">Forfait soirée (7 jours)</option><option value="annuel">Abonnement annuel</option></select><input id="lp" type="number" value="150" min="31" max="5000" style="width:110px" title="Participants maximum"><input id="ln" type="number" value="1" min="1" max="50" style="width:70px" title="Nombre de codes"><input id="lo" placeholder="Note (client)" maxlength="60" style="flex:1"><button class="pri" onclick="lic()">Générer</button></div><div id="lr" class="m"></div></div>
+<div class="m" id="tot"></div>
+<div id="l"></div></div>
+<script>
+const key=decodeURIComponent(location.pathname.split('/').filter(Boolean).pop()||'');const esc=(s)=>String(s==null?'':s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(m,b,q){const r=await fetch('/api/orgs'+(q||''),{method:m,headers:{'X-Key':key,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined});const j=await r.json();if(!r.ok){alert(j.error||'Erreur');throw new Error(j.error);}return j;}
+const ago=(t)=>{if(!t)return 'jamais';const m=Math.round((Date.now()-t)/60000);return m<2?'à l’instant':m<90?'il y a '+m+' min':m<2880?'il y a '+Math.round(m/60)+' h':'il y a '+Math.round(m/1440)+' j';};
+const kb=(n)=>n>1048576?(n/1048576).toFixed(1)+' Mo':Math.max(1,Math.round(n/1024))+' Ko';
+async function load(){const j=await api('GET');
+document.getElementById('tot').innerHTML=j.orgs.length+' organisateur(s) · '+kb(j.total.size)+' de données · alertes de panne : '+(j.alert?'<b style="color:#22c55e">configurées</b>':'<b style="color:#f59e0b">non configurées (variable ALERT_URL)</b>');
+document.getElementById('l').innerHTML=j.orgs.length?j.orgs.map((o)=>{const ev=o.next&&(o.next.date||o.next.activities)?`📅 ${esc(o.next.name)}${o.next.date?' · '+new Date(o.next.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short',year:'numeric'}):''}${o.next.start?' à '+esc(o.next.start):''} · ${o.next.activities} activité(s)`:'Aucun événement préparé';
+const sub=encodeURIComponent('Votre espace pour animer vos soirées'),body=encodeURIComponent('Bonjour,\n\nVoici le lien personnel de votre espace « '+o.name+' » (gardez-le secret) :\n'+o.event+(o.domain?'\n\nAdresse publique de vos écrans : https://'+o.domain:'')+'\n');
+return `<div class="card"><b>${esc(o.name)}</b> <span class="m">(${esc(o.id)})</span>
+<div class="m">Dernière activité : <b>${ago(o.last)}</b> · Espace utilisé : <b>${kb(o.size)}</b> · ${o.tournois} tournoi(s) · ${o.team} accès d’équipe</div><div class="m">${ev}</div>
+<div>Lien « Mon événement » : <a href="${esc(o.event)}" target="_blank">ouvrir</a> <button onclick="copy('${esc(o.event)}')">Copier</button> <a href="mailto:${esc(o.email)}?subject=${sub}&body=${body}"><button>✉ Envoyer par e-mail</button></a></div><div class="m"><code>${esc(o.event)}</code></div>
+<div class="r"><input id="em${o.id}" value="${esc(o.email)}" placeholder="E-mail de l’organisateur" style="flex:1"><button onclick="setf('${o.id}','email')">Enregistrer l’e-mail</button></div>
+<div class="r"><input id="dm${o.id}" value="${esc(o.domain)}" placeholder="Adresse perso : soiree.monclub.fr" style="flex:1"><button onclick="setf('${o.id}','domain')">Enregistrer l’adresse</button></div>
+<div class="r"><button onclick="ren('${o.id}')">Renommer</button><button onclick="renew('${o.id}')">Changer les clés</button><button class="bad" onclick="del('${o.id}','${esc(o.name)}')">Supprimer</button></div></div>`;}).join(''):'<div class="m">Aucun organisateur pour l’instant. Vous restez l’administrateur du site (votre clé actuelle).</div>';}
+async function setf(id,f){const v=document.getElementById((f==='email'?'em':'dm')+id).value;await api('POST',{id,[f]:v});load();}
+function copy(t){navigator.clipboard.writeText(t).then(()=>alert('Copié'));}
+async function add(){const n=document.getElementById('nm').value;await api('POST',{name:n});document.getElementById('nm').value='';load();}
+async function ren(id){const n=prompt('Nouveau nom');if(n){await api('POST',{id,name:n,rename:true});load();}}
+async function renew(id){if(confirm('Les anciens liens de cet organisateur cesseront de fonctionner. Continuer ?')){await api('POST',{id,renew:true});load();}}
+async function del(id,n){if(confirm('Supprimer « '+n+' » ? Ses liens cesseront de fonctionner (ses données restent sur le disque).')){await api('DELETE',null,'?id='+id);load();}}
+async function licLoad(){const r=await fetch('/api/licences',{headers:{'X-Key':key}});const j=await r.json();if(!r.ok)return;document.getElementById('fr').textContent=j.free;document.getElementById('lr').innerHTML=j.licences.slice(0,30).map(l=>'<div><code>'+esc(l.code)+'</code> · '+esc(({soiree:'soirée',annuel:'annuel'})[l.kind])+' · '+l.players+' pers. · '+l.days+' j'+(l.note?' · '+esc(l.note):'')+' · '+(l.usedBy?'<b>utilisé</b> ('+new Date(l.usedAt).toLocaleDateString('fr-FR')+')':'<b style="color:#22c55e">disponible</b>')+'</div>').join('');}
+async function lic(){const k=document.getElementById('lk').value;const r=await fetch('/api/licences',{method:'POST',headers:{'X-Key':key,'Content-Type':'application/json'},body:JSON.stringify({kind:k,players:document.getElementById('lp').value,count:document.getElementById('ln').value,note:document.getElementById('lo').value,days:k==='annuel'?365:7})});const j=await r.json();if(!r.ok){alert(j.error||'Erreur');return;}document.getElementById('lo').value='';licLoad();}
+licLoad();
+load().catch(()=>{document.body.innerHTML='<p style="padding:2rem">Lien invalide.</p>';});
+</script></body></html>
