@@ -14,4 +14,11 @@ const ev = S.newEvent({ login: 't', role: 'host' }, {}); const it = S.mkItem('ga
 S.startCur(ev, it);
 const st = ev.live.cur.st; const n = (st.rounds || st.rs || st.qs || []).length;
 assert(n === 10, 'le moteur reçoit seulement les 10 cochées (reçu ' + n + ')');
+{
+  const ev = S.newEvent({ login: 't2', role: 'host' }, {}); const r = S.hostAction(ev, 'prepSave', { kind: 'anim', key: 'mission', cfg: { list: ['a', 'b'], pts: 5, evil: 1 }, bank: { list: [{ t: 'a', on: true }, { t: 'b', on: false }], hack: [{ t: 'x', on: true }] } }, { role: 'host' });
+  assert(r && r.ok && ev.prep.mission.cfg.list.length === 2 && !ev.prep.mission.cfg.evil, 'préparation enregistrée et nettoyée');
+  assert(ev.prep.mission.bank.list.length === 2 && !ev.prep.mission.bank.hack, 'banque gardée (clés inconnues refusées)');
+  assert(!ev.live.cur, 'enregistrer ne lance rien');
+  S.hostAction(ev, 'prepClear', { key: 'mission' }, { role: 'host' }); assert(!ev.prep.mission, 'préparation effacée');
+}
 console.log('test_bank OK'); process.exit(0);

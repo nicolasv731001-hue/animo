@@ -131,6 +131,11 @@ function adhocCfg(def, cfg) {
   Object.keys(cfg).forEach((k) => { if (!ok.has(k)) return; const v = cfg[k]; if (typeof v === 'number' && isFinite(v)) out[k] = v; else if (typeof v === 'boolean') out[k] = v; else if (typeof v === 'string') out[k] = v.slice(0, 2000); else if (Array.isArray(v)) out[k] = v.slice(0, 500).map((x) => String(x).slice(0, 300)); });
   return out;
 }
+function prepClean(def, cfg, bank) {
+  const out = { cfg: adhocCfg(def, cfg), bank: {} }; const ok = new Set((def.cfgf || []).map((f) => f.k));
+  if (bank && typeof bank === 'object') Object.keys(bank).forEach((k) => { if (!ok.has(k) || !Array.isArray(bank[k])) return; out.bank[k] = bank[k].slice(0, 2000).map((x) => ({ t: String(x && x.t || '').slice(0, 300), on: !!(x && x.on) })).filter((x) => x.t); });
+  return out;
+}
 function sanitizeProgram(arr) {
   return (Array.isArray(arr) ? arr : []).slice(0, 120).map((it) => {
     const def = it.kind === 'anim' ? ANIM[it.key] : GAME[it.key]; if (!def) return null;
@@ -382,6 +387,8 @@ function hostAction(ev, a, d, sess) {
   if (/^(tour|board|poll|rank)\./.test(a)) { const r = SP.host(ev, a, d); if (r.err) return r; if (a === 'tour.create') { AC.gen(ev); AC.applySquads(ev, d.squads); } dirty(ev); saveLater(); return r; }
   switch (a) {
     case 'launch': { const it = ev.program.find((x) => x.id === d.id); if (!it || !startCur(ev, it)) return { err: 'Jeu introuvable' }; break; }
+    case 'prepSave': { const def = d.kind === 'anim' ? ANIM[d.key] : GAME[d.key]; if (!def) return { err: 'Jeu inconnu' }; ev.prep = ev.prep || {}; const c = prepClean(def, d.cfg, d.bank); if (Object.keys(ev.prep).length >= 80 && !ev.prep[d.key]) return { err: 'Trop de préparations' }; ev.prep[d.key] = { kind: d.kind === 'anim' ? 'anim' : 'game', cfg: c.cfg, bank: c.bank, t: now() }; saveLater(); return { ok: true }; }
+    case 'prepClear': { if (ev.prep) delete ev.prep[String(d.key)]; saveLater(); return { ok: true }; }
     case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
@@ -687,7 +694,7 @@ const server = http.createServer(async (req, res) => {
       if (pn === '/api/events' && req.method === 'POST') { if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req); const ev = b.tpl && /^u:/.test(String(b.tpl)) ? (() => { const e2 = newEvent(b.name, b.theme); X4.tplApply(e2, b.tpl); return e2; })() : b.tpl ? (XT.fromTemplate(b.tpl, b.name) || newEvent(b.name, b.theme)) : newEvent(b.name, b.theme); if (b.copyFrom) { const src = byCode2(b.copyFrom); if (src) { ev.program = sanitizeProgram(src.program).map((x) => Object.assign(x, { id: rid(4), done: false })); ev.sponsors = JSON.parse(JSON.stringify(src.sponsors)); ev.theme = src.theme; Object.assign(ev.settings, src.settings); } } if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) ev.settings.date = b.date; ev.owner = sess.login; doSave(); return json(res, 200, { code: ev.code }); }
       if (pn === '/api/souvenir/list') { const ev = byCode2(url.searchParams.get('e')); if (!ev || !isHost) return json(res, 403, { err: 'Animateur uniquement' }); allPlayers(ev).forEach((p) => { if (!p.souv) p.souv = rid(8); }); dirty(ev); saveLater(); return json(res, 200, { list: allPlayers(ev).filter((p) => !p.kicked).map((p) => ({ name: p.name, url: '/souvenir.html?e=' + ev.code + '&s=' + p.souv })) }); }
       if (pn === '/api/event/delete' && req.method === 'POST') { if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req), ev = byCode2(b.e); if (ev) { ev.clients.forEach((c) => { try { c.res.end(); } catch (e) { /* */ } }); delete DB.events[ev.id]; doSave(); } return json(res, 200, { ok: true }); }
-      if (pn === '/api/event' && req.method === 'GET') { const ev = byCode2(url.searchParams.get('e')); if (!ev) return json(res, 404, { err: 'Introuvable' }); return json(res, 200, { code: ev.code, name: ev.name, theme: ev.theme, status: ev.status, settings: ev.settings, program: ev.program, sponsors: ev.sponsors, prizes: ev.prizes || [], ticker: ev.live.ticker, brand: ev.brand || null, role: sess.role }); }
+      if (pn === '/api/event' && req.method === 'GET') { const ev = byCode2(url.searchParams.get('e')); if (!ev) return json(res, 404, { err: 'Introuvable' }); return json(res, 200, { code: ev.code, name: ev.name, theme: ev.theme, status: ev.status, settings: ev.settings, program: ev.program, sponsors: ev.sponsors, prizes: ev.prizes || [], ticker: ev.live.ticker, brand: ev.brand || null, prep: ev.prep || {}, role: sess.role }); }
       if (pn === '/api/event' && req.method === 'POST') {
         if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req), ev = byCode2(b.e); if (!ev) return json(res, 404, { err: 'Introuvable' }); const p = b.patch || {};
         if (typeof p.name === 'string') ev.name = p.name.trim().slice(0, 60) || ev.name;

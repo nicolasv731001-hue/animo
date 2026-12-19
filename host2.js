@@ -338,14 +338,18 @@
   /* ---------- ⚡ Lancement rapide configurable (boutons « Animations rapides » et « Jeu libre ») ---------- */
   function quickLaunch(kind, key) {
     const def = (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key); if (!def) return;
-    let saved = {}; try { saved = JSON.parse(A.store.get('ql_' + key) || '{}') || {}; } catch (e) { saved = {}; }
+    const prepD = ((EVD() || {}).prep || {})[key]; let saved = {}; try { saved = JSON.parse(A.store.get('ql_' + key) || '{}') || {}; } catch (e) { saved = {}; }
+    if (prepD) { saved = Object.assign({}, prepD.cfg); Object.keys(prepD.bank || {}).forEach((k) => { saved['_bank_' + k] = prepD.bank[k].map((x) => ({ t: x.t, on: x.on })); }); }
     const cfg = Object.assign(JSON.parse(JSON.stringify(def.cfg || {})), saved);
+    const bankOf = () => { const b = {}; Object.keys(cfg).forEach((k) => { if (/^_bank_/.test(k) && Array.isArray(cfg[k])) b[k.slice(6)] = cfg[k]; }); return b; };
     modal((def.emoji || '') + ' ' + def.name, (box, close) => {
       if (def.how || def.desc) box.appendChild(el('p', 'small muted', def.how || def.desc));
       (def.cfgf || []).forEach((f) => { try { box.appendChild(window._H.fieldNode(f, cfg, null, true)); } catch (e) { /* champ non géré */ } });
-      box.appendChild(el('div', 'small muted', 'Tes réglages sont gardés pour la prochaine fois. Pour des questions ou contenus sur mesure, ajoute le jeu dans le Programme.'));
+      box.appendChild(el('div', 'small muted', '« 🚀 Lancer » diffuse tout de suite ; « 💾 Enregistrer » prépare sans lancer (tes listes et cases cochées sont gardées dans la soirée). Pour des questions ou contenus sur mesure, ajoute le jeu dans le Programme.'));
       const go = btn('🚀 Lancer maintenant', async () => { go.disabled = true; try { A.store.set('ql_' + key, JSON.stringify(cfg)); } catch (e) { /* */ } close(); const r = await H('launchAdhoc', { kind, key, cfg }); if (r && r.err) return A.toast(r.err); if (kind === 'game' && key === 'actionverite') await H('g', { a: 'start' }); });
-      box.appendChild(row(go, btn('Annuler', close, 'ghost')));
+      const sv = btn(prepD ? '💾 Mettre à jour la préparation' : '💾 Enregistrer pour plus tard (sans lancer)', async () => { sv.disabled = true; const r = await H('prepSave', { kind, key, cfg, bank: bankOf() }); sv.disabled = false; if (r && r.err) return A.toast(r.err); const E = EVD(); if (E) { E.prep = E.prep || {}; E.prep[key] = { kind, cfg: JSON.parse(JSON.stringify(cfg)), bank: bankOf() }; Object.keys(E.prep[key].cfg).forEach((k) => { if (/^_bank_/.test(k)) delete E.prep[key].cfg[k]; }); } A.toast('Préparé ✔ : retrouve-le ici le soir J'); close(); }, 'ok');
+      box.appendChild(row(sv, go, btn('Annuler', close, 'ghost')));
+      if (prepD) box.appendChild(row(el('span', 'small muted', '✔ Préparé pour cette soirée.'), btn('Effacer la préparation', async () => { await H('prepClear', { key }); const E = EVD(); if (E && E.prep) delete E.prep[key]; A.toast('Préparation effacée'); close(); }, 'ghost sm')));
     });
   }
   window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
