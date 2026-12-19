@@ -22,10 +22,16 @@ const AC = require('./access');
 const { now, rnd, pick, shuffle, allPlayers, online, pname, teamCount, lbBlocks, teamTotals, ranking } = L;
 
 const PORT = +process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+/* Dossier de données : celui demandé (DATA_DIR) s'il est utilisable, sinon un dossier temporaire (pour ne jamais planter au démarrage,
+   par exemple « /data » sans disque Render). Dans ce cas les données sont perdues au redémarrage : attache un disque ou active la sauvegarde GitHub. */
+const DATA_DIR = (() => {
+  for (const d of [process.env.DATA_DIR, path.join(__dirname, 'data'), path.join(require('os').tmpdir(), 'animo-data')].filter(Boolean)) {
+    try { fs.mkdirSync(path.join(d, 'media'), { recursive: true }); fs.accessSync(d, fs.constants.W_OK); if (process.env.DATA_DIR && d !== process.env.DATA_DIR) console.warn('⚠ DATA_DIR=' + process.env.DATA_DIR + ' est inaccessible (pas de disque ?) : j\'utilise ' + d + ' — les données seront PERDUES au redémarrage.'); return d; } catch (e) { /* suivant */ }
+  }
+  throw new Error('Aucun dossier de données accessible');
+})();
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const DB_FILE = path.join(DATA_DIR, 'data.json');
-fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
 // ---------- Moteurs ----------
 const LOTO = require('./loto'), WAL = require('./wallet');
