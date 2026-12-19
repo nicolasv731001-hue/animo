@@ -478,3 +478,6 @@ Les codes d'accès (animateur, co-animateur, collègues) font **6 caractères mi
 - **Pages légales** : `/legal.html` (mentions, CGU, RGPD, dossier organisateurs, texte pour les invités) : **modèle à compléter (passages surlignés) et à faire relire par un juriste**. Variable facultative `RETENTION_DAYS` : supprime automatiquement les soirées terminées depuis plus de N jours (photos et sons compris).
 - Si `DATA_DIR` n'est pas accessible (ex. `/data` sans disque Render), le serveur démarre quand même sur un dossier temporaire et le signale dans les journaux : les données sont alors perdues à chaque redémarrage.
 - Tests : `node test_pro.js`.
+
+### 🕵️ Missions secrètes : réglages de l'animation
+Dans Avant › Programme, ouvre l'animation « Missions secrètes » (✏️) : **tes missions** (une par ligne ; vide = celles déjà enregistrées, sinon les missions par défaut), **les points**, et **qui reçoit** : tous les invités, **une équipe**, ou **N invités tirés au sort**. Chaque destinataire reçoit une mission différente (tant qu'il y en a assez) ; les autres voient « Pas de mission pour toi cette fois ». Le bouton « 🕵️ Missions secrètes » de l'écran Pendant envoie toujours une mission à tout le monde. Tests : `test_pro.js`.

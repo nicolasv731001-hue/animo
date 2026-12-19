@@ -47,6 +47,20 @@ const S = require('./server.js');
   for (let i = 0; i < 6; i++) { P('a', 'qa', { text: 'Encore une question ' + i }); ev.players.a._lastPf = 0; } assert(st().items.filter((i) => i.pid === 'a').length <= 3, 'maximum de questions par invité');
 }
 
+
+/* ---- missions secrètes configurables : liste, points, destinataires ---- */
+{
+  const ev = S.newEvent('MISSIONS'); ev.settings.teams = 2; ['a', 'b', 'c', 'd'].forEach((id, i) => { ev.players[id] = { id, name: 'P' + id, av: '🦊', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now(), team: i % 2 }; });
+  const run = (cfg) => { const it = S.mkItem('anim', 'mission'); Object.assign(it.cfg, cfg); ev.program = [it]; S.startCur(ev, it); return ev.live.cur.st; };
+  const assigned = () => Object.keys((ev.missions && ev.missions.assign) || {}).sort().join('');
+  let st = run({ list: ['Mission A', 'Mission B'], pts: 35, to: 'team', team: 1 }); assert(st.n === 2 && assigned() === 'bd' && ev.missions.list.length === 2 && ev.missions.list[0].pts === 35, 'mission : seulement l\'équipe choisie, avec ta liste et tes points (' + assigned() + ')');
+  const txts = ['b', 'd'].map((p) => ev.missions.list.find((x) => x.id === ev.missions.assign[p].mid).text); assert(txts[0] !== txts[1], 'mission : deux missions différentes quand il y en a assez');
+  ev.missions.assign = {}; st = run({ list: ['Mission A', 'Mission B', 'C'], to: 'random', n: 3 }); assert(st.n === 3 && assigned().length === 3, 'mission : tirage au sort de 3 invités');
+  ev.missions = null; st = run({ list: [], to: 'all' }); assert(st.n === 4 && ev.missions.list.length > 5, 'mission : tous les invités avec les missions par défaut');
+  const sv = JSON.stringify(S.snapFor(ev, { role: 'screen' }).view); assert(sv.includes('4 mission(s) envoyée(s) à tous les invités'), 'mission : l\'écran dit à qui');
+  ev.settings.teams = 0; ev.missions.assign = {}; st = run({ to: 'team', team: 0 }); assert(st.n === 0 && /équipes/.test(st.err), 'mission : équipe demandée sans équipes → message clair');
+}
+
 /* ---- purge RGPD ---- */
 {
   process.env.RETENTION_DAYS = '30'; const old = S.newEvent('VIEILLE'), rec = S.newEvent('RECENTE'), live = S.newEvent('EN COURS');

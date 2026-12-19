@@ -508,9 +508,10 @@ R['anim:break'] = anim({
 });
 
 R['anim:mission'] = anim({
-  init(ev, st) { let E; try { E = require('./extras3'); } catch (x) { E = null; } st.n = E ? (E.missionQuick(ev, true).n || 0) : 0; st.secs = 15; st.cfg.time = 15; },
+  init(ev, st) { const E = require('./extras3'), r = E.missionRun(ev, st.cfg); st.n = r.n || 0; st.err = r.err || ''; st.who = r.who || ''; st.got = r.ids || []; st.secs = 15; st.cfg.time = 15; },
   duration: () => 15,
-  play: (ev, st) => [{ t: 'big', text: '🕵️' }, { t: 'title', text: 'Missions secrètes !' }, { t: 'note', text: 'Regarde ton téléphone… et ne dis rien 🤫' }, { t: 'pill', text: st.n + ' mission(s) distribuée(s)' }]
+  play: (ev, st, role, pid) => { const E = require('./extras3'), mine = role === 'player' ? E.missionOf(ev, pid) : null, got = (st.got || []).includes(pid);
+    return [{ t: 'big', text: '🕵️' }, { t: 'title', text: 'Missions secrètes !' }, role === 'player' && !got ? { t: 'note', text: 'Pas de mission pour toi cette fois 😉' } : { t: 'note', text: 'Regarde ton téléphone… et ne dis rien 🤫' }, { t: 'pill', text: st.n ? st.n + ' mission(s) envoyée(s) à ' + st.who : (st.err || 'Aucune mission envoyée') }].concat(mine && got ? [{ t: 'note', text: '🎯 ' + mine.text + ' (+' + mine.pts + ' pts)' }] : []); }
 });
 
 /* Escape games de la rubrique « 🗝 Escape games » joués pendant la soirée : l'écran géant et les téléphones affichent le jeu dans un cadre. */

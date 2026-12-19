@@ -61,6 +61,22 @@ function missionQuick(ev, silent) { // missions par défaut si besoin, une missi
   if (!silent) ev.live.msg = { id: ++ev.live.seq, text: '🕵️ Missions secrètes envoyées ! Regarde ton téléphone… et ne dis rien 🤫', style: 'party', to: 'all', until: Date.now() + 8000 };
   return r;
 }
+
+/* Animation « Missions secrètes » du programme : tes propres missions (ou celles par défaut), les points, et à qui les envoyer. */
+function missionRun(ev, cfg) {
+  cfg = cfg || {}; const m = ev.missions || (ev.missions = { list: [], assign: {} }), pts = Math.max(1, Math.min(500, Math.round(+cfg.pts || 20)));
+  const lines = (Array.isArray(cfg.list) ? cfg.list : String(cfg.list || '').split('\n')).map((x) => clean(x, 120)).filter(Boolean).slice(0, 60);
+  if (lines.length) { const old = {}; m.list.forEach((x) => { old[x.text] = x.id; }); missionSet(ev, lines.map((t) => ({ id: old[t], text: t, pts }))); }
+  else { if (!m.list.length) missionSet(ev, DEFAULT_MISSIONS.map((t) => ({ text: t, pts }))); else m.list.forEach((x) => { x.pts = pts; }); }
+  let ps = allPlayers(ev).filter((p) => !p.kicked), who = 'tous les invités';
+  if (cfg.to === 'team' && !teamCount(ev)) return { err: 'Cette soirée n\'a pas d\'équipes : choisis « Tous les invités » ou crée des équipes', n: 0, who: '' };
+  if (cfg.to === 'team') { const t = Math.round(+cfg.team) || 0; ps = ps.filter((p) => p.team === t); who = 'l\'équipe ' + teamName(ev, t); }
+  else if (cfg.to === 'random') { const n = Math.max(1, Math.min(200, Math.round(+cfg.n) || 3)); ps = L.shuffle(ps).slice(0, n); who = ps.length + ' invité(s) tiré(s) au sort'; }
+  ps = ps.filter((p) => !(m.assign[p.id] && m.assign[p.id].state === 'done')); if (!ps.length) return { err: 'Aucun invité à qui envoyer', n: 0, who };
+  let pool = []; ps = L.shuffle(ps);
+  ps.forEach((p) => { if (!pool.length) pool = L.shuffle(m.list.slice()); const pick = pool.pop(); m.assign[p.id] = { mid: pick.id, state: 'open' }; });
+  return { ok: true, n: ps.length, who, ids: ps.map((p) => p.id) };
+}
 const missionOf = (ev, pid) => { const m = ev.missions; if (!m || !m.assign[pid]) return null; const a = m.assign[pid], d = m.list.find((x) => x.id === a.mid); return d ? { text: d.text, pts: d.pts, state: a.state } : null; };
 function missionClaims(ev) { const m = ev.missions; if (!m) return []; return Object.entries(m.assign).filter(([, a]) => a.state === 'claimed').map(([pid, a]) => { const d = m.list.find((x) => x.id === a.mid), p = ev.players[pid]; return d && p ? { pid, name: p.name, av: p.av, text: d.text, pts: d.pts } : null; }).filter(Boolean); }
 /* ---------- Tirage au sort animé ---------- */
@@ -124,4 +140,4 @@ function screenData(ev) {
   if (mode === 'draw') out.draw = drawView(ev);
   return out;
 }
-module.exports = { missionQuick, init, envItems, envShown, wallAdd, wallOk, gbAdd, gbOk, teamSet, teamName, missionOf, host, player, tick, hostData, screenData, resultsBand, MISSIONS };
+module.exports = { missionRun, missionQuick, init, envItems, envShown, wallAdd, wallOk, gbAdd, gbOk, teamSet, teamName, missionOf, host, player, tick, hostData, screenData, resultsBand, MISSIONS };
