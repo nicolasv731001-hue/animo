@@ -67,7 +67,7 @@ const PROVTEST = (async () => {
     assert(!PRO.aiOn() && PRO.aiInfo().provider === 'anthropic', 'sans clé : IA désactivée');
     env.OPENAI_API_KEY = 'sk-test'; env.AI_URL = base + '/v1/chat/completions'; assert(PRO.aiInfo().provider === 'openai' && PRO.aiOn(), 'clé OpenAI détectée');
     let r = await PRO.aiGenerate({ key: 'quiz', theme: 'maths', n: 5 }); assert(r.length === 1 && r[0].correct === 1, 'OpenAI : réponse lue');
-    assert(got[0].h.authorization === 'Bearer sk-test' && got[0].b.model === 'gpt-4o-mini' && got[0].b.messages[0].role === 'user', 'OpenAI : en-tête Bearer + modèle par défaut + messages');
+    assert(got[0].h.authorization === 'Bearer sk-test' && got[0].b.model === 'gpt-5.4-mini' && got[0].b.messages[0].role === 'user', 'OpenAI : en-tête Bearer + modèle par défaut + messages');
     env.AI_MODEL = 'gpt-test'; await PRO.aiGenerate({ key: 'quiz', theme: 'maths' }); assert(got[1].b.model === 'gpt-test', 'AI_MODEL respecté');
     delete env.OPENAI_API_KEY; delete env.AI_MODEL; env.GEMINI_API_KEY = 'g-test'; env.AI_URL = base + '/v1beta/models/x:generateContent'; assert(PRO.aiInfo().provider === 'gemini', 'clé Gemini détectée');
     r = await PRO.aiGenerate({ key: 'quiz', theme: 'maths' }); assert(r.length === 1 && got[2].h['x-goog-api-key'] === 'g-test' && got[2].b.contents[0].parts[0].text.includes('maths'), 'Gemini : en-tête x-goog-api-key + contenu');

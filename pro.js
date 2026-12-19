@@ -45,8 +45,8 @@ const cleanRounds = (key, arr, max) => (Array.isArray(arr) ? arr : []).slice(0, 
 /* Fournisseur d'IA : AI_PROVIDER = anthropic | openai | gemini (sinon détecté d'après la clé présente). */
 const PROV = {
   anthropic: { key: 'ANTHROPIC_API_KEY', model: 'claude-sonnet-5-5', url: () => 'https://api.anthropic.com/v1/messages', headers: (k) => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01' }), body: (m, t) => ({ model: m, max_tokens: 6000, messages: [{ role: 'user', content: t }] }), text: (j) => (j.content || []).filter((x) => x.type === 'text').map((x) => x.text).join('') },
-  openai: { key: 'OPENAI_API_KEY', model: 'gpt-4o-mini', url: () => 'https://api.openai.com/v1/chat/completions', headers: (k) => ({ Authorization: 'Bearer ' + k }), body: (m, t) => ({ model: m, messages: [{ role: 'user', content: t }] }), text: (j) => (((j.choices || [])[0] || {}).message || {}).content || '' },
-  gemini: { key: 'GEMINI_API_KEY', model: 'gemini-2.0-flash', url: (m) => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', headers: (k) => ({ 'x-goog-api-key': k }), body: (m, t) => ({ contents: [{ parts: [{ text: t }] }] }), text: (j) => (((((j.candidates || [])[0] || {}).content || {}).parts) || []).map((x) => x.text || '').join('') }
+  openai: { key: 'OPENAI_API_KEY', model: 'gpt-5.4-mini', url: () => 'https://api.openai.com/v1/chat/completions', headers: (k) => ({ Authorization: 'Bearer ' + k }), body: (m, t) => ({ model: m, messages: [{ role: 'user', content: t }] }), text: (j) => (((j.choices || [])[0] || {}).message || {}).content || '' },
+  gemini: { key: 'GEMINI_API_KEY', model: 'gemini-3.5-flash', url: (m) => 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(m) + ':generateContent', headers: (k) => ({ 'x-goog-api-key': k }), body: (m, t) => ({ contents: [{ parts: [{ text: t }] }] }), text: (j) => (((((j.candidates || [])[0] || {}).content || {}).parts) || []).map((x) => x.text || '').join('') }
 };
 const provName = () => { const w = String(process.env.AI_PROVIDER || '').toLowerCase(); if (PROV[w]) return w; return Object.keys(PROV).find((k) => process.env[PROV[k].key]) || 'anthropic'; };
 const aiOn = () => !!process.env[PROV[provName()].key];
@@ -70,7 +70,7 @@ async function aiGenerate(o) {
   const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 60000);
   let r, j; try { r = await fetch(process.env.AI_URL || pv.url(model), { method: 'POST', signal: ctl.signal, headers: Object.assign({ 'content-type': 'application/json' }, pv.headers(process.env[pv.key])), body: JSON.stringify(body) }); j = await r.json().catch(() => ({})); }
   catch (e) { throw new Error(e.name === 'AbortError' ? 'L\'IA a mis trop de temps à répondre, réessaie.' : 'Impossible de joindre l\'IA.'); } finally { clearTimeout(tm); }
-  if (!r.ok) throw new Error('L\'IA a refusé la demande (' + r.status + ')' + (r.status === 401 || r.status === 403 ? ' : clé invalide ou non autorisée (' + pv.key + ').' : '.'));
+  if (!r.ok) { const em = clean(((j && j.error && (j.error.message || j.error)) || ''), 200); throw new Error('L\'IA (' + provName() + ', modèle « ' + model + ' ») a refusé la demande (' + r.status + ')' + (r.status === 404 ? ' : modèle introuvable ou retiré. Mets le nom d\'un modèle actuel dans la variable AI_MODEL (voir la documentation du fournisseur).' : r.status === 401 || r.status === 403 ? ' : clé invalide ou non autorisée (' + pv.key + ').' : '.') + (em ? ' Détail : ' + em : '')); }
   const txt = String(pv.text(j) || '').trim(), m = /\[[\s\S]*\]/.exec(txt.replace(/```json|```/g, ''));
   let arr; try { arr = JSON.parse(m ? m[0] : txt); } catch (e) { throw new Error('La réponse de l\'IA est illisible, réessaie.'); }
   const rounds = cleanRounds(key, arr, n); if (!rounds.length) throw new Error('L\'IA n\'a rien produit d\'exploitable, réessaie avec un autre thème.');
