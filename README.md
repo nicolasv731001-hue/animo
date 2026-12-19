@@ -481,3 +481,6 @@ Les codes d'accès (animateur, co-animateur, collègues) font **6 caractères mi
 
 ### 🕵️ Missions secrètes : réglages de l'animation
 Dans Avant › Programme, ouvre l'animation « Missions secrètes » (✏️) : **tes missions** (une par ligne ; vide = celles déjà enregistrées, sinon les missions par défaut), **les points**, et **qui reçoit** : tous les invités, **une équipe**, ou **N invités tirés au sort**. Chaque destinataire reçoit une mission différente (tant qu'il y en a assez) ; les autres voient « Pas de mission pour toi cette fois ». Le bouton « 🕵️ Missions secrètes » de l'écran Pendant envoie toujours une mission à tout le monde. Tests : `test_pro.js`.
+
+### ⚡ Animations rapides réglables
+Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi du jour, Tournoi, Tableau de marque, Action ou vérité, Escape games, Missions secrètes) et « ➕ Jeu libre » ouvrent maintenant une fenêtre avec **tous les réglages du jeu** (les mêmes que dans le Programme), pré-remplis avec **tes derniers réglages** (gardés sur cet appareil), puis « 🚀 Lancer maintenant ». Le serveur ne retient que les champs prévus par le jeu. Seul « Mode secours » garde sa question simple (le message à afficher).

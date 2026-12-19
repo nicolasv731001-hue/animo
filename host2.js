@@ -295,7 +295,21 @@
         row(btn('🌍 Partager', async () => { try { const r = await A.api('/api/community/publish', { key: it.key, title: ti.value, desc: de.value, adult: !!D.sh_a, rounds: it.rounds }); A.toast('Partagé (' + r.n + ' questions) ✔'); close(); } catch (e) { A.toast(e.message); } }, 'ok')));
     });
   }
+
+  /* ---------- ⚡ Lancement rapide configurable (boutons « Animations rapides » et « Jeu libre ») ---------- */
+  function quickLaunch(kind, key) {
+    const def = (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key); if (!def) return;
+    let saved = {}; try { saved = JSON.parse(A.store.get('ql_' + key) || '{}') || {}; } catch (e) { saved = {}; }
+    const cfg = Object.assign(JSON.parse(JSON.stringify(def.cfg || {})), saved);
+    modal((def.emoji || '') + ' ' + def.name, (box, close) => {
+      if (def.how || def.desc) box.appendChild(el('p', 'small muted', def.how || def.desc));
+      (def.cfgf || []).forEach((f) => { try { box.appendChild(window._H.fieldNode(f, cfg, null)); } catch (e) { /* champ non géré */ } });
+      box.appendChild(el('div', 'small muted', 'Tes réglages sont gardés pour la prochaine fois. Pour des questions ou contenus sur mesure, ajoute le jeu dans le Programme.'));
+      const go = btn('🚀 Lancer maintenant', async () => { go.disabled = true; try { A.store.set('ql_' + key, JSON.stringify(cfg)); } catch (e) { /* */ } close(); const r = await H('launchAdhoc', { kind, key, cfg }); if (r && r.err) return A.toast(r.err); if (kind === 'game' && key === 'actionverite') await H('g', { a: 'start' }); });
+      box.appendChild(row(go, btn('Annuler', close, 'ghost')));
+    });
+  }
   window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
-  window._H.pickEscape = pickEscape;
+  window._H.pickEscape = pickEscape; window._H.quickLaunch = quickLaunch; window._H.fieldNode = fieldNode;
   window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
 })();

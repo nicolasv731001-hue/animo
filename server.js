@@ -125,6 +125,12 @@ function mkItem(kind, key) {
   const def = kind === 'anim' ? ANIM[key] : GAME[key]; if (!def) return null;
   return { id: rid(4), kind, key, title: def.name, cfg: JSON.parse(JSON.stringify(def.cfg || {})), rounds: JSON.parse(JSON.stringify(def.sample || [])), on: true, auto: true, done: false };
 }
+/* Réglages envoyés avec un lancement rapide : uniquement les champs prévus par le jeu, valeurs simples. */
+function adhocCfg(def, cfg) {
+  const out = {}; if (!def || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return out; const ok = new Set((def.cfgf || []).map((f) => f.k));
+  Object.keys(cfg).forEach((k) => { if (!ok.has(k)) return; const v = cfg[k]; if (typeof v === 'number' && isFinite(v)) out[k] = v; else if (typeof v === 'boolean') out[k] = v; else if (typeof v === 'string') out[k] = v.slice(0, 2000); else if (Array.isArray(v)) out[k] = v.slice(0, 100).map((x) => String(x).slice(0, 300)); });
+  return out;
+}
 function sanitizeProgram(arr) {
   return (Array.isArray(arr) ? arr : []).slice(0, 120).map((it) => {
     const def = it.kind === 'anim' ? ANIM[it.key] : GAME[it.key]; if (!def) return null;
@@ -376,7 +382,7 @@ function hostAction(ev, a, d, sess) {
   if (/^(tour|board|poll|rank)\./.test(a)) { const r = SP.host(ev, a, d); if (r.err) return r; if (a === 'tour.create') { AC.gen(ev); AC.applySquads(ev, d.squads); } dirty(ev); saveLater(); return r; }
   switch (a) {
     case 'launch': { const it = ev.program.find((x) => x.id === d.id); if (!it || !startCur(ev, it)) return { err: 'Jeu introuvable' }; break; }
-    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; startCur(ev, it); break; }
+    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
     case 'g': if (!cur) return { err: 'Aucun jeu en cours' }; if (d.a === 'close') endCur(ev, true); else ENG[cur.mode].host(ev, cur.st, d.a, d.d); break;

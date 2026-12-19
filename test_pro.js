@@ -61,6 +61,17 @@ const S = require('./server.js');
   ev.settings.teams = 0; ev.missions.assign = {}; st = run({ to: 'team', team: 0 }); assert(st.n === 0 && /équipes/.test(st.err), 'mission : équipe demandée sans équipes → message clair');
 }
 
+
+/* ---- lancement rapide avec réglages (Animations rapides) ---- */
+{
+  const ev = S.newEvent('RAPIDE'); ev.settings.teams = 2; ['a', 'b', 'c', 'd'].forEach((id, i) => { ev.players[id] = { id, name: 'P' + id, av: '🦊', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now(), team: i % 2 }; });
+  const r = S.hostAction(ev, 'launchAdhoc', { kind: 'anim', key: 'mission', cfg: { list: ['Fais rire 3 personnes', 'Trinque avec un inconnu'], to: 'team', team: 0, pts: 40, evil: '<script>', time: 99999 } }, { role: 'host' });
+  const cur = ev.live.cur; assert(cur && cur.key === 'mission', 'lancement rapide : animation lancée');
+  assert(cur.st.n === 2 && Object.keys(ev.missions.assign).sort().join('') === 'ac' && ev.missions.list[0].pts === 40, 'lancement rapide : missions envoyées à l\'équipe choisie seulement');
+  assert(!('evil' in cur.st.cfg) && cur.st.cfg.time !== 99999, 'lancement rapide : champs inconnus ignorés');
+  const r2 = S.hostAction(ev, 'launchAdhoc', { kind: 'anim', key: 'wheel', cfg: 'n\'importe quoi' }, { role: 'host' }); assert(ev.live.cur.key === 'wheel', 'lancement rapide : réglages invalides ignorés, animation lancée quand même');
+}
+
 /* ---- purge RGPD ---- */
 {
   process.env.RETENTION_DAYS = '30'; const old = S.newEvent('VIEILLE'), rec = S.newEvent('RECENTE'), live = S.newEvent('EN COURS');
