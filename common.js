@@ -76,9 +76,9 @@
 
   /* ---------- thèmes ---------- */
   A.themeEv = (ev) => {
-    const b = ev && ev.brand; const key = ev ? ev.theme + '|' + (b && b.on ? b.color + b.logo : '') : ''; if (A._tk === key) return; A._tk = key; A._theme = null;
-    if (b && b.on) { A.theme('entreprise'); const r = document.documentElement.style; const hex = b.color || '#0b5ed7'; r.setProperty('--ac', hex); r.setProperty('--ac2', hex); const m = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))), L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], on = (1.05) / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#111111'; ['--on', '--on2', '--on3'].forEach((k) => r.setProperty(k, on)); const d = $('.deco'); if (d) d.textContent = ''; let lg = $('#brandlogo'); if (!lg) { lg = el('img'); lg.id = 'brandlogo'; lg.style.cssText = 'position:fixed;top:.5em;right:.7em;height:3.2em;max-width:30vw;object-fit:contain;z-index:5;background:#fff;border-radius:.4em;padding:.2em'; document.body.appendChild(lg); } lg.style.display = b.logo ? '' : 'none'; if (b.logo) lg.src = '/m/' + b.logo; }
-    else { const lg = $('#brandlogo'); if (lg) lg.style.display = 'none'; A.theme(ev.theme); }
+    const b = ev && ev.brand; const key = ev ? ev.theme + '|' + (b && b.on ? b.color + b.logo + (b.bg || '') : '') : ''; if (A._tk === key) return; A._tk = key; A._theme = null;
+    if (b && b.on) { A.theme('entreprise'); const r = document.documentElement.style; const hex = b.color || '#0b5ed7'; r.setProperty('--ac', hex); r.setProperty('--ac2', hex); const m = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))), L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], on = (1.05) / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#111111'; ['--on', '--on2', '--on3'].forEach((k) => r.setProperty(k, on)); const d = $('.deco'); if (d) d.textContent = ''; let lg = $('#brandlogo'); if (!lg) { lg = el('img'); lg.id = 'brandlogo'; lg.style.cssText = 'position:fixed;top:.5em;right:.7em;height:3.2em;max-width:30vw;object-fit:contain;z-index:5;background:#fff;border-radius:.4em;padding:.2em'; document.body.appendChild(lg); } lg.style.display = b.logo ? '' : 'none'; if (b.logo) lg.src = '/m/' + b.logo; document.body.style.background = b.bg ? 'linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)), url(/m/' + b.bg + ') center/cover fixed' : ''; }
+    else { const lg = $('#brandlogo'); if (lg) lg.style.display = 'none'; document.body.style.background = ''; A.theme(ev.theme); }
   };
   A.theme = (id) => {
     const t = (C.THEMES || []).find((x) => x.id === id) || (C.THEMES || [])[0]; if (!t) return;
@@ -205,6 +205,7 @@
     pill(b) { return el('div', 'pill', b.text); },
     fb(b) { return el('div', 'fb ' + (b.ok ? 'ok' : 'ko'), b.text); },
     notes(b) { const d = el('div', 'notes'); (b.items || []).forEach((n, i) => { const x = el('div', 'note' + (n.fresh ? ' fresh' : '')); x.style.setProperty('--r', ((i * 37) % 7 - 3) + 'deg'); if (n.img) { const im = el('img', 'ni'); im.src = n.img; im.style.cssText = 'max-width:100%;max-height:160px;border-radius:8px;display:block;margin:0 auto 4px'; x.appendChild(im); } x.append(el('div', 'nt', n.text || ''), el('div', 'nw', n.who)); d.appendChild(x); }); return d; },
+    cloud(b) { const d = el('div', 'cloud'), it = b.items || [], mx = Math.max(1, ...it.map((x) => x.n)); it.forEach((x, i) => { const sp = el('span', 'cw', x.w); sp.style.fontSize = (0.9 + 2.6 * Math.sqrt(x.n / mx)) + 'em'; sp.style.setProperty('--h', (i * 47) % 360); sp.title = x.n + '×'; d.appendChild(sp); }); return d; },
     chips(b) { const d = el('div', 'chips'); (b.items || []).forEach((i) => d.appendChild(el('span', 'chip ' + (i.cls || ''), i.label))); return d; },
     card(b) { return el('h3', 'title', b.title); },
     clues(b) { const d = el('div', 'clues'); (b.items || []).forEach((c) => d.appendChild(el('div', 'clue', '💡 ' + c))); return d; },

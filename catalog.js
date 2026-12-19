@@ -581,6 +581,8 @@
     custom: 'Animation sur mesure : tu choisis la consigne, le type de réponse (écrire, choisir ou envoyer une photo) et comment les réponses s\'affichent en direct (post-its, liste, diaporama, histoire). Tu peux enchaîner plusieurs questions (import Excel/CSV possible).',
     predfree: 'Prédictions libres : chaque invité écrit ses prédictions sur son téléphone ; elles apparaissent en direct sur l\'écran comme des post-its.',
     story: 'Histoire collective : chacun ajoute un mot ou une phrase à son tour, et l\'histoire se construit en direct sur l\'écran.',
+    wordcloud: 'Nuage de mots : une question, chacun répond en un mot ou deux depuis son téléphone. Les mots les plus cités grossissent en direct sur l\'écran.',
+    qna: 'Questions du public : les invités posent leurs questions et votent pour celles des autres (👍). Tu valides (si l\'option est cochée), tu mets la question la plus votée à l\'écran, puis tu la marques « répondu ».',
     wordwall: 'Mur de messages modéré : les invités écrivent un message sur leur téléphone. Rien ne s\'affiche avant que tu l\'aies validé (boutons ✅ dans les contrôles, ou « Tout valider »). Tu peux effacer un message ou tout vider, et changer l\'affichage (post-its, liste, diaporama).',
     photovote: 'Chasse photo avec votes : tu donnes un thème, chacun envoie une photo, tu ouvres le vote (photos numérotées, vote anonyme, pas pour sa propre photo), puis le podium s\'affiche et les 3 meilleures photos gagnent des points.',
     openq: 'Question ouverte : tu poses une question (« Je n\'ai jamais… »), les réponses défilent avec le prénom de l\'auteur.',
@@ -672,13 +674,15 @@
     custom: 'Une animation spéciale préparée pour la soirée.\nSuis les consignes affichées sur l\'écran et réponds sur ton téléphone.',
     predfree: 'Fais ton pronostic sur ton téléphone : choisis ton option ou écris ta réponse.\nLe résultat sera dévoilé plus tard.',
     story: 'Une histoire collective : chacun ajoute une phrase depuis son téléphone.\nLes phrases s\'enchaînent sur l\'écran géant.',
+    wordcloud: 'Réponds en un mot ou deux sur ton téléphone.\nLes mots les plus cités grossissent sur l\'écran géant.',
+    qna: 'Pose ta question depuis ton téléphone.\nVote pour celles des autres : la plus votée passe à l\'écran.',
     wordwall: 'Écris un message depuis ton téléphone.\nIl apparaîtra sur l\'écran géant après validation par l\'animateur.',
     openq: 'Une question ouverte : réponds librement sur ton téléphone.\nLes réponses s\'affichent sur l\'écran géant.',
     photovote: 'Un thème est annoncé : prends et envoie ta photo depuis ton téléphone.\nEnsuite, tout le monde vote (anonymement) pour la meilleure. Podium et points !',
     photochal: 'Un défi photo : prends la photo qui correspond au thème avec ton téléphone.\nElle s\'affiche sur l\'écran géant.'
   };
   ANIMS.forEach((a) => { if (GHA[a.key]) a.gh = GHA[a.key]; });
-  ['casino-roulette', 'casino-blackjack', 'casino-coin', 'casino-hilo', 'casino-dice', 'custom', 'predfree', 'story', 'wordwall'].forEach((k) => { const a = ANIMS.find((x) => x.key === k); if (!a) return; a.cfgf = (a.cfgf || []).slice(); const has = (n) => a.cfgf.some((f) => f.k === n);
+  ['casino-roulette', 'casino-blackjack', 'casino-coin', 'casino-hilo', 'casino-dice', 'custom', 'predfree', 'story', 'wordwall', 'wordcloud', 'qna'].forEach((k) => { const a = ANIMS.find((x) => x.key === k); if (!a) return; a.cfgf = (a.cfgf || []).slice(); const has = (n) => a.cfgf.some((f) => f.k === n);
     if (!has('nbRounds')) a.cfgf.push({ k: 'nbRounds', l: '🔢 Nombre de manches (1 = une seule)', t: 'num', d: 1 });
     if (!has('times')) a.cfgf.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 90, 60, 45 — la dernière valeur se répète. Vide = pas de limite (tu arrêtes toi-même)', t: 'text', d: '' }); });
 
@@ -705,13 +709,15 @@ function guestAnims() {
     f.push({ k: 'chars', l: 'Longueur maximale d\'une réponse (caractères)', t: 'num', d: o.chars || 160, adv: true, when: (c) => c.kind === 'text' || !c.kind });
     return f;
   };
-  const NP = [['notes', '🗒 Post-its', 'Notes colorées en vrac'], ['list', '📋 Liste', 'Une ligne par réponse'], ['slide', '🎞 Une par une', 'Diaporama avec l\'auteur']];
+  const NP = [['notes', '🗒 Post-its', 'Notes colorées en vrac'], ['list', '📋 Liste', 'Une ligne par réponse'], ['slide', '🎞 Une par une', 'Diaporama avec l\'auteur'], ['cloud', '☁️ Nuage de mots', 'Les mots qui reviennent grossissent']];
   const mk = (key, name, emoji, desc, o, cfg) => ({ key, name, emoji, desc, guest: true, cfgf: form(o), cfg: Object.assign({ kind: 'text', layout: 'notes', max: o.max, chars: o.chars || 160, mod: false, anon: false, prompt: o.ph }, cfg || {}) });
   return [
     mk('custom', 'Animation sur mesure', '🧩', 'Invente ton propre jeu : les invités écrivent, choisissent ou envoient une photo, et tout s\'affiche en direct.', { pickKind: true, layouts: NP.concat([['story', '📖 Histoire', 'Les textes s\'enchaînent']]), max: 3, ph: 'Ex. : Ton souhait pour 2027' }),
     mk('predfree', 'Prédictions libres', '🔮', 'Les invités écrivent leur prédiction (« Prédiction de Léa : … ») : elle apparaît en direct comme un post-it.', { layouts: NP, max: 3, ph: 'Ta prédiction pour l\'année qui vient' }),
     mk('story', 'Histoire collective', '📖', 'Chacun ajoute un mot ou une phrase : l\'histoire se construit en direct sur l\'écran.', { max: 1, chars: 60, ph: 'Ajoute la suite de l\'histoire', lab: '{nom} : la suite…', maxl: 'Combien d\'ajouts par invité ?' }, { layout: 'story' }),
     mk('wordwall', 'Mur de messages (modéré)', '💬', 'Les invités envoient un message : tu le valides (✅) avant qu\'il apparaisse en direct sur l\'écran, en post-its.', { layouts: NP, max: 3, chars: 120, ph: 'Laisse un message pour la soirée !', lab: '{nom} : …' }, { mod: true }),
+    mk('wordcloud', 'Nuage de mots', '☁️', 'Pose une question : les mots les plus cités grossissent en direct sur l\'écran (type Mentimeter).', { layouts: NP, max: 3, chars: 40, ph: 'En un mot : comment tu te sens ce soir ?', lab: '{nom} : un mot…' }, { layout: 'cloud', anon: false }),
+    mk('qna', 'Questions du public', '🙋', 'Les invités posent des questions et votent pour les leurs : tu mets la plus votée à l\'écran (type Slido).', { max: 3, chars: 200, ph: 'Pose ta question à l\'animateur, aux mariés, au directeur…', lab: '{nom} : …', maxl: 'Combien de questions par invité ?' }, { mod: true }),
     mk('openq', 'Question ouverte', '❓', 'Pose une question (« Je n\'ai jamais… », « Ton meilleur souvenir… ») : les réponses défilent avec leur auteur.', { layouts: NP, max: 2, chars: 120, ph: 'Je n\'ai jamais…', lab: '{nom} : je n\'ai jamais…' }, { layout: 'slide' }),
     PV,
     mk('photochal', 'Défi photo libre', '📸', 'Les invités envoient une photo en réponse à ton défi : elles apparaissent en direct.', { layouts: [NP[0], NP[2]], max: 1, ph: 'Photo de ton plus beau sourire', maxl: 'Combien de photos par invité ?' }, { kind: 'photo' }),

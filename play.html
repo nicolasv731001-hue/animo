@@ -48,7 +48,7 @@
   Object.assign(DICT.es,{'Chasse au trésor':'Búsqueda del tesoro','Questions à l\'animateur':'Preguntas al animador','Ta table':'Tu mesa','Équipes':'Equipos','Menu & allergies':'Menú y alergias','Mes allergies':'Mis alergias','Valider':'Validar','Envoyer':'Enviar','Bataille navale':'Hundir la flota','Créer mon équipe':'Crear mi equipo','Quitter mon équipe':'Salir de mi equipo','Je me présente':'Me presento','Partager mon récap':'Compartir mi resumen','Ta réponse':'Tu respuesta','Ton mot':'Tu palabra','Tape le même mot':'Escribe la misma palabra'});
   let LANG=LS('lang')||'fr'; if(!DICT[LANG]&&LANG!=='fr')LANG='fr';
   const tr=s=>(DICT[LANG]&&DICT[LANG][s])||s;
-  function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
+  function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('cb',LS('cb')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
     const m=[['#jt+div+div label.f','Ton pseudo'],['#jav',null]]; const ls=document.querySelectorAll('#join label.f'); if(ls[0])ls[0].textContent=tr('Ton pseudo'); if(ls[1])ls[1].textContent=tr('Ton avatar'); $('#jgo').textContent=tr('Rejoindre la soirée'); }
   let sess=null; try{sess=JSON.parse(A.store.get(K)||'null')}catch(e){}
   if(A.q('pv')){ sess={pid:A.q('pv'),token:A.q('pt'),name:''}; A.store.set=function(){}; document.documentElement.classList.add('pvmode') }
@@ -203,7 +203,7 @@
     box.appendChild(nc);
     const ac=el('div','card a11y');ac.style.marginTop='.8em';ac.appendChild(el('h3',null,'⚙️ '+tr('Réglages')));
     const sz=el('select');[['1','A'],['2','A+'],['3','A++']].forEach(([v,l])=>{const o=el('option',null,tr('Taille du texte')+' : '+l);o.value=v;if((LS('size')||'1')===v)o.selected=true;sz.appendChild(o)});sz.onchange=()=>{LS('size',sz.value);applyPrefs()};ac.appendChild(sz);
-    [['hc','Contraste élevé'],['mute','Couper les sons'],['nomo','Réduire les animations']].forEach(([k,l])=>{const lb=el('label','chk');const cb=el('input');cb.type='checkbox';cb.checked=LS(k)==='1';cb.onchange=()=>{LS(k,cb.checked?'1':null);applyPrefs()};lb.append(cb,el('span',null,tr(l)));ac.appendChild(lb)});
+    [['hc','Contraste élevé'],['cb','Mode daltonien (couleurs adaptées + symboles ✔ ✖)'],['mute','Couper les sons'],['nomo','Réduire les animations']].forEach(([k,l])=>{const lb=el('label','chk');const cb=el('input');cb.type='checkbox';cb.checked=LS(k)==='1';cb.onchange=()=>{LS(k,cb.checked?'1':null);applyPrefs()};lb.append(cb,el('span',null,tr(l)));ac.appendChild(lb)});
     const lg=el('select');[['fr','Français'],['en','English'],['es','Español']].forEach(([v,l])=>{const o=el('option',null,l);o.value=v;if(LANG===v)o.selected=true;lg.appendChild(o)});lg.onchange=()=>{LANG=lg.value;LS('lang',LANG);applyPrefs();drawTabs._s='';if(snap)onSnap(snap)};const ll=el('div','small muted',tr('Langue des menus'));ll.style.marginTop='.5em';ac.append(ll,lg);
     box.appendChild(ac);
   }

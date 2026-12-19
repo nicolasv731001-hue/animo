@@ -131,7 +131,7 @@
             h.append(ttl, row(btn('↑', () => { if (i) { [it.rounds[i - 1], it.rounds[i]] = [it.rounds[i], it.rounds[i - 1]]; OPEN.clear(); draw(); } }, 'ghost sm'), btn('⎘', () => { it.rounds.splice(i + 1, 0, JSON.parse(JSON.stringify(r))); OPEN.clear(); draw(); }, 'ghost sm'), btn('🗑', () => { it.rounds.splice(i, 1); OPEN.clear(); draw(); }, 'danger sm'))); c.appendChild(h);
             if (isOpen) { const sub = el('div'); const redraw = () => { sub.textContent = ''; schema.forEach((f) => sub.appendChild(fieldNode(f, r, redraw))); }; redraw(); c.appendChild(sub); } rw.appendChild(c); });
         }; draw(); redrawAll = draw; box.appendChild(rw);
-        bar.append(btn('➕ Ajouter une question', () => { it.rounds.push({}); OPEN.add(it.rounds.length - 1); FLT = ''; draw(); const cs = rw.querySelectorAll('.rcard'); if (cs.length) cs[cs.length - 1].scrollIntoView({ block: 'center' }); }), ...(['quiz', 'vraifaux', 'avantapres', 'leplusproche', 'ordre', 'quitteoudouble', 'quidenous', 'tupreferes', 'actionverite', 'dessine', 'quiadit'].includes(it.key) ? [btn('📚 Ajouter depuis la bibliothèque', () => libPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); }))] : []), btn('📥 Importer Excel / CSV (avec colonne image)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm'), btn('🗑 Supprimer toutes les questions', () => { if (it.rounds.length && confirm('Supprimer les ' + it.rounds.length + ' question(s) de « ' + (it.title || def.name) + ' » ? (Tu pourras ensuite en ajouter ou importer de nouvelles. Rien n\'est définitif tant que tu n\'as pas cliqué sur Enregistrer.)')) { it.rounds.length = 0; draw(); A.toast('Questions supprimées (pense à Enregistrer)'); } }, 'danger sm'));
+        bar.append(btn('➕ Ajouter une question', () => { it.rounds.push({}); OPEN.add(it.rounds.length - 1); FLT = ''; draw(); const cs = rw.querySelectorAll('.rcard'); if (cs.length) cs[cs.length - 1].scrollIntoView({ block: 'center' }); }), ...(['quiz', 'vraifaux', 'avantapres', 'leplusproche', 'ordre', 'quitteoudouble', 'quidenous', 'tupreferes', 'actionverite', 'dessine', 'quiadit'].includes(it.key) ? [btn('📚 Ajouter depuis la bibliothèque', () => libPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), btn('✨ Générer avec l\'IA', () => aiPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), btn('🌍 Quiz des autres animateurs', () => commPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), ...(it.rounds.length >= 3 ? [btn('🌍 Partager ce quiz', () => sharePublish(it), 'ghost sm')] : [])] : []), btn('📥 Importer Excel / CSV (avec colonne image)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm'), btn('🗑 Supprimer toutes les questions', () => { if (it.rounds.length && confirm('Supprimer les ' + it.rounds.length + ' question(s) de « ' + (it.title || def.name) + ' » ? (Tu pourras ensuite en ajouter ou importer de nouvelles. Rien n\'est définitif tant que tu n\'as pas cliqué sur Enregistrer.)')) { it.rounds.length = 0; draw(); A.toast('Questions supprimées (pense à Enregistrer)'); } }, 'danger sm'));
       }
       bar.append(btn('✔ Enregistrer', async () => { await save(); close(); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.'));
       wrap.append(box, bar); box0.appendChild(wrap);
@@ -205,7 +205,7 @@
     S.players.forEach((p, i) => { const d = el('div', 'rr r' + (i + 1)); d.append(el('span', 'n', i + 1), el('span', 'av', p.av), el('span', 'nm', p.name), el('span', 'v', p.score)); t.appendChild(d); });
     if (!S.players.length) t.appendChild(el('div', 'muted', 'Aucun joueur pour le moment.'));
     root.appendChild(sect('🏆 Classement général (' + S.players.length + ' joueurs)', t, S.teamTotals.length ? (() => { const d = el('div', 'teams'); S.teamTotals.forEach((x) => { const c = el('div', 'tm'); c.style.setProperty('--c', x.color); c.append(el('div', null, x.emoji + ' ' + x.name), el('b', null, x.val)); d.appendChild(c); }); return d; })() : null));
-    root.appendChild(sect('📤 Exports & finale', row(btn('📥 Classement + enquête (CSV)', () => download('/api/export?e=' + CODE(), 'soiree-' + CODE() + '.csv'), ro() ? 'hidden' : ''), btn('📥 Tournoi (CSV)', () => download('/api/export?e=' + CODE() + '&kind=tour', 'tournoi-' + CODE() + '.csv'), 'ghost'), btn('🎬 Lancer la finale (diaporama)', () => H('launchAdhoc', { kind: 'anim', key: 'finale' })), btn('📝 Enquête de satisfaction', () => H('launchAdhoc', { kind: 'anim', key: 'survey' }), 'ghost'))));
+    root.appendChild(sect('📤 Exports & finale', row(btn('📄 Rapport de soirée (PDF à envoyer au client)', () => { window.open('/api/report?e=' + CODE() + '&k=' + encodeURIComponent(A.tok()), '_blank'); }, 'ok'), btn('📥 Classement + enquête (CSV)', () => download('/api/export?e=' + CODE(), 'soiree-' + CODE() + '.csv'), ro() ? 'hidden' : ''), btn('📥 Tournoi (CSV)', () => download('/api/export?e=' + CODE() + '&kind=tour', 'tournoi-' + CODE() + '.csv'), 'ghost'), btn('🎬 Lancer la finale (diaporama)', () => H('launchAdhoc', { kind: 'anim', key: 'finale' })), btn('📝 Enquête de satisfaction', () => H('launchAdhoc', { kind: 'anim', key: 'survey' }), 'ghost'))));
   };
   /* liste des escape games : un clic = on lance celui-là tout de suite */
   function pickEscape(cb) {
@@ -255,7 +255,47 @@
       show();
     });
   }
-  window._H.libPick = libPick;
+
+  /* ---------- ✨ Génération de questions par IA ---------- */
+  const SHARE_KEYS = ['quiz', 'vraifaux', 'avantapres', 'leplusproche', 'ordre', 'quitteoudouble', 'quidenous', 'tupreferes', 'actionverite', 'dessine', 'quiadit'];
+  const rtxt = (r) => (r.q || r.word || '') + (r.opts ? '  →  ' + r.opts[r.correct != null ? r.correct : 0] : r.items ? '  (' + r.items.length + ' éléments)' : r.answer != null ? '  →  ' + r.answer + (r.unit ? ' ' + r.unit : '') : r.correct != null && !r.opts ? '  →  ' + (r.correct ? 'Faux / Après' : 'Vrai / Avant') : '');
+  function aiPick(key, cb) {
+    modal('✨ Générer des questions avec l\'IA', (box, close) => {
+      const body = el('div'); box.appendChild(body);
+      A.api('/api/ai').then((st) => {
+        if (!st.on) { body.append(el('p', null, 'L\'IA n\'est pas encore activée sur ce serveur.'), el('p', 'small muted', 'Pour l\'activer : dans Render › Environment, ajoute une clé : ANTHROPIC_API_KEY (Claude), OPENAI_API_KEY (ChatGPT) ou GEMINI_API_KEY (Gemini). Chaque génération coûte quelques centimes.')); return; }
+        D.ai_th = D.ai_th || ''; const th = input('ai_th', 'Thème (ex. années 90, mariage de Julie et Marc, culture du groupe, rugby…)'), ex = area('ai_ex', 'Précisions : prénoms, anecdotes, goûts des invités… (facultatif)', 3);
+        const mk = (l, opts, v) => { const s2 = el('select'); opts.forEach(([a, b]) => { const o = el('option', null, b); o.value = a; s2.appendChild(o); }); s2.value = v; const w = el('label', 'small', l); w.style.cssText = 'display:block;margin:.4em 0'; w.appendChild(s2); return [w, s2]; };
+        const [wn, nn] = mk('Nombre de questions', [5, 10, 15, 20, 30].map((v) => [v, v + ' questions']), 10), [wl, lv] = mk('Difficulté', [['', 'Variée'], ['facile', 'Facile'], ['moyen', 'Moyenne'], ['difficile', 'Difficile']], ''), ad = (D.ai_ad = false, check('ai_ad', 'Soirée entre adultes (humour piquant autorisé)', { v: false }));
+        const out = el('div'); out.style.marginTop = '.6em'; let cur = [];
+        const draw = () => { out.textContent = ''; if (!cur.length) return; out.appendChild(el('div', 'small muted', 'Relis avant de jouer : l\'IA peut se tromper. Retire (✖) ce qui ne va pas.')); cur.forEach((r, i) => { const d = el('div', 'row'); d.style.cssText = 'align-items:flex-start;gap:.4em;margin:.25em 0'; const b = btn('✖', () => { cur.splice(i, 1); draw(); }, 'ghost sm'); d.append(b, el('span', 'small grow', rtxt(r))); out.appendChild(d); }); out.appendChild(row(btn('➕ Ajouter ' + cur.length + ' question(s)', () => { close(); cb({ rounds: cur }); }, 'ok'))); };
+        const go = btn('✨ Générer', async () => { go.disabled = true; go.textContent = '⏳ L\'IA réfléchit…'; try { const r = await A.api('/api/ai/questions', { key, theme: th.value, extra: ex.value, n: +nn.value, level: lv.value, adult: !!D.ai_ad }); cur = r.rounds; draw(); } catch (e) { out.textContent = e.message; } go.disabled = false; go.textContent = '✨ Générer'; });
+        body.append(th, ex, wn, wl, ad, row(go), out);
+      }).catch((e) => { body.textContent = e.message; });
+    });
+  }
+  /* ---------- 🌍 Quiz partagés entre animateurs ---------- */
+  function commPick(key, cb) {
+    modal('🌍 Quiz partagés par les animateurs', (box, close) => {
+      const body = el('div'); box.appendChild(body); const sh = el('input'); sh.placeholder = '🔎 Chercher (titre, thème, auteur)…'; const list = el('div'); body.append(sh, list);
+      const load = async () => {
+        list.textContent = 'Chargement…'; let items; try { items = (await A.api('/api/community?key=' + encodeURIComponent(key || '') + '&q=' + encodeURIComponent(sh.value))).items; } catch (e) { list.textContent = e.message; return; }
+        list.textContent = ''; if (!items.length) list.appendChild(el('p', 'muted', 'Aucun quiz partagé pour l\'instant. Sois le premier : bouton « 🌍 Partager ce quiz » dans l\'éditeur.'));
+        items.forEach((x) => { const d = el('div', 'card'); d.style.margin = '.4em 0'; d.append(el('b', null, x.title + (x.adult ? ' 🔞' : '')), el('div', 'small muted', x.n + ' questions · par ' + x.by + ' · ' + x.dl + ' utilisation(s)' + (x.hidden ? ' · masqué (signalé)' : '')), x.desc ? el('div', 'small', x.desc) : '',
+          row(btn('➕ Utiliser', async () => { if (x.adult && !confirm('Quiz réservé à une soirée entre adultes. Continuer ?')) return; try { const r = await A.api('/api/community/get?id=' + x.id); close(); cb(r, x); } catch (e) { A.toast(e.message); } }, 'ok sm'),
+            x.mine ? btn('🗑 Retirer', async () => { if (!confirm('Retirer ce quiz de la bibliothèque partagée ?')) return; await A.api('/api/community/delete', { id: x.id }); load(); }, 'ghost sm') : btn('🚩 Signaler', async () => { await A.api('/api/community/flag', { id: x.id }); A.toast('Merci, c\'est signalé'); }, 'ghost sm'))); list.appendChild(d); });
+      };
+      let tm; sh.oninput = () => { clearTimeout(tm); tm = setTimeout(load, 300); }; load();
+    });
+  }
+  function sharePublish(it) {
+    modal('🌍 Partager ce quiz', (box, close) => {
+      D.sh_t = it.title || ''; D.sh_d = ''; const ti = input('sh_t', 'Titre du quiz (ex. Culture générale facile)', { v: it.title || '' }), de = input('sh_d', 'Description courte (facultatif)'), ad = (D.sh_a = false, check('sh_a', 'Réservé aux adultes', { v: false }));
+      box.append(el('p', 'small muted', it.rounds.length + ' question(s) seront visibles et réutilisables gratuitement par tous les animateurs, avec ton identifiant comme auteur. Ne mets pas d\'informations privées (prénoms d\'invités, etc.).'), ti, de, ad,
+        row(btn('🌍 Partager', async () => { try { const r = await A.api('/api/community/publish', { key: it.key, title: ti.value, desc: de.value, adult: !!D.sh_a, rounds: it.rounds }); A.toast('Partagé (' + r.n + ' questions) ✔'); close(); } catch (e) { A.toast(e.message); } }, 'ok')));
+    });
+  }
+  window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
   window._H.pickEscape = pickEscape;
   window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
 })();

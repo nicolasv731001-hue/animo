@@ -17,5 +17,13 @@ services:
         sync: false
       - key: SUPPORT_EMAIL
         sync: false
+      - key: ANTHROPIC_API_KEY   # facultatif : active ✨ Générer des questions avec l'IA
+        sync: false
+      - key: OPENAI_API_KEY      # facultatif : ChatGPT à la place de Claude (aussi AI_PROVIDER=openai)
+        sync: false
+      - key: GEMINI_API_KEY      # facultatif : Gemini à la place de Claude (aussi AI_PROVIDER=gemini)
+        sync: false
+      - key: RETENTION_DAYS      # facultatif : supprime les soirées terminées depuis N jours (RGPD)
+        sync: false
       - key: DATA_DIR
         value: /data

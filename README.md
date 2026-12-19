@@ -466,3 +466,15 @@ Casse numérique 💾, Le labyrinthe des souvenirs 🧠, Le trésor des Templier
 
 
 Les codes d'accès (animateur, co-animateur, collègues) font **6 caractères minimum** (les anciens codes plus courts continuent de fonctionner jusqu'à leur changement).
+
+
+### ✨ IA, 🌍 partage, 📄 rapport, 🏢 marque, ☁️ nuage de mots, 🙋 questions du public
+- **Générer des questions avec l'IA** : dans l'éditeur d'un quiz (et des autres jeux de questions), bouton « ✨ Générer avec l'IA » : thème + précisions (prénoms, anecdotes) → aperçu à relire → ajout. Il faut une clé dans Render › Environment : `ANTHROPIC_API_KEY` (Claude), `OPENAI_API_KEY` (ChatGPT) ou `GEMINI_API_KEY` (Gemini) ; le fournisseur est détecté d'après la clé présente, ou imposé par `AI_PROVIDER` (`anthropic`, `openai`, `gemini`). Pour changer de modèle : `AI_MODEL` (défauts : `claude-sonnet-5-5`, `gpt-4o-mini`, `gemini-2.0-flash` — mets le nom du modèle actuel du fournisseur si ces défauts sont périmés). `AI_URL` permet d'utiliser un serveur compatible. Autre réglage : `AI_PER_HOUR` (générations par animateur et par heure, défaut 30). Sans clé, le bouton explique quoi faire. Les questions sont nettoyées (indices, doublons, balises) mais **l'IA peut se tromper : toujours relire**.
+- **Quiz des autres animateurs** : « 🌍 Partager ce quiz » (3 questions minimum, 30 partages max par compte) et « 🌍 Quiz des autres animateurs » pour les réutiliser. Un quiz signalé par 3 animateurs est masqué ; l'auteur ou le compte principal peut le retirer.
+- **Rapport de soirée** : onglet Après › Exports › « 📄 Rapport de soirée » : page A4 (classement, équipes, déroulé et participation, enquête, avis, photos) aux couleurs et au logo de la marque, à imprimer ou enregistrer en PDF.
+- **Marque** : en plus du logo et de la couleur, un **fond d'écran** (écran TV et téléphones) dans Avant › Réglages.
+- **Nuage de mots** et **Questions du public** : deux nouvelles animations (catégorie « Les invités répondent »). Le nuage regroupe « Fête » et « fete » ; les questions du public se votent (👍), l'animateur valide, met à l'écran et marque « répondu ». Le nuage est aussi un affichage possible des animations sur mesure.
+- **Mode daltonien** (réglages du téléphone, ou `?cb=1` sur l'adresse de l'écran) : palette adaptée + symboles ✔ ✖.
+- **Pages légales** : `/legal.html` (mentions, CGU, RGPD, dossier organisateurs, texte pour les invités) : **modèle à compléter (passages surlignés) et à faire relire par un juriste**. Variable facultative `RETENTION_DAYS` : supprime automatiquement les soirées terminées depuis plus de N jours (photos et sons compris).
+- Si `DATA_DIR` n'est pas accessible (ex. `/data` sans disque Render), le serveur démarre quand même sur un dossier temporaire et le signale dans les journaux : les données sont alors perdues à chaque redémarrage.
+- Tests : `node test_pro.js`.
