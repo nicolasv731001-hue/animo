@@ -490,4 +490,5 @@ Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi
 - **Listes de réglages** (missions secrètes, cases de la roue, lots de la tombola/enchères, mots, catégories) : même panneau, avec zone « coller des centaines de lignes ». Présent aussi dans la fenêtre « 🚀 Lancer maintenant » des Animations rapides.
 - **Import Excel / CSV / TXT** dans chaque banque (bouton « 📥 Importer un fichier », 1re colonne = un élément, case « 1re ligne = titres »). Pour les questions complètes (réponses, bonne réponse…), utilise « Importer un fichier Excel ou CSV » de l éditeur (modèle téléchargeable).
 - Test : `node test_bank.js`.
+- **Un texte unique (Défi du jour, message de pause, thème photo…)** : même banque mais « un seul coché à la fois » (le coché est celui envoyé).
 - **Préparer sans lancer** : dans « Animations rapides » (missions, roue, tombola…), « 💾 Enregistrer pour plus tard » garde tes listes importées et tes cases cochées **dans la soirée** (côté serveur, retrouvées sur tout appareil). Le soir J : ouvre le bouton, ajuste les cases, « 🚀 Lancer maintenant ». « Effacer la préparation » remet à zéro.
