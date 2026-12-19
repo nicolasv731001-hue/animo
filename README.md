@@ -484,3 +484,8 @@ Dans Avant › Programme, ouvre l'animation « Missions secrètes » (✏️) : 
 
 ### ⚡ Animations rapides réglables
 Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi du jour, Tournoi, Tableau de marque, Action ou vérité, Escape games, Missions secrètes) et « ➕ Jeu libre » ouvrent maintenant une fenêtre avec **tous les réglages du jeu** (les mêmes que dans le Programme), pré-remplis avec **tes derniers réglages** (gardés sur cet appareil), puis « 🚀 Lancer maintenant ». Le serveur ne retient que les champs prévus par le jeu. Seul « Mode secours » garde sa question simple (le message à afficher).
+
+## ☑ Banques : tu en mets autant que tu veux, tu coches, seul le coché est joué
+- **Questions / manches de tous les jeux** (quiz, vrai/faux, ordre…) : une case par question, compteur « N cochées sur M », recherche, « Tout cocher / décocher », « Cocher les résultats » de la recherche, « 🎲 N au hasard », « Supprimer les décochées ». Jusqu'à 2000 par jeu. Tout décoché = toutes sont jouées (jamais de jeu vide).
+- **Listes de réglages** (missions secrètes, cases de la roue, lots de la tombola/enchères, mots, catégories) : même panneau, avec zone « coller des centaines de lignes ». Présent aussi dans la fenêtre « 🚀 Lancer maintenant » des Animations rapides.
+- Test : `node test_bank.js`.

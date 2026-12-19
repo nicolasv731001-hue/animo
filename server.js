@@ -128,13 +128,13 @@ function mkItem(kind, key) {
 /* Réglages envoyés avec un lancement rapide : uniquement les champs prévus par le jeu, valeurs simples. */
 function adhocCfg(def, cfg) {
   const out = {}; if (!def || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return out; const ok = new Set((def.cfgf || []).map((f) => f.k));
-  Object.keys(cfg).forEach((k) => { if (!ok.has(k)) return; const v = cfg[k]; if (typeof v === 'number' && isFinite(v)) out[k] = v; else if (typeof v === 'boolean') out[k] = v; else if (typeof v === 'string') out[k] = v.slice(0, 2000); else if (Array.isArray(v)) out[k] = v.slice(0, 100).map((x) => String(x).slice(0, 300)); });
+  Object.keys(cfg).forEach((k) => { if (!ok.has(k)) return; const v = cfg[k]; if (typeof v === 'number' && isFinite(v)) out[k] = v; else if (typeof v === 'boolean') out[k] = v; else if (typeof v === 'string') out[k] = v.slice(0, 2000); else if (Array.isArray(v)) out[k] = v.slice(0, 500).map((x) => String(x).slice(0, 300)); });
   return out;
 }
 function sanitizeProgram(arr) {
   return (Array.isArray(arr) ? arr : []).slice(0, 120).map((it) => {
     const def = it.kind === 'anim' ? ANIM[it.key] : GAME[it.key]; if (!def) return null;
-    return { id: String(it.id || rid(4)).slice(0, 12), kind: it.kind === 'anim' ? 'anim' : 'game', key: it.key, title: String(it.title || def.name).slice(0, 80), cfg: typeof it.cfg === 'object' && it.cfg ? it.cfg : {}, rounds: Array.isArray(it.rounds) ? it.rounds.slice(0, 200) : [], mins: it.mins > 0 ? Math.min(240, +it.mins) : undefined, on: it.on !== false, auto: it.auto !== false, done: !!it.done, autoPause: it.autoPause ? true : undefined };
+    return { id: String(it.id || rid(4)).slice(0, 12), kind: it.kind === 'anim' ? 'anim' : 'game', key: it.key, title: String(it.title || def.name).slice(0, 80), cfg: typeof it.cfg === 'object' && it.cfg ? it.cfg : {}, rounds: Array.isArray(it.rounds) ? it.rounds.slice(0, 2000) : [], mins: it.mins > 0 ? Math.min(240, +it.mins) : undefined, on: it.on !== false, auto: it.auto !== false, done: !!it.done, autoPause: it.autoPause ? true : undefined };
   }).filter(Boolean);
 }
 const BANDS = ['-18', '18-30', '30-45', '45-60', '60+'];
@@ -154,7 +154,7 @@ function startCur(ev, item) {
   const def = item.kind === 'anim' ? ANIM[item.key] : GAME[item.key]; if (!def) return false;
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
   const mode = item.kind === 'anim' ? 'anim:' + item.key : def.mode, eng = ENG[mode]; if (!eng) return false;
-  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: item.rounds, game: def });
+  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: L.activeRounds(item.rounds), game: def });
   ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }

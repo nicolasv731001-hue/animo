@@ -297,4 +297,6 @@ function makeFree(h) {
   };
 }
 
-module.exports = { mancheInit, roundTime, previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };
+/* Manches « cochées » : celles marquées off:true sont ignorées ; si tout est décoché, tout est utilisé (jamais de jeu vide). */
+const activeRounds = (rs) => { const a = (Array.isArray(rs) ? rs : []).filter((r) => !(r && r.off)); return a.length ? a : (Array.isArray(rs) ? rs : []); };
+module.exports = { activeRounds, mancheInit, roundTime, previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };

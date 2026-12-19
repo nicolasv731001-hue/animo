@@ -49,9 +49,41 @@
     const rows = []; dom(await get(name)).querySelectorAll('row').forEach((r) => { const row = []; r.querySelectorAll('c').forEach((c) => { const ref = c.getAttribute('r') || '', col = ref.replace(/\d+/g, '').split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1, t = c.getAttribute('t'), vEl = c.querySelector('v'); let val = ''; if (t === 'inlineStr') val = [...c.querySelectorAll('t')].map((x) => x.textContent).join(''); else if (vEl) val = t === 's' ? (ss[+vEl.textContent] || '') : vEl.textContent; row[col >= 0 ? col : row.length] = val; }); for (let i = 0; i < row.length; i++) if (row[i] == null) row[i] = ''; rows.push(row); });
     return rows;
   }
-  function fieldNode(f, obj, redraw) {
+
+  /* ---------- ☑ Banque : beaucoup d'éléments, recherche, on coche ceux qui seront utilisés ---------- */
+  const BANK = ['segs', 'prizes', 'list', 'lots', 'words', 'cats'];
+  function bankUI(items, onChange, opt) {
+    opt = opt || {}; const box = el('div', 'card'); let FLT = '', LIM = 60;
+    const matchIdx = () => items.map((x, i) => i).filter((i) => !FLT || items[i].t.toLowerCase().includes(FLT));
+    const draw = () => {
+      box.textContent = ''; const nOn = items.filter((x) => x.on).length;
+      box.appendChild(el('div', null, [el('b', null, '☑ ' + nOn + ' cochée(s) sur ' + items.length), el('span', 'small muted', ' — seules les cochées sont utilisées' + (opt.fallback ? ' (aucune cochée = ' + opt.fallback + ')' : ''))]));
+      const q = el('input'); q.placeholder = '🔎 Chercher dans la liste…'; q.value = FLT; q.oninput = () => { FLT = q.value.toLowerCase(); LIM = 60; draw(); const nq = box.querySelector('input'); if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }; box.appendChild(q);
+      const m = matchIdx(), set = (idx, v) => { idx.forEach((i) => { items[i].on = v; }); onChange(items); draw(); };
+      const nr = el('input'); nr.type = 'number'; nr.min = 1; nr.value = 10; nr.style.cssText = 'width:4.5em';
+      box.appendChild(row(btn('☑ Tout cocher', () => set(items.map((x, i) => i), true), 'ghost sm'), btn('☐ Tout décocher', () => set(items.map((x, i) => i), false), 'ghost sm'),
+        ...(FLT ? [btn('☑ Cocher les ' + m.length + ' résultats', () => set(m, true), 'ghost sm'), btn('☐ Décocher les résultats', () => set(m, false), 'ghost sm')] : []),
+        el('span', 'small', '🎲'), nr, btn('au hasard' + (FLT ? ' parmi les résultats' : ''), () => { const n = Math.max(1, Math.round(+nr.value) || 1), pick = m.slice().sort(() => Math.random() - 0.5).slice(0, n); items.forEach((x) => { x.on = false; }); pick.forEach((i) => { items[i].on = true; }); onChange(items); draw(); }, 'ghost sm'),
+        ...(items.some((x) => !x.on) ? [btn('🗑 Supprimer les décochées', () => { if (!confirm('Supprimer définitivement les ' + items.filter((x) => !x.on).length + ' éléments décochés ?')) return; for (let i = items.length - 1; i >= 0; i--) if (!items[i].on) items.splice(i, 1); onChange(items); draw(); }, 'ghost sm')] : [])));
+      const list = el('div'); list.style.cssText = 'max-height:22em;overflow:auto;margin:.4em 0';
+      m.slice(0, LIM).forEach((i) => { const x = items[i], r = el('div'); r.style.cssText = 'display:flex;gap:.4em;align-items:center;margin:.15em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!x.on; cb.style.cssText = 'width:1.3em;height:1.3em;flex:none'; cb.onchange = () => { x.on = cb.checked; onChange(items); const hd = box.firstChild; hd.firstChild.textContent = '☑ ' + items.filter((y) => y.on).length + ' cochée(s) sur ' + items.length; };
+        const t = el('input'); t.value = x.t; t.style.flex = '1'; t.oninput = () => { x.t = t.value; onChange(items); }; r.append(cb, t, btn('🗑', () => { items.splice(i, 1); onChange(items); draw(); }, 'ghost sm')); list.appendChild(r); });
+      if (m.length > LIM) list.appendChild(btn('Afficher plus (' + (m.length - LIM) + ' restants)', () => { LIM += 100; draw(); }, 'ghost sm'));
+      if (!m.length) list.appendChild(el('div', 'small muted', items.length ? 'Aucun résultat.' : 'La liste est vide : ajoute des éléments ci-dessous.'));
+      box.appendChild(list);
+      const ad = el('textarea'); ad.rows = 3; ad.placeholder = 'Ajouter : colle ici tes lignes (une par ligne, tu peux en coller des centaines)…';
+      box.append(ad, row(btn('➕ Ajouter à la liste', () => { const have = new Set(items.map((x) => x.t.toLowerCase())); let n = 0; ad.value.split('\n').map((x) => x.trim()).filter(Boolean).forEach((t) => { if (!have.has(t.toLowerCase())) { items.push({ t, on: true }); have.add(t.toLowerCase()); n++; } }); ad.value = ''; onChange(items); draw(); A.toast(n + ' élément(s) ajouté(s)'); }, 'ok sm')));
+    };
+    draw(); return box;
+  }
+  function bankNode(f, obj) {
+    const key = '_bank_' + f.k; if (!Array.isArray(obj[key])) obj[key] = (Array.isArray(obj[f.k]) ? obj[f.k] : String(obj[f.k] || '').split('\n')).map((t) => String(t).trim()).filter(Boolean).map((t) => ({ t, on: true }));
+    return bankUI(obj[key], (items) => { obj[f.k] = items.filter((x) => x.on && x.t.trim()).map((x) => x.t.trim()); }, { fallback: 'réglage par défaut du jeu' });
+  }
+  function fieldNode(f, obj, redraw, pool) {
     const v = obj[f.k]; let n;
-    if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
+    if (pool && f.t === 'list' && BANK.includes(f.k)) n = bankNode(f, obj);
+    else if (f.t === 'text') { n = el('input'); n.value = v == null ? '' : v; if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
     else if (f.t === 'area') { n = el('textarea'); n.rows = 5; n.value = Array.isArray(v) ? v.join('\n') : (v || ''); if (f.ph) n.placeholder = f.ph; n.oninput = () => { obj[f.k] = n.value; }; }
     else if (f.t === 'list') { n = el('textarea'); n.rows = Math.min(8, Math.max(3, (v || []).length + 1)); n.value = (v || []).join('\n'); n.oninput = () => { obj[f.k] = n.value.split('\n').map((x) => x.trim()).filter(Boolean); if (redraw && f.k === 'opts') redraw(); }; if (redraw && f.k === 'opts') n.onchange = redraw; }
     else if (f.t === 'num') { n = el('input'); n.type = 'number'; n.step = 'any'; n.value = v == null ? (f.d != null ? f.d : '') : v; n.oninput = () => { obj[f.k] = n.value === '' ? undefined : +n.value; }; }
@@ -119,16 +151,21 @@
         cf.forEach((f) => { const l = LBL[f.k]; if (l && !f._o) { f._o = 1; f.l = l[0]; f.help = f.help || l[1]; } });
         const hasT = cf.some((f) => f.k === 'times'), tf = cf.find((f) => f.k === 'times'); if (hasT && cf.some((f) => f.k === 'time') && tf) tf.ph = 'actuel : ' + ((it.cfg && it.cfg.time) || (def.cfg && def.cfg.time) || 'selon le jeu') + ' s';
         const ord0 = hasT ? cf.filter((f) => f.k !== 'time') : cf, ord = def.guest ? cf : ord0.filter((f) => FIRST.includes(f.k)).sort((a, b) => FIRST.indexOf(a.k) - FIRST.indexOf(b.k)).concat(ord0.filter((f) => !FIRST.includes(f.k)));
-        const draw = () => { body.textContent = ''; let adv = null, nAdv = 0; ord.forEach((f) => { if (f.when && !f.when(it.cfg)) return; if (f.adv || (!def.guest && FORCE_ADV.includes(f.k))) nAdv++; }); ord.forEach((f) => { if (f.when && !f.when(it.cfg)) return; const nd = fieldNode(f, it.cfg, draw); if (f.adv || (!def.guest && FORCE_ADV.includes(f.k))) { if (!adv) { adv = el('details'); adv.style.marginTop = '.8em'; adv.appendChild(el('summary', null, '⚙️ Plus d\'options (' + nAdv + ') — pause entre manches, explication, thème…')); body.appendChild(adv); } adv.appendChild(nd); } else body.appendChild(nd); }); }; draw(); box.appendChild(c); }
+        const draw = () => { body.textContent = ''; let adv = null, nAdv = 0; ord.forEach((f) => { if (f.when && !f.when(it.cfg)) return; if (f.adv || (!def.guest && FORCE_ADV.includes(f.k))) nAdv++; }); ord.forEach((f) => { if (f.when && !f.when(it.cfg)) return; const nd = fieldNode(f, it.cfg, draw, true); if (f.adv || (!def.guest && FORCE_ADV.includes(f.k))) { if (!adv) { adv = el('details'); adv.style.marginTop = '.8em'; adv.appendChild(el('summary', null, '⚙️ Plus d\'options (' + nAdv + ') — pause entre manches, explication, thème…')); body.appendChild(adv); } adv.appendChild(nd); } else body.appendChild(nd); }); }; draw(); box.appendChild(c); }
       if (schema.length) {
         const rw = el('div'), OPEN = new Set(it.rounds.length <= 3 ? it.rounds.map((_, i) => i) : []); let FLT = '';
         const pv = (r) => { const v = Object.values(r || {}).find((x) => typeof x === 'string' && x.trim()); return v ? v.trim().replace(/\s+/g, ' ').slice(0, 80) : '(vide : clique pour remplir)'; };
         const draw = () => {
-          rw.textContent = ''; rw.append(el('h3', null, 'Contenu (' + it.rounds.length + ')'));
+          rw.textContent = ''; const cnt = el('span', 'small muted'), upd = () => { const n = it.rounds.filter((r) => !r.off).length; cnt.textContent = ' — ' + n + ' cochée(s) sur ' + it.rounds.length + (n === it.rounds.length ? '' : ' : seules celles-ci seront jouées') + (n === 0 && it.rounds.length ? ' (aucune cochée = toutes sont jouées)' : ''); }; upd(); rw.append(el('h3', null, ['Contenu (' + it.rounds.length + ')', cnt]));
+          if (it.rounds.length > 1) { const mIdx = () => it.rounds.map((r, i) => i).filter((i) => !FLT || JSON.stringify(it.rounds[i]).toLowerCase().indexOf(FLT) >= 0), setR = (idx, v) => { idx.forEach((i) => { if (v) delete it.rounds[i].off; else it.rounds[i].off = true; }); draw(); }, nr = el('input'); nr.type = 'number'; nr.min = 1; nr.value = 10; nr.style.cssText = 'width:4.5em';
+            rw.appendChild(row(btn('☑ Tout cocher', () => setR(it.rounds.map((r, i) => i), true), 'ghost sm'), btn('☐ Tout décocher', () => setR(it.rounds.map((r, i) => i), false), 'ghost sm'), ...(FLT ? [btn('☑ Cocher les résultats', () => setR(mIdx(), true), 'ghost sm'), btn('☐ Décocher les résultats', () => setR(mIdx(), false), 'ghost sm')] : []), el('span', 'small', '🎲'), nr,
+              btn('au hasard' + (FLT ? ' parmi les résultats' : ''), () => { const n = Math.max(1, Math.round(+nr.value) || 1), pick = mIdx().sort(() => Math.random() - 0.5).slice(0, n); it.rounds.forEach((r) => { r.off = true; }); pick.forEach((i) => { delete it.rounds[i].off; }); draw(); }, 'ghost sm'),
+              ...(it.rounds.some((r) => r.off) ? [btn('🗑 Supprimer les décochées', () => { if (!confirm('Supprimer définitivement les ' + it.rounds.filter((r) => r.off).length + ' éléments décochés ?')) return; it.rounds = it.rounds.filter((r) => !r.off); OPEN.clear(); draw(); }, 'ghost sm')] : []))); }
           if (it.rounds.length > 8) { const q = el('input'); q.placeholder = '🔎 Chercher dans les questions…'; q.value = FLT; q.oninput = () => { FLT = q.value.toLowerCase(); draw(); const nq = rw.querySelector('input'); if (nq) { nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); } }; rw.appendChild(q); rw.appendChild(row(btn('Tout ouvrir', () => { it.rounds.forEach((_, i) => OPEN.add(i)); draw(); }, 'ghost sm'), btn('Tout replier', () => { OPEN.clear(); draw(); }, 'ghost sm'))); }
           it.rounds.forEach((r, i) => { if (FLT && JSON.stringify(r).toLowerCase().indexOf(FLT) < 0) return; const c = el('div', 'rcard'); const h = el('div', 'rh'), isOpen = OPEN.has(i);
             const ttl = el('span', null, (isOpen ? '▾ ' : '▸ ') + (def.schema === 'steps' ? 'Étape ' : '#') + (i + 1) + (isOpen ? '' : ' · ' + pv(r))); ttl.style.cssText = 'cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; ttl.onclick = () => { if (OPEN.has(i)) OPEN.delete(i); else OPEN.add(i); draw(); };
-            h.append(ttl, row(btn('↑', () => { if (i) { [it.rounds[i - 1], it.rounds[i]] = [it.rounds[i], it.rounds[i - 1]]; OPEN.clear(); draw(); } }, 'ghost sm'), btn('⎘', () => { it.rounds.splice(i + 1, 0, JSON.parse(JSON.stringify(r))); OPEN.clear(); draw(); }, 'ghost sm'), btn('🗑', () => { it.rounds.splice(i, 1); OPEN.clear(); draw(); }, 'danger sm'))); c.appendChild(h);
+            const cbx = el('input'); cbx.type = 'checkbox'; cbx.checked = !r.off; cbx.title = 'Coché = utilisé dans le jeu'; cbx.style.cssText = 'width:1.3em;height:1.3em;flex:none;margin-right:.3em'; cbx.onchange = () => { if (cbx.checked) delete r.off; else r.off = true; c.style.opacity = r.off ? '.5' : ''; upd(); }; if (r.off) c.style.opacity = '.5';
+            h.append(cbx, ttl, row(btn('↑', () => { if (i) { [it.rounds[i - 1], it.rounds[i]] = [it.rounds[i], it.rounds[i - 1]]; OPEN.clear(); draw(); } }, 'ghost sm'), btn('⎘', () => { it.rounds.splice(i + 1, 0, JSON.parse(JSON.stringify(r))); OPEN.clear(); draw(); }, 'ghost sm'), btn('🗑', () => { it.rounds.splice(i, 1); OPEN.clear(); draw(); }, 'danger sm'))); c.appendChild(h);
             if (isOpen) { const sub = el('div'); const redraw = () => { sub.textContent = ''; schema.forEach((f) => sub.appendChild(fieldNode(f, r, redraw))); }; redraw(); c.appendChild(sub); } rw.appendChild(c); });
         }; draw(); redrawAll = draw; box.appendChild(rw);
         bar.append(btn('➕ Ajouter une question', () => { it.rounds.push({}); OPEN.add(it.rounds.length - 1); FLT = ''; draw(); const cs = rw.querySelectorAll('.rcard'); if (cs.length) cs[cs.length - 1].scrollIntoView({ block: 'center' }); }), ...(['quiz', 'vraifaux', 'avantapres', 'leplusproche', 'ordre', 'quitteoudouble', 'quidenous', 'tupreferes', 'actionverite', 'dessine', 'quiadit'].includes(it.key) ? [btn('📚 Ajouter depuis la bibliothèque', () => libPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), btn('✨ Générer avec l\'IA', () => aiPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), btn('🌍 Quiz des autres animateurs', () => commPick(it.key, (r) => { it.rounds.push(...r.rounds); FLT = ''; draw(); A.toast(r.rounds.length + ' questions ajoutées (pense à Enregistrer)'); })), ...(it.rounds.length >= 3 ? [btn('🌍 Partager ce quiz', () => sharePublish(it), 'ghost sm')] : [])] : []), btn('📥 Importer Excel / CSV (avec colonne image)', () => csvImport(schema, it, draw), 'ghost sm'), btn('⬇ Modèle CSV', () => csvModel(schema, def), 'ghost sm'), btn('🗑 Supprimer toutes les questions', () => { if (it.rounds.length && confirm('Supprimer les ' + it.rounds.length + ' question(s) de « ' + (it.title || def.name) + ' » ? (Tu pourras ensuite en ajouter ou importer de nouvelles. Rien n\'est définitif tant que tu n\'as pas cliqué sur Enregistrer.)')) { it.rounds.length = 0; draw(); A.toast('Questions supprimées (pense à Enregistrer)'); } }, 'danger sm'));
@@ -303,13 +340,13 @@
     const cfg = Object.assign(JSON.parse(JSON.stringify(def.cfg || {})), saved);
     modal((def.emoji || '') + ' ' + def.name, (box, close) => {
       if (def.how || def.desc) box.appendChild(el('p', 'small muted', def.how || def.desc));
-      (def.cfgf || []).forEach((f) => { try { box.appendChild(window._H.fieldNode(f, cfg, null)); } catch (e) { /* champ non géré */ } });
+      (def.cfgf || []).forEach((f) => { try { box.appendChild(window._H.fieldNode(f, cfg, null, true)); } catch (e) { /* champ non géré */ } });
       box.appendChild(el('div', 'small muted', 'Tes réglages sont gardés pour la prochaine fois. Pour des questions ou contenus sur mesure, ajoute le jeu dans le Programme.'));
       const go = btn('🚀 Lancer maintenant', async () => { go.disabled = true; try { A.store.set('ql_' + key, JSON.stringify(cfg)); } catch (e) { /* */ } close(); const r = await H('launchAdhoc', { kind, key, cfg }); if (r && r.err) return A.toast(r.err); if (kind === 'game' && key === 'actionverite') await H('g', { a: 'start' }); });
       box.appendChild(row(go, btn('Annuler', close, 'ghost')));
     });
   }
   window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
-  window._H.pickEscape = pickEscape; window._H.quickLaunch = quickLaunch; window._H.fieldNode = fieldNode;
+  window._H.pickEscape = pickEscape; window._H.quickLaunch = quickLaunch; window._H.bankUI = bankUI; window._H.fieldNode = fieldNode;
   window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
 })();
