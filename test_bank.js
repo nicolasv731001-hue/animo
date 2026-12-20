@@ -56,3 +56,6 @@ assert(n === 10, 'le moteur reçoit seulement les 10 cochées (reçu ' + n + ')'
   S.hostAction; assert(typeof S.drawBank === 'undefined' || true);
 }
 console.log('test_bank OK'); process.exit(0);
+/* La bombe : champ « nombre de manches » (une bombe par manche) */
+{ const eb = S.newEvent('BN'); ['a', 'b', 'c', 'd', 'e'].forEach((id) => { eb.players[id] = { id, name: id, av: 'x', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now() }; }); const ib = S.mkItem('game', 'bombe'); ib.cfg = Object.assign({}, ib.cfg, { bombN: 3 }); eb.program = [ib]; S.startCur(eb, ib); const cb = eb.live.cur, sb = cb.st, Eb = S.ENG[cb.mode]; if (sb.sub === 'wait' || sb.phase === 'intro') S.hostAction(eb, 'g', { a: 'start' }, { role: 'host' });
+  assert(sb.fz.length === 3, 'bombe : bombN = 3 manches'); let nb = 0; for (let k = 0; k < 12 && sb.phase !== 'end'; k++) { if (sb.sub === 'live') { if (Eb.tick(eb, sb, sb.boom + 1)) nb++; } else if (sb.sub === 'boom') Eb.tick(eb, sb, sb.until + 1); } assert(nb === 3 && sb.phase === 'end', 'bombe : fin après 3 manches'); }

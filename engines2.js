@@ -338,7 +338,7 @@ function resolveChairs(ev, st) {
 R.bomb = makeFree({
   ownRounds: () => true,
   init(ev, st) { st.alive = []; st.out = []; st.sub = 'wait'; },
-  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; st.mi = 0; st.fz = parseFuses(st.cfg.fuses); newBomb(st); },
+  start(ev, st) { st.alive = online(ev).map((p) => p.id); st.out = []; st.mi = 0; st.fz = parseFuses(st.cfg.fuses); if (!st.fz.length && +st.cfg.bombN > 0) st.fz = Array.from({ length: Math.min(50, Math.round(+st.cfg.bombN)) }, () => ({ min: +st.cfg.fuseMin || 15, max: +st.cfg.fuseMax || 40 })); newBomb(st); },
   tick(ev, st, t) {
     if (st.sub === 'live' && t >= st.boom) { const h = st.holder; st.alive = st.alive.filter((x) => x !== h); st.out.push(h); st.sub = 'boom'; st.msg = '💥 BOUM ! ' + pname(ev, h) + ' est éliminé(e) !'; st.until = t + 3500; fx(ev, 'buzzer'); return true; }
     if (st.sub === 'boom' && t >= st.until) { if (st.alive.length <= 1 || (st.fz.length && st.mi >= st.fz.length)) R.bomb._finish(ev, st); else newBomb(st); return true; }

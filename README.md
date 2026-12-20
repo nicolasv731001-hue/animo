@@ -512,3 +512,6 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **Ma banque** : même chose au moment du tirage (« 3 faciles + 2 difficiles de Cinéma »).
 - **Pierre-feuille-ciseaux** : les choix et les résultats s affichent en dessins (pierre, feuille, ciseaux) au lieu du texte, sur téléphone et écran géant.
 - **« Que mettre après ? »** : propositions variées (une seule par famille de jeu, plus de série de quiz thématiques identiques).
+- **« Qui de nous… ? »** : liste refaite pour tout public (plus de mariage, couple, enfants ni drague) : 500 questions, bibliothèque et fichier d import.
+- **« Qui ici… ? »** : nouvelle liste (230 questions, 8 séries) pour des invités qui ne se connaissent pas (premières impressions, films, survie, talents, ambiance). L ancienne liste devient « Qui de nous… ? (entre amis) ».
+- **Ronds de manches** : La bombe a maintenant un champ « Nombre de manches » (une bombe par manche, 0 = jusqu au dernier survivant) ; les ronds du programme comptent aussi les champs « Nombre de manches » propres à chaque jeu (tapotage, etc.).
