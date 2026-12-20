@@ -495,3 +495,7 @@ Les boutons de « 🎁 Animations rapides » (Roue, Tombola, Pause buffet, Défi
 
 ## 🛠 Ajustements proposés (Prévision de la soirée)
 Sous la prévision, des propositions applicables en un clic : ajouter des pauses (plus de 75 min sans pause), commencer par un jeu qui met l'ambiance, finir sur un temps fort, casser 3 jeux calmes d'affilée, mettre de côté les jeux les plus calmes si le programme dépasse la durée prévue. « Tout appliquer » ou un par un ; annulable avec « Annuler ».
+- **Régie « Pendant »** : l animateur voit maintenant la question affichée aux joueurs (et les choix A/B/C/D avec la bonne réponse en vert), pas seulement la réponse.
+
+## 🎯 Composer « X comme ça, X comme ça » (tous les jeux à contenu)
+Chaque question garde sa **série** (nom de la série de la bibliothèque, « ✨ IA », quiz de la communauté, ou nom du fichier Excel/CSV importé ; sinon « (Mes questions) »). Dans l'éditeur du jeu, le bloc « 🎯 Composer » liste les séries avec le nombre disponible et un champ « à jouer » : « 🎯 Composer ma sélection » coche ce nombre au hasard dans chaque série et décoche le reste. Tu peux répéter les imports/tirages pour mélanger autant de séries que tu veux. Pense à régler « Combien de manches ? » au total voulu.

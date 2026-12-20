@@ -206,6 +206,7 @@ function curLive(ev, cur) {
       else if (typeof rd.correct === 'string') out.answer = rd.correct;
       else if (rd.truth) out.answer = String(rd.truth);
     }
+    { const qk = ['q', 'question', 'text', 'prompt', 'statement', 'title', 'clue'].find((k) => rd && typeof rd[k] === 'string' && rd[k].trim()); if (qk) out.q = rd[qk].slice(0, 400); if (rd && Array.isArray(rd.opts)) { out.opts = rd.opts.slice(0, 8).map((x) => String(x).slice(0, 120)); if (typeof rd.correct === 'number') out.ci = rd.correct; } else if (rd && Array.isArray(rd.items)) out.opts = rd.items.slice(0, 8).map((x) => String(x).slice(0, 120)); }
     if (!out.answer) { const w = st.word || (st.card && st.card.word) || st.secret || (st.words && st.words[st.i]); if (w) out.answer = String(w); }
     const ok = [], ids = Object.keys(st.ans || {}); let sure = false;
     ids.forEach((id) => { const a = st.ans[id]; let good = null; if (a && a.i != null && rd && Array.isArray(rd.opts) && typeof rd.correct === 'number') { good = a.i === rd.correct; sure = true; } else if (st.fb && st.fb[id] && st.fb[id].ok === true) { good = true; sure = true; } else if (a && a.txt != null && rd && rd.answers) { good = true; sure = true; } if (good) ok.push(pname(ev, id)); });
