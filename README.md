@@ -515,3 +515,6 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **« Qui de nous… ? »** : liste refaite pour tout public (plus de mariage, couple, enfants ni drague) : 500 questions, bibliothèque et fichier d import.
 - **« Qui ici… ? »** : nouvelle liste (230 questions, 8 séries) pour des invités qui ne se connaissent pas (premières impressions, films, survie, talents, ambiance). L ancienne liste devient « Qui de nous… ? (entre amis) ».
 - **Ronds de manches** : La bombe a maintenant un champ « Nombre de manches » (une bombe par manche, 0 = jusqu au dernier survivant) ; les ronds du programme comptent aussi les champs « Nombre de manches » propres à chaque jeu (tapotage, etc.).
+- **Majorité** : 2 listes dans la bibliothèque (tout public 100 q. ; sexy 18+ 93 q., avec confirmation adulte) + fichiers 14a/14b à importer.
+- **Ronds du programme** : jusqu à 20 manches en ronds, au-delà un compteur « ● 3/25 ».
+- **Action ou vérité** : le nombre de manches affiché dans le programme suit le champ « Nombre de tours » (0 = auto, 12 max).

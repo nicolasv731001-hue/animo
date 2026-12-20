@@ -366,7 +366,7 @@ ok(S.hostAction(ev, 'mid.now', { secs: 5 }, H), 'mid'); assert(ev.live.lobby ===
       else if (g.schema === 'tf' || g.schema === 'ab') assert(r.correct === 0 || r.correct === 1, s.id + ' vrai/faux invalide');
       else if (g.schema === 'number') assert(Number.isFinite(r.answer), s.id + ' nombre invalide');
       else if (g.schema === 'ord') assert(r.items.length >= 3 && new Set(r.items).size === r.items.length, s.id + ' ordre invalide');
-      else if (g.schema === 'vote') assert(r.opts.length === 2, s.id + ' choix invalide');
+      else if (g.schema === 'vote') assert(r.opts.length >= 2 && r.opts.length <= 6 && new Set(r.opts).size === r.opts.length && (s.key !== 'tupreferes' || r.opts.length === 2), s.id + ' choix invalide');
       else if (g.schema === 'aov') assert(r.type === 0 || r.type === 1, s.id + ' action/vérité invalide');
       if (r.level) assert(['facile', 'moyen', 'difficile'].includes(r.level), s.id + ' niveau'); } }
   assert(n > 12000, 'total questions ' + n); }
