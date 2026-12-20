@@ -120,7 +120,7 @@
     aov: [T('a', '🔥 Action : le défi si l\'invité choisit Action'), T('v', '💬 Vérité : la question si l\'invité choisit Vérité')],
     card: [T('word', 'Mot ou expression'), { k: 'forbid', l: 'Mots interdits (un par ligne, facultatif)', t: 'list' }],
     pb: [{ k: 'cats', l: 'Catégories (une par ligne)', t: 'list' }, T('letter', 'Lettre (vide = au hasard)')],
-    pair: [T('a', 'Mot des civils'), T('b', 'Mot de l\'imposteur (facultatif)')],
+    pair: [T('a', 'Mot des civils'), T('b', 'Mot de l\'imposteur (facultatif)'), { k: 'theme', l: 'Thème (ex. Cinéma, Sport…)', t: 'text' }, { k: 'level', l: 'Niveau', t: 'sel', o: ['—', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }],
     bid: [T('title', 'Défi à relever'), T('desc', 'Détail (facultatif)')],
     step: [T('q', 'Énigme'), T('a', 'Réponse'), T('hint', 'Indice (facultatif)')],
     draw: [T('word', 'Mot à dessiner')],

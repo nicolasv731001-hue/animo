@@ -139,7 +139,7 @@ function cleanBankRound(r) {
   });
   if (!Object.keys(o).some((k) => k !== 'grp')) return null; if (o.grp) o.grp = String(o.grp).slice(0, 60); return o;
 }
-const bsig = (r) => nrm_b([r.q, r.word, r.a, r.v].filter(Boolean).join(' ') + ' ' + (Array.isArray(r.opts) ? r.opts.join(' ') : '') + ' ' + (Array.isArray(r.items) ? r.items.join(' ') : '')).slice(0, 200);
+const bsig = (r) => nrm_b([r.q, r.word, r.a, r.b, r.v].filter(Boolean).join(' ') + ' ' + (Array.isArray(r.opts) ? r.opts.join(' ') : '') + ' ' + (Array.isArray(r.items) ? r.items.join(' ') : '')).slice(0, 200);
 function bstore(DB, owner, create) { DB.banks = DB.banks || {}; if (!DB.banks[owner] && create) DB.banks[owner] = {}; return DB.banks[owner] || null; }
 function bsummary(DB, owner) {
   const b = bstore(DB, owner) || {}, out = {};
