@@ -505,3 +505,8 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - Dans un jeu (✏️) : « 🏦 Ma banque — tirer au moment de jouer » → « 5 de Cinéma + 5 de Musique » (tirés au lancement, jamais deux fois la même dans la soirée) ; « 🔎 Chercher dans ma banque » pour cocher des questions précises.
 - Action ou vérité : une carte contient maintenant l'ACTION et la VÉRITÉ ; l'invité tiré au sort choisit et reçoit le texte correspondant (anciennes cartes {type, texte} toujours acceptées).
 - Colonne « Série » acceptée aussi dans l'import d'un jeu ; « Composer » regroupe par série ou, à défaut, par thème.
+
+## ☑ Précisions (cases, séries, niveaux)
+- **Décocher** exclut vraiment : seules les questions cochées sont jouées (+ celles tirées de « Ma banque »). Si rien n'est coché et rien n'est tiré, le lancement est refusé avec un message clair.
+- **Composer** : par série, tu fixes « X faciles, X moyens, X difficiles » ; clic sur le nom d'une série (ou menu « Afficher ») = on ne voit que ses questions, avec le niveau (🟢🟡🔴) sur chaque question ; filtre par niveau ; liste paginée pour les grosses séries.
+- **Ma banque** : même chose au moment du tirage (« 3 faciles + 2 difficiles de Cinéma »).

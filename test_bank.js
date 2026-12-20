@@ -9,7 +9,7 @@ rs.forEach((r, i) => { if (i % 40 !== 0) r.off = true; });
 assert(L.activeRounds(rs).length === 10, '10 cochées sur 400 → 10 jouées');
 assert(L.activeRounds(rs).every((r) => !r.off), 'aucune décochée jouée');
 const all = rs.map((r) => Object.assign({}, r, { off: true }));
-assert(L.activeRounds(all).length === 400, 'tout décoché = repli sur tout (jamais de jeu vide)');
+assert(L.activeRounds(all).length === 0, 'tout décoché = aucune question de la liste');
 const ev = S.newEvent({ login: 't', role: 'host' }, {}); const it = S.mkItem('game', 'quiz'); it.rounds = rs; ev.program = [it];
 S.startCur(ev, it);
 const st = ev.live.cur.st; const n = (st.rounds || st.rs || st.qs || []).length;
@@ -48,6 +48,9 @@ assert(n === 10, 'le moteur reçoit seulement les 10 cochées (reçu ' + n + ')'
   assert(d1.length === 10 && d1.filter((x) => x.grp === 'Cinéma').length === 5, '5 de Cinéma + 5 de Musique');
   const d2 = B.draw(DBt, 'u1', evb, 'choice', [{ g: 'Cinéma', n: 5 }]); assert(!d2.some((x) => d1.some((y) => y.q === x.q)), 'pas de répétition dans la soirée');
   assert(B.search(DBt, 'u1', 'choice', 'musique question 7', '', 0, 50).total >= 1, 'recherche');
+  { const lv = ['facile', 'moyen', 'difficile']; const L2 = Array.from({ length: 60 }, (_, i) => ({ q: 'Niv ' + i, opts: ['a', 'b'], correct: 0, grp: 'Sport', level: lv[i % 3] })); B.add(DBt, 'u1', 'choice', L2);
+    const g = B.summary(DBt, 'u1').choice.groups.find((x) => x.g === 'Sport'); assert(g.lv.facile === 20 && g.lv.difficile === 20, 'niveaux comptés par série');
+    const d = B.draw(DBt, 'u1', {}, 'choice', [{ g: 'Sport', l: 'facile', n: 3 }, { g: 'Sport', l: 'difficile', n: 2 }]); assert(d.length === 5 && d.filter((x) => x.level === 'facile').length === 3 && d.filter((x) => x.level === 'difficile').length === 2, '3 faciles + 2 difficiles'); }
   assert(B.del(DBt, 'u1', 'choice', 'Cinéma').removed === 50, 'suppression d\'une série');
   const ev5 = S.newEvent({ login: 'u5', role: 'host' }, {}); ev5.owner = 'u5'; const it5 = S.mkItem('game', 'quiz');
   S.hostAction; assert(typeof S.drawBank === 'undefined' || true);

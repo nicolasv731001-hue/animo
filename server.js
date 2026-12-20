@@ -136,6 +136,7 @@ function prepClean(def, cfg, bank) {
   if (bank && typeof bank === 'object') Object.keys(bank).forEach((k) => { if (!ok.has(k) || !Array.isArray(bank[k])) return; out.bank[k] = bank[k].slice(0, 2000).map((x) => ({ t: String(x && x.t || '').slice(0, 300), on: !!(x && x.on) })).filter((x) => x.t); });
   return out;
 }
+function roundsFor(ev, item, def) { const r = L.activeRounds(item.rounds).concat(drawBank(ev, item, def)); if (!r.length && Array.isArray(item.rounds) && item.rounds.length && def && def.schema && def.schema !== 'none') { ev.lastErr = 'Aucune question cochée dans « ' + (item.title || def.name) + ' » : coche-en dans le Programme ou règle « Ma banque ».'; return null; } return r; }
 function drawBank(ev, item, def) { const d = item.cfg && item.cfg.draw; if (!Array.isArray(d) || !d.length || !def || !def.schema) return []; try { return BANK.draw(DB, evOwner(ev), ev, def.schema, d); } catch (e) { return []; } }
 function bankOwner(sess) { return String(sess.role === 'cohost' && DB.accounts && DB.accounts.host ? DB.accounts.host.login : sess.login || 'host'); }
 function evOwner(ev) { return String(ev.owner || (DB.accounts && DB.accounts.host && DB.accounts.host.login) || 'host'); }
@@ -162,7 +163,8 @@ function startCur(ev, item) {
   const def = item.kind === 'anim' ? ANIM[item.key] : GAME[item.key]; if (!def) return false;
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
   const mode = item.kind === 'anim' ? 'anim:' + item.key : def.mode, eng = ENG[mode]; if (!eng) return false;
-  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: L.activeRounds(item.rounds).concat(drawBank(ev, item, def)), game: def });
+  ev.lastErr = ''; const rr = item.kind === 'anim' ? item.rounds : roundsFor(ev, item, def); if (rr === null) return false;
+  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: rr, game: def });
   ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }
@@ -390,7 +392,7 @@ function hostAction(ev, a, d, sess) {
   if (/^(acc|reg|prop|tz|ref)\./.test(a)) { const r = AC.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(tour|board|poll|rank)\./.test(a)) { const r = SP.host(ev, a, d); if (r.err) return r; if (a === 'tour.create') { AC.gen(ev); AC.applySquads(ev, d.squads); } dirty(ev); saveLater(); return r; }
   switch (a) {
-    case 'launch': { const it = ev.program.find((x) => x.id === d.id); if (!it || !startCur(ev, it)) return { err: 'Jeu introuvable' }; break; }
+    case 'launch': { const it = ev.program.find((x) => x.id === d.id); if (!it || !startCur(ev, it)) return { err: ev.lastErr || 'Jeu introuvable' }; break; }
     case 'adjust': { const keys = d.all ? ['pause', 'start', 'end', 'calm', 'long'] : [String(d.key)]; let n = 0; keys.forEach((k) => { const a = X2.adjustments(ev, mkItem).find((x) => x.key === k); if (a) { ev.program = a.prog; n++; } }); if (!n) return { err: 'Plus rien à ajuster' }; break; }
     case 'prepSave': { const def = d.kind === 'anim' ? ANIM[d.key] : GAME[d.key]; if (!def) return { err: 'Jeu inconnu' }; ev.prep = ev.prep || {}; const c = prepClean(def, d.cfg, d.bank); if (Object.keys(ev.prep).length >= 80 && !ev.prep[d.key]) return { err: 'Trop de préparations' }; ev.prep[d.key] = { kind: d.kind === 'anim' ? 'anim' : 'game', cfg: c.cfg, bank: c.bank, t: now() }; saveLater(); return { ok: true }; }
     case 'prepClear': { if (ev.prep) delete ev.prep[String(d.key)]; saveLater(); return { ok: true }; }

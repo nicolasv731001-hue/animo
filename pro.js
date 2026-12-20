@@ -143,7 +143,7 @@ const bsig = (r) => nrm_b([r.q, r.word, r.a, r.v].filter(Boolean).join(' ') + ' 
 function bstore(DB, owner, create) { DB.banks = DB.banks || {}; if (!DB.banks[owner] && create) DB.banks[owner] = {}; return DB.banks[owner] || null; }
 function bsummary(DB, owner) {
   const b = bstore(DB, owner) || {}, out = {};
-  Object.keys(b).forEach((s) => { const g = {}; b[s].forEach((r) => { const k = r.grp || r.theme || '(Sans série)'; g[k] = (g[k] || 0) + 1; }); out[s] = { n: b[s].length, groups: Object.keys(g).sort().map((k) => ({ g: k, n: g[k] })) }; });
+  Object.keys(b).forEach((s) => { const g = {}, gl = {}; b[s].forEach((r) => { const k = r.grp || r.theme || '(Sans série)'; g[k] = (g[k] || 0) + 1; gl[k] = gl[k] || {}; const l = r.level || ''; gl[k][l] = (gl[k][l] || 0) + 1; }); out[s] = { n: b[s].length, groups: Object.keys(g).sort().map((k) => ({ g: k, n: g[k], lv: gl[k] })) }; });
   return out;
 }
 function badd(DB, owner, schema, rounds, replace) {
@@ -169,7 +169,7 @@ function bdraw(DB, owner, ev, schema, spec) {
   const b = bstore(DB, owner), all = (b && b[schema]) || [], out = []; ev.bankUsed = ev.bankUsed || {}; const used = new Set(ev.bankUsed[schema] || []);
   (Array.isArray(spec) ? spec : []).slice(0, 40).forEach((s) => {
     const g = String(s && s.g || ''), n = Math.max(0, Math.min(200, Math.round(+s.n) || 0)); if (!n) return;
-    const pool = all.filter((r) => (g === '*' || (r.grp || r.theme || '(Sans série)') === g));
+    const lvl = String(s && s.l || ''); const pool = all.filter((r) => (g === '*' || (r.grp || r.theme || '(Sans série)') === g) && (!lvl || (r.level || '') === lvl));
     let fresh = pool.filter((r) => !used.has(bsig(r)));
     if (fresh.length < n) { pool.forEach((r) => used.delete(bsig(r))); fresh = pool.slice(); }
     for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
