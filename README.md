@@ -499,3 +499,9 @@ Sous la prévision, des propositions applicables en un clic : ajouter des pauses
 
 ## 🎯 Composer « X comme ça, X comme ça » (tous les jeux à contenu)
 Chaque question garde sa **série** (nom de la série de la bibliothèque, « ✨ IA », quiz de la communauté, ou nom du fichier Excel/CSV importé ; sinon « (Mes questions) »). Dans l'éditeur du jeu, le bloc « 🎯 Composer » liste les séries avec le nombre disponible et un champ « à jouer » : « 🎯 Composer ma sélection » coche ce nombre au hasard dans chaque série et décoche le reste. Tu peux répéter les imports/tirages pour mélanger autant de séries que tu veux. Pense à régler « Combien de manches ? » au total voulu.
+
+## 🏦 Ma banque (import en nombre, tirage « X de chaque série »)
+- Bouton « 🏦 Ma banque (mes fichiers) » dans Programme : importe des dizaines de fichiers Excel/CSV d'un coup. Chaque fichier est reconnu automatiquement par ses colonnes (quiz, vrai/faux, avant/après, le plus proche, ordre, qui de nous, tu préfères, dessine, qui l'a dit, time's up, action ou vérité). Colonne « Série » (sinon « Thème », sinon nom du fichier) = rangement. Jusqu'à 40 000 par format, sans alourdir la soirée ; doublons ignorés.
+- Dans un jeu (✏️) : « 🏦 Ma banque — tirer au moment de jouer » → « 5 de Cinéma + 5 de Musique » (tirés au lancement, jamais deux fois la même dans la soirée) ; « 🔎 Chercher dans ma banque » pour cocher des questions précises.
+- Action ou vérité : une carte contient maintenant l'ACTION et la VÉRITÉ ; l'invité tiré au sort choisit et reçoit le texte correspondant (anciennes cartes {type, texte} toujours acceptées).
+- Colonne « Série » acceptée aussi dans l'import d'un jeu ; « Composer » regroupe par série ou, à défaut, par thème.

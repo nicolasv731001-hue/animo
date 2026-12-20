@@ -11,7 +11,7 @@ const CAS = require('./casino');
 const SOC = require('./social');
 const D = require('./duels');
 const SP = require('./sport');
-const XT = require('./extras'), PRO = require('./pro');
+const XT = require('./extras'), PRO = require('./pro'), BANK = PRO.BANKAPI;
 const PUSH = require('./push');
 const X2 = require('./extras2');
 const X3 = require('./extras3');
@@ -136,6 +136,9 @@ function prepClean(def, cfg, bank) {
   if (bank && typeof bank === 'object') Object.keys(bank).forEach((k) => { if (!ok.has(k) || !Array.isArray(bank[k])) return; out.bank[k] = bank[k].slice(0, 2000).map((x) => ({ t: String(x && x.t || '').slice(0, 300), on: !!(x && x.on) })).filter((x) => x.t); });
   return out;
 }
+function drawBank(ev, item, def) { const d = item.cfg && item.cfg.draw; if (!Array.isArray(d) || !d.length || !def || !def.schema) return []; try { return BANK.draw(DB, evOwner(ev), ev, def.schema, d); } catch (e) { return []; } }
+function bankOwner(sess) { return String(sess.role === 'cohost' && DB.accounts && DB.accounts.host ? DB.accounts.host.login : sess.login || 'host'); }
+function evOwner(ev) { return String(ev.owner || (DB.accounts && DB.accounts.host && DB.accounts.host.login) || 'host'); }
 function sanitizeProgram(arr) {
   return (Array.isArray(arr) ? arr : []).slice(0, 120).map((it) => {
     const def = it.kind === 'anim' ? ANIM[it.key] : GAME[it.key]; if (!def) return null;
@@ -159,7 +162,7 @@ function startCur(ev, item) {
   const def = item.kind === 'anim' ? ANIM[item.key] : GAME[item.key]; if (!def) return false;
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
   const mode = item.kind === 'anim' ? 'anim:' + item.key : def.mode, eng = ENG[mode]; if (!eng) return false;
-  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: L.activeRounds(item.rounds), game: def });
+  const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: L.activeRounds(item.rounds).concat(drawBank(ev, item, def)), game: def });
   ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }
@@ -638,6 +641,14 @@ const server = http.createServer(async (req, res) => {
         if (!PRO.aiOn()) return json(res, 503, { err: 'L\'IA n\'est pas activée : ajoute une clé (ANTHROPIC_API_KEY, OPENAI_API_KEY ou GEMINI_API_KEY) dans Render (voir le README).', noai: true });
         if (!PRO.rateOk(sess.login)) return json(res, 429, { err: 'Trop de générations pour l\'instant : réessaie dans une heure.' });
         try { return json(res, 200, { rounds: await PRO.aiGenerate(b) }); } catch (e) { return json(res, 502, { err: e.message || 'Erreur IA' }); }
+      }
+      if (pn.startsWith('/api/bank')) {
+        if (!sess || (sess.role !== 'host' && sess.role !== 'cohost')) return json(res, 403, { err: 'Animateur uniquement' });
+        const own = bankOwner(sess);
+        if (pn === '/api/bank' && req.method === 'GET') return json(res, 200, { bank: BANK.summary(DB, own) });
+        if (pn === '/api/bank/add' && req.method === 'POST') { const b = await readJSON(req); const r = BANK.add(DB, own, b.schema, b.rounds, !!b.replace); if (r.err) return json(res, 400, r); saveLater(); return json(res, 200, r); }
+        if (pn === '/api/bank/delete' && req.method === 'POST') { const b = await readJSON(req); const r = BANK.del(DB, own, String(b.schema || ''), b.grp ? String(b.grp) : ''); saveLater(); return json(res, 200, r); }
+        if (pn === '/api/bank/search' && req.method === 'GET') return json(res, 200, BANK.search(DB, own, url.searchParams.get('schema') || '', url.searchParams.get('q') || '', url.searchParams.get('grp') || '', +url.searchParams.get('off') || 0, +url.searchParams.get('lim') || 50));
       }
       if (pn === '/api/community' && req.method === 'GET') return json(res, 200, { items: PRO.shareList(DB, sess, { q: url.searchParams.get('q'), key: url.searchParams.get('key') }) });
       if (pn === '/api/community/publish' && req.method === 'POST') { if (sess.role !== 'host' && sess.role !== 'cohost') return json(res, 403, { err: 'Animateur uniquement' }); const r = PRO.sharePublish(DB, sess, await readJSON(req)); if (r.err) return json(res, 400, r); saveLater(); return json(res, 200, r); }

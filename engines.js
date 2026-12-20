@@ -616,7 +616,7 @@ E.perform = makeRounds({
   hold: (ev, st) => false,
   init(ev, st) {
     st.kind = st.cfg.kind; st.done = {}; const nt = Math.max(2, teamCount(ev));
-    if (st.kind === 'aov') { st.pool = st.rs.slice(); st.used = {}; const nr = Math.round(+st.cfg.rounds || 0); st.rs = nr > 0 ? Array.from({ length: Math.min(200, nr) }, () => ({})) : st.pool.map(() => ({})).slice(0, 12); }
+    if (st.kind === 'aov') { st.pool = aovNorm(st.rs); st.used = {}; const nr = Math.round(+st.cfg.rounds || 0); st.rs = nr > 0 ? Array.from({ length: Math.min(200, nr) }, () => ({})) : st.pool.map(() => ({})).slice(0, 12); }
     if (st.kind === 'timesup') { st.allWords = st.rs.map((r) => r.word).filter(Boolean); st.poolLeft = shuffle(st.allWords); st.manche = 0; st.rs = Array.from({ length: (+st.cfg.manches || 3) * nt * 2 }, () => ({})); }
     if (st.kind === 'kbattle') st.rs = st.rs.slice(0, Math.max(1, st.rs.length));
   },
@@ -728,11 +728,15 @@ E.perform = makeRounds({
   build: () => [],
   info(ev, st) { return { n: 0, who: [], secret: st.card ? 'Carte : ' + (st.card.word || st.card.q) + (st.card.forbid && st.card.forbid.length ? ' (interdit : ' + st.card.forbid.join(', ') + ')' : '') : '' }; }
 });
+/* Cartes « action ou vérité » : une carte peut contenir les DEUX textes (a = action, v = vérité) ; l'ancien format {type,q} est converti. */
+function aovNorm(rs) { return (Array.isArray(rs) ? rs : []).map((c) => { c = c || {}; if (c.a || c.v) return { a: String(c.a || '').trim(), v: String(c.v || '').trim() }; const q = String(c.q || '').trim(); return +c.type === 1 ? { a: '', v: q } : { a: q, v: '' }; }).filter((c) => c.a || c.v); }
 function aovPick(ev, st, type) {
-  const left = st.pool.filter((c, i) => !st.used[i] && (+c.type === type));
-  const any = left.length ? left : st.pool.filter((c, i) => !st.used[i]);
-  const c = any.length ? pick(any) : pick(st.pool); st.used[st.pool.indexOf(c)] = 1;
-  st.card = { type: +c.type, q: c.q }; st.stage = 'do'; const t = +st.cfg.time || 45; st.total = t; st.endsAt = t > 0 ? now() + t * 1000 : 0;
+  const f = type === 1 ? 'v' : 'a', g = type === 1 ? 'a' : 'v';
+  const left = st.pool.filter((c, i) => !st.used[i] && c[f]);
+  let c = left.length ? pick(left) : null, t = type;
+  if (!c) { const any = st.pool.filter((x, i) => !st.used[i]); c = any.length ? pick(any) : pick(st.pool); if (!c[f]) t = c[g] ? 1 - type : type; }
+  st.used[st.pool.indexOf(c)] = 1;
+  st.card = { type: t, q: c[t === 1 ? 'v' : 'a'] || c.a || c.v }; st.stage = 'do'; const tm = +st.cfg.time || 45; st.total = tm; st.endsAt = tm > 0 ? now() + tm * 1000 : 0;
 }
 function tuFound(ev, st) { if (!st.card) return; st.found++; awardAuto(ev, st, st.perf, +st.cfg.pts || 5, 'time\'s up'); st.poolLeft.splice(st.cardAt, 1); if (!perfNextCard(st)) { st.card = null; st.endsAt = now(); } }
 function tuPass(st) { if (st.poolLeft.length > 1) { const cur = st.card; let n = 0; do { perfNextCard(st); n++; } while (st.card.word === cur.word && n < 6); } }

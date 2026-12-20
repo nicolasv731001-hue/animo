@@ -18,7 +18,7 @@ const SPEC = {
   ordre: '{"q":"consigne (ex. Classe du plus ancien au plus récent)","items":["4 à 6 éléments DÉJÀ dans le bon ordre"]}',
   quidenous: '{"q":"Qui de nous est le plus susceptible de … ?"}',
   tupreferes: '{"q":"Tu préfères…","opts":["choix A","choix B"]}',
-  actionverite: '{"type":0 pour une action ou 1 pour une vérité,"q":"texte"}',
+  actionverite: '{"a":"un défi à relever (action)","v":"une question personnelle (vérité)"}',
   quiadit: '{"q":"réplique ou phrase célèbre","who":"qui l\'a dit"}',
   dessine: '{"word":"mot à faire dessiner"}'
 };
@@ -34,7 +34,7 @@ function cleanRound(key, r) {
   if (key === 'ordre') { const it = opts(r.items, 3, 8); if (!q || !it) return null; return { q, items: it }; }
   if (key === 'quidenous') return q ? { q } : null;
   if (key === 'tupreferes') { const o = opts(r.opts, 2, 2); if (!o) return null; return { q: q || 'Tu préfères…', opts: o }; }
-  if (key === 'actionverite') return q ? { type: +r.type === 1 ? 1 : 0, q } : null;
+  if (key === 'actionverite') { const a = String(r.a || '').trim().slice(0, 300), v = String(r.v || '').trim().slice(0, 300); if (a || v) return { a, v }; return q ? { type: +r.type === 1 ? 1 : 0, q } : null; }
   if (key === 'quiadit') return q ? { q, who: clean(r.who, 60) } : null;
   if (key === 'dessine') { const w = clean(r.word, 40); return w ? { word: w } : null; }
   return null;
@@ -123,4 +123,61 @@ function report(ev, X, origin) {
     '<footer>Généré par Animo — ' + esc(new Date().toLocaleDateString('fr-FR')) + '</footer></body></html>';
 }
 
-module.exports = { KEYS, aiOn, aiInfo, aiGenerate, rateOk, cleanRound, cleanRounds, shareList, sharePublish, shareGet, shareDelete, shareFlag, report };
+/* ======== 🏦 Ma banque ======== */
+/* Ma banque : contenu personnel illimité (quiz, vrai/faux, dilemmes…) rangé par compte et par FORMAT (schéma) et par série.
+   Un jeu n'embarque rien : il dit « 5 de Cinéma + 5 de Musique » et on tire au moment de jouer. */
+const BANK_MAX = 40000;
+const nrm_b = (s) => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function cleanBankRound(r) {
+  if (!r || typeof r !== 'object') return null; const o = {};
+  Object.keys(r).slice(0, 14).forEach((k) => {
+    if (!/^[a-z][a-zA-Z0-9]{0,19}$/.test(k) || k === 'off') return; const v = r[k];
+    if (typeof v === 'string') { const t = v.trim().slice(0, 400); if (t) o[k] = t; }
+    else if (typeof v === 'number' && isFinite(v)) o[k] = v;
+    else if (typeof v === 'boolean') o[k] = v;
+    else if (Array.isArray(v)) { const a = v.filter((x) => typeof x === 'string' && x.trim()).slice(0, 12).map((x) => x.trim().slice(0, 200)); if (a.length) o[k] = a; }
+  });
+  if (!Object.keys(o).some((k) => k !== 'grp')) return null; if (o.grp) o.grp = String(o.grp).slice(0, 60); return o;
+}
+const bsig = (r) => nrm_b([r.q, r.word, r.a, r.v].filter(Boolean).join(' ') + ' ' + (Array.isArray(r.opts) ? r.opts.join(' ') : '') + ' ' + (Array.isArray(r.items) ? r.items.join(' ') : '')).slice(0, 200);
+function bstore(DB, owner, create) { DB.banks = DB.banks || {}; if (!DB.banks[owner] && create) DB.banks[owner] = {}; return DB.banks[owner] || null; }
+function bsummary(DB, owner) {
+  const b = bstore(DB, owner) || {}, out = {};
+  Object.keys(b).forEach((s) => { const g = {}; b[s].forEach((r) => { const k = r.grp || r.theme || '(Sans série)'; g[k] = (g[k] || 0) + 1; }); out[s] = { n: b[s].length, groups: Object.keys(g).sort().map((k) => ({ g: k, n: g[k] })) }; });
+  return out;
+}
+function badd(DB, owner, schema, rounds, replace) {
+  schema = String(schema || '').slice(0, 20); if (!/^[a-zA-Z]+$/.test(schema)) return { err: 'Format inconnu' };
+  const b = bstore(DB, owner, true); let list = b[schema] || [];
+  const clean = (Array.isArray(rounds) ? rounds : []).slice(0, 3000).map(cleanBankRound).filter(Boolean);
+  if (replace) { const gs = new Set(clean.map((r) => r.grp || r.theme || '(Sans série)')); list = list.filter((r) => !gs.has(r.grp || r.theme || '(Sans série)')); }
+  const have = new Set(list.map(bsig)); let n = 0, dup = 0;
+  clean.forEach((r) => { const s = bsig(r); if (have.has(s)) { dup++; return; } if (list.length >= BANK_MAX) return; have.add(s); list.push(r); n++; });
+  b[schema] = list; return { ok: true, added: n, dup, total: list.length };
+}
+function bdel(DB, owner, schema, grp) {
+  const b = bstore(DB, owner); if (!b || !b[schema]) return { ok: true, removed: 0 }; const n0 = b[schema].length;
+  b[schema] = grp ? b[schema].filter((r) => (r.grp || r.theme || '(Sans série)') !== grp) : []; if (!b[schema].length) delete b[schema]; return { ok: true, removed: n0 - (b[schema] ? b[schema].length : 0) };
+}
+function bsearch(DB, owner, schema, q, grp, off, lim) {
+  const b = bstore(DB, owner), all = (b && b[schema]) || []; q = nrm_b(q);
+  const m = []; all.forEach((r, i) => { if (grp && (r.grp || r.theme || '(Sans série)') !== grp) return; if (q && !nrm_b(JSON.stringify(r)).includes(q)) return; m.push({ i, r }); });
+  return { total: m.length, items: m.slice(off || 0, (off || 0) + Math.min(100, lim || 50)) };
+}
+/* Tire « n par série » sans répéter ce qui a déjà servi dans la soirée (ev.bankUsed). */
+function bdraw(DB, owner, ev, schema, spec) {
+  const b = bstore(DB, owner), all = (b && b[schema]) || [], out = []; ev.bankUsed = ev.bankUsed || {}; const used = new Set(ev.bankUsed[schema] || []);
+  (Array.isArray(spec) ? spec : []).slice(0, 40).forEach((s) => {
+    const g = String(s && s.g || ''), n = Math.max(0, Math.min(200, Math.round(+s.n) || 0)); if (!n) return;
+    const pool = all.filter((r) => (g === '*' || (r.grp || r.theme || '(Sans série)') === g));
+    let fresh = pool.filter((r) => !used.has(bsig(r)));
+    if (fresh.length < n) { pool.forEach((r) => used.delete(bsig(r))); fresh = pool.slice(); }
+    for (let i = fresh.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fresh[i], fresh[j]] = [fresh[j], fresh[i]]; }
+    fresh.slice(0, n).forEach((r) => { used.add(bsig(r)); out.push(Object.assign({}, r)); });
+  });
+  ev.bankUsed[schema] = Array.from(used).slice(-5000); return out;
+}
+
+
+const BANKAPI = { summary: bsummary, add: badd, del: bdel, search: bsearch, draw: bdraw };
+module.exports = { BANKAPI, KEYS, aiOn, aiInfo, aiGenerate, rateOk, cleanRound, cleanRounds, shareList, sharePublish, shareGet, shareDelete, shareFlag, report };

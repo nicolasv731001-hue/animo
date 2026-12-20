@@ -123,18 +123,80 @@
     const b = new Blob(['\uFEFF' + f.map((x) => q(x.l)).join(';') + '\n' + ex.map(q).join(';') + '\n'], { type: 'text/csv' }), a = el('a'); a.href = URL.createObjectURL(b); a.download = 'modele-' + def.key + '.csv'; a.click();
   }
   const tagG = (rs, name) => (rs || []).map((r) => Object.assign({}, r, { grp: String(name || 'Sans nom').slice(0, 60) }));
+  /* lecture d'un tableau (lignes) → questions du format `schema` ; repère les colonnes par leurs titres, sinon par position */
+  function rowsToRounds(schema, rows, fname) {
+    const f = schema.filter((x) => x.t !== 'audio'), hd = rows[0].map(nrm), AL = { opts: ['choix', 'reponses', 'options', 'propositions'], img: ['image', 'photo', 'lien', 'lien image', 'url'], q: ['question', 'intitule', 'enonce'], correct: ['bonne reponse', 'reponse', 'solution', 'bonne'], answers: ['reponses acceptees', 'reponse', 'solutions'] };
+    const byHeader = f.map((x) => hd.findIndex((h) => h && (h === nrm(x.l) || h === nrm(x.k) || (AL[x.k] || []).includes(h) || (h.length >= 4 && nrm(x.l).startsWith(h)))));
+    const serieCol = hd.findIndex((x) => ['serie', 'groupe', 'serie groupe', 'categorie'].includes(x)), hasHeader = byHeader.some((i) => i >= 0), cols = hasHeader ? byHeader : f.map((_, i) => i), data = hasHeader ? rows.slice(1) : rows; const out = []; let noImg = 0;
+    data.forEach((row) => {
+      const o = {}; f.forEach((x, k) => { const raw = cols[k] >= 0 && cols[k] != null ? String(row[cols[k]] == null ? '' : row[cols[k]]).trim() : ''; if (raw === '') return;
+        if (x.t === 'img') { const m = /(https?:\/\/\S+|\/m\/\S+)/.exec(raw); if (m) o[x.k] = m[1]; else noImg++; } else if (x.t === 'list') o[x.k] = raw.split(/\s*[|;\n]\s*/).filter(Boolean); else if (x.t === 'num') { const v = parseFloat(raw.replace(',', '.')); if (!isNaN(v)) o[x.k] = v; } else if (x.t === 'bool') o[x.k] = /^(1|oui|vrai|true|x|yes)$/i.test(raw); else o[x.k] = raw; });
+      f.forEach((x) => { if (x.t === 'pick' && o[x.k] != null) { const opts = o[x.of] || []; let i = opts.findIndex((p) => nrm(p) === nrm(o[x.k])); if (i < 0) { const m = /^\d+$/.test(String(o[x.k])) ? +o[x.k] - 1 : 'abcdefgh'.indexOf(String(o[x.k]).toLowerCase()); i = m >= 0 && m < opts.length ? m : 0; } o[x.k] = i; } if (x.t === 'sel' && o[x.k] != null) { const i = x.o.findIndex((l) => nrm(l) === nrm(o[x.k])); o[x.k] = i >= 0 ? (x.v ? x.v[i] : i) : (x.v ? x.v[0] : 0); } });
+      if (Object.keys(o).length) { const sv = hasHeader && serieCol >= 0 ? String(row[serieCol] || '').trim() : ''; if (sv) o.grp = sv.slice(0, 60); else if (!o.theme) o.grp = String(fname || '').replace(/\.[^.]+$/, '').slice(0, 60); out.push(o); } });
+    return { rounds: out, noImg, matched: byHeader.filter((i) => i >= 0).length, of: f.length };
+  }
+  async function fileRows(file) { const r = /\.xlsx$/i.test(file.name) ? await readXlsx(file) : parseCSV(await file.text()); return r.filter((x) => x.some((c) => String(c).trim())); }
   function csvImport(schema, it, draw) {
     const inp = el('input'); inp.type = 'file'; inp.accept = '.csv,.txt,.xlsx,text/csv'; inp.onchange = async () => {
-      if (!inp.files[0]) return; let rows; try { rows = /\.xlsx$/i.test(inp.files[0].name) ? await readXlsx(inp.files[0]) : parseCSV(await inp.files[0].text()); } catch (e) { A.toast('Lecture impossible : ' + e.message); return; } rows = rows.filter((r) => r.some((c) => String(c).trim())); if (!rows.length) { A.toast('Fichier vide'); return; }
-      const f = schema.filter((x) => x.t !== 'audio'), hd = rows[0].map(nrm), AL = { opts: ['choix', 'reponses', 'options', 'propositions'], img: ['image', 'photo', 'lien', 'lien image', 'url'], q: ['question', 'intitule', 'enonce'], correct: ['bonne reponse', 'reponse', 'solution', 'bonne'], answers: ['reponses acceptees', 'reponse', 'solutions'] }, byHeader = f.map((x) => hd.findIndex((h) => h && (h === nrm(x.l) || h === nrm(x.k) || (AL[x.k] || []).includes(h) || (h.length >= 4 && nrm(x.l).startsWith(h)))));
-      const hasHeader = byHeader.some((i) => i >= 0), cols = hasHeader ? byHeader : f.map((_, i) => i), data = hasHeader ? rows.slice(1) : rows; let n = 0, noImg = 0;
-      data.forEach((row) => {
-        const o = {}; f.forEach((x, k) => { const raw = cols[k] >= 0 && cols[k] != null ? (row[cols[k]] || '').trim() : ''; if (raw === '') return;
-          if (x.t === 'img') { const m = /(https?:\/\/\S+|\/m\/\S+)/.exec(raw); if (m) o[x.k] = m[1]; else noImg++; } else if (x.t === 'list') o[x.k] = raw.split(/\s*[|;\n]\s*/).filter(Boolean); else if (x.t === 'num') { const v = parseFloat(raw.replace(',', '.')); if (!isNaN(v)) o[x.k] = v; } else if (x.t === 'bool') o[x.k] = /^(1|oui|vrai|true|x|yes)$/i.test(raw); else if (x.t === 'pick' || x.t === 'sel') o[x.k] = raw; else o[x.k] = raw; });
-        f.forEach((x) => { if (x.t === 'pick' && o[x.k] != null) { const opts = o[x.of] || []; let i = opts.findIndex((p) => nrm(p) === nrm(o[x.k])); if (i < 0) { const m = /^\d+$/.test(String(o[x.k])) ? +o[x.k] - 1 : 'abcdefgh'.indexOf(String(o[x.k]).toLowerCase()); i = m >= 0 && m < opts.length ? m : 0; } o[x.k] = i; } if (x.t === 'sel' && o[x.k] != null) { const i = x.o.findIndex((l) => nrm(l) === nrm(o[x.k])); o[x.k] = i >= 0 ? (x.v ? x.v[i] : i) : (x.v ? x.v[0] : 0); } });
-        if (Object.keys(o).length) { o.grp = inp.files[0].name.replace(/\.[^.]+$/, '').slice(0, 60); it.rounds.push(o); n++; } });
-      draw(); A.toast(n + ' question(s) importée(s)' + (noImg ? ' — ' + noImg + ' image(s) ignorée(s) : mets un lien http(s) vers l\'image' : ''));
+      if (!inp.files[0]) return; let rows; try { rows = await fileRows(inp.files[0]); } catch (e) { A.toast('Lecture impossible : ' + e.message); return; } if (!rows.length) { A.toast('Fichier vide'); return; }
+      const r = rowsToRounds(schema, rows, inp.files[0].name); r.rounds.forEach((o) => it.rounds.push(o)); if (it.rounds.length > 2000) { A.toast('⚠ Beaucoup de questions : pour plus de 2000, utilise « Ma banque » (📥 Importer mes fichiers).'); }
+      draw(); A.toast(r.rounds.length + ' question(s) importée(s)' + (r.noImg ? ' — ' + r.noImg + ' image(s) ignorée(s) : mets un lien http(s) vers l\'image' : ''));
     }; inp.click();
+  }
+  /* ---------- 🏦 Ma banque : import de fichiers en nombre, reconnaissance automatique du jeu, tirage « X de chaque série » ---------- */
+  const SNAMES = () => { const m = {}; C.GAMES.forEach((g) => { if (g.schema && g.schema !== 'none') (m[g.schema] = m[g.schema] || []).push(g.name); }); return m; };
+  const schemaLabel = (s) => { const n = SNAMES()[s] || []; return n.slice(0, 3).join(', ') + (n.length > 3 ? '…' : '') || s; };
+  function detectSchema(rows) {
+    let best = null; Object.keys(C.SCHEMAS).forEach((s) => { const sc = C.SCHEMAS[s].filter((x) => x.t !== 'audio'); if (!sc.length || !(SNAMES()[s] || []).length) return; const r = rowsToRounds(sc, rows.slice(0, 6), 'x'); const ratio = r.matched / r.of; if (r.matched && (!best || ratio > best.ratio || (ratio === best.ratio && r.matched > best.matched))) best = { s, ratio, matched: r.matched }; });
+    return best ? best.s : null;
+  }
+  async function bankSummary() { try { return (await A.api('/api/bank?e=' + CODE())).bank || {}; } catch (e) { return {}; } }
+  function importCentre(onDone) {
+    modal('📥 Importer mes fichiers dans « Ma banque »', (box, close) => {
+      box.appendChild(el('p', 'small muted', 'Choisis un ou plusieurs fichiers Excel / CSV (tu peux en prendre des dizaines d\'un coup). Chaque fichier est reconnu automatiquement (quiz, vrai ou faux, tu préfères…). Une colonne « Série » (sinon « Thème », sinon le nom du fichier) range les questions par série. Il n\'y a pas de limite : ta banque n\'alourdit pas la soirée, tu tires ensuite « X de chaque série » dans le jeu.'));
+      const list = el('div'), fi = el('input'); fi.type = 'file'; fi.multiple = true; fi.accept = '.csv,.txt,.xlsx,text/csv'; const ent = [];
+      const names = Object.keys(C.SCHEMAS).filter((s) => (SNAMES()[s] || []).length);
+      const draw = () => { list.textContent = ''; ent.forEach((e) => { const r = el('div', 'card'); const sel = el('select'); names.forEach((s) => { const o = el('option', null, schemaLabel(s)); o.value = s; if (s === e.schema) o.selected = true; sel.appendChild(o); }); const un = el('option', null, '— ignorer ce fichier —'); un.value = ''; if (!e.schema) un.selected = true; sel.appendChild(un);
+        sel.onchange = () => { e.schema = sel.value; if (e.schema) { const r2 = rowsToRounds(C.SCHEMAS[e.schema], e.rows, e.name); e.rounds = r2.rounds; e.noImg = r2.noImg; } draw(); };
+        r.append(el('b', null, '📄 ' + e.name), el('div', 'small', e.schema ? e.rounds.length + ' élément(s) lus' + (e.noImg ? ' · ' + e.noImg + ' image(s) sans lien' : '') : 'Format non reconnu : choisis le jeu correspondant'), sel); list.appendChild(r); }); go.disabled = !ent.some((e) => e.schema && e.rounds.length); go.textContent = '🏦 Envoyer dans ma banque (' + ent.reduce((a, e) => a + (e.schema ? e.rounds.length : 0), 0) + ')'; };
+      fi.onchange = async () => { for (const f of Array.from(fi.files)) { try { const rows = await fileRows(f); if (!rows.length) continue; const s = detectSchema(rows); const r = s ? rowsToRounds(C.SCHEMAS[s], rows, f.name) : { rounds: [], noImg: 0 }; ent.push({ name: f.name, rows, schema: s || '', rounds: r.rounds, noImg: r.noImg }); } catch (e) { ent.push({ name: f.name, rows: [], schema: '', rounds: [], noImg: 0 }); } } fi.value = ''; draw(); };
+      const go = btn('🏦 Envoyer dans ma banque', async () => { go.disabled = true; let add = 0, dup = 0; for (const e of ent) { if (!e.schema || !e.rounds.length) continue; for (let k = 0; k < e.rounds.length; k += 800) { go.textContent = '⏳ ' + e.name + ' …'; try { const r = await A.api('/api/bank/add', { e: CODE(), schema: e.schema, rounds: e.rounds.slice(k, k + 800) }); add += r.added; dup += r.dup; } catch (x) { A.toast(x.message || 'Envoi impossible'); go.disabled = false; return; } } } A.toast('✔ ' + add + ' ajoutée(s) à ta banque' + (dup ? ' · ' + dup + ' doublon(s) ignoré(s)' : '')); close(); if (onDone) onDone(); }, 'ok'); go.disabled = true;
+      box.append(btn('📂 Choisir des fichiers…', () => fi.click(), 'ghost'), list, row(go, btn('Fermer', close, 'ghost')));
+    });
+  }
+  function bankManage() {
+    modal('🏦 Ma banque', (box, close) => {
+      const body = el('div'); box.appendChild(body);
+      const show = async () => { body.textContent = '…'; const b = await bankSummary(); body.textContent = ''; const ks = Object.keys(b);
+        body.appendChild(row(btn('📥 Importer des fichiers', () => importCentre(show), 'ok')));
+        if (!ks.length) { body.appendChild(el('p', 'muted', 'Ta banque est vide. Importe tes fichiers Excel / CSV : ils seront rangés par jeu et par série.')); return; }
+        ks.forEach((s) => { body.appendChild(el('h3', null, schemaLabel(s) + ' — ' + b[s].n + ' au total')); b[s].groups.forEach((g) => body.appendChild(row(el('span', 'small', g.g + ' · ' + g.n), btn('🗑', async () => { if (!confirm('Supprimer la série « ' + g.g + ' » (' + g.n + ') de ta banque ?')) return; await A.api('/api/bank/delete', { e: CODE(), schema: s, grp: g.g }); show(); }, 'ghost sm')))); }); };
+      show(); box.appendChild(row(btn('Fermer', close, 'ghost')));
+    });
+  }
+  /* panneau dans l'éditeur d'un jeu : « X de cette série, X de celle-là » tirés au moment de jouer + recherche dans la banque */
+  function bankPanel(it, def, onPick) {
+    const box = el('div', 'card'); box.appendChild(el('b', null, '🏦 Ma banque — tirer au moment de jouer'));
+    const body = el('div'); box.appendChild(body); it.cfg = it.cfg || {}; const cur = () => (Array.isArray(it.cfg.draw) ? it.cfg.draw : []);
+    (async () => { const b = (await bankSummary())[def.schema]; body.textContent = '';
+      if (!b) { body.appendChild(el('div', 'small muted', 'Aucune question de ce format dans ta banque.')); body.appendChild(row(btn('📥 Importer mes fichiers', () => importCentre(() => onPick(true)), 'ghost sm'))); return; }
+      body.appendChild(el('div', 'small muted', b.n + ' questions disponibles. Dis combien tirer de chaque série : le tirage se fait au lancement du jeu (jamais deux fois la même dans la soirée).'));
+      const tot = el('div', 'small'), upd = () => { const d = cur().filter((x) => x.n > 0); it.cfg.draw = d; tot.textContent = '➡ ' + d.reduce((a, x) => a + x.n, 0) + ' question(s) seront tirées de la banque' + (it.rounds.some((r) => !r.off) ? ', en plus de celles cochées ci-dessous.' : '.'); };
+      const set = (g, n) => { const d = cur().filter((x) => x.g !== g); if (n > 0) d.push({ g, n }); it.cfg.draw = d; upd(); };
+      const list = el('div'); list.style.cssText = 'max-height:16em;overflow:auto'; b.groups.forEach((g) => { const ni = el('input'); ni.type = 'number'; ni.min = 0; ni.max = Math.min(200, g.n); ni.style.cssText = 'width:5em'; ni.value = (cur().find((x) => x.g === g.g) || {}).n || 0; ni.oninput = () => set(g.g, Math.max(0, Math.min(200, Math.round(+ni.value) || 0))); list.appendChild(row(el('span', 'small', g.g + ' — ' + g.n + ' dispo'), ni, el('span', 'small muted', 'à tirer'))); });
+      body.append(list, tot, row(btn('🔎 Chercher dans ma banque', () => bankSearch(def.schema, it, onPick), 'ghost sm'), btn('📥 Importer mes fichiers', () => importCentre(() => onPick(true)), 'ghost sm'), btn('🗑 Gérer ma banque', () => bankManage(), 'ghost sm'))); upd(); })();
+    return box;
+  }
+  function bankSearch(schema, it, onPick) {
+    modal('🔎 Chercher dans ma banque', (box, close) => {
+      let q = '', off = 0; const sel = new Set(), res = el('div'), inp = el('input'); inp.placeholder = 'Mot à chercher…'; const cache = {};
+      const run = async () => { const r = await A.api('/api/bank/search?e=' + CODE() + '&schema=' + schema + '&q=' + encodeURIComponent(q) + '&off=' + off + '&lim=50'); res.textContent = ''; res.appendChild(el('div', 'small muted', r.total + ' résultat(s)' + (r.total > off + 50 ? ' — affichage ' + (off + 1) + ' à ' + (off + r.items.length) : '')));
+        r.items.forEach((x) => { cache[x.i] = x.r; const d = el('div'); d.style.cssText = 'display:flex;gap:.4em;align-items:center;margin:.15em 0'; const cb = el('input'); cb.type = 'checkbox'; cb.checked = sel.has(x.i); cb.style.cssText = 'width:1.3em;height:1.3em;flex:none'; cb.onchange = () => { if (cb.checked) sel.add(x.i); else sel.delete(x.i); add.textContent = '➕ Ajouter les ' + sel.size + ' cochée(s) au jeu'; }; d.append(cb, el('span', 'small', (x.r.q || x.r.word || x.r.a || x.r.v || (x.r.opts || []).join(' / ')) + (x.r.grp ? '  · ' + x.r.grp : ''))); res.appendChild(d); });
+        if (r.total > off + 50) res.appendChild(btn('Suivant ▶', () => { off += 50; run(); }, 'ghost sm')); if (off) res.appendChild(btn('◀ Précédent', () => { off = Math.max(0, off - 50); run(); }, 'ghost sm')); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { q = inp.value; off = 0; run(); } };
+      const add = btn('➕ Ajouter les 0 cochée(s) au jeu', () => { Object.keys(cache).forEach((k) => { if (sel.has(+k)) it.rounds.push(Object.assign({}, cache[k])); }); const n = sel.size; close(); onPick(true); A.toast(n + ' question(s) ajoutée(s) au jeu (pense à Enregistrer)'); }, 'ok');
+      box.append(row(inp, btn('🔎', () => { q = inp.value; off = 0; run(); }, 'ok')), res, row(add, btn('Fermer', close, 'ghost'))); run();
+    });
   }
   function itemEditor(it, save) {
     const def = defOf(it); if (!def) return; const schema = C.SCHEMAS[def.schema] || [];
@@ -160,12 +222,14 @@
         const rw = el('div'), OPEN = new Set(it.rounds.length <= 3 ? it.rounds.map((_, i) => i) : []); let FLT = '';
         const pv = (r) => { const v = Object.values(r || {}).find((x) => typeof x === 'string' && x.trim()); return v ? v.trim().replace(/\s+/g, ' ').slice(0, 80) : '(vide : clique pour remplir)'; };
         const draw = () => {
+          if (it.key === 'actionverite') it.rounds = it.rounds.map((r) => (r && (r.a || r.v)) || !r || !r.q ? r : (+r.type === 1 ? { v: r.q, grp: r.grp, off: r.off } : { a: r.q, grp: r.grp, off: r.off }));
           rw.textContent = ''; const cnt = el('span', 'small muted'), upd = () => { const n = it.rounds.filter((r) => !r.off).length; cnt.textContent = ' — ' + n + ' cochée(s) sur ' + it.rounds.length + (n === it.rounds.length ? '' : ' : seules celles-ci seront jouées') + (n === 0 && it.rounds.length ? ' (aucune cochée = toutes sont jouées)' : ''); }; upd(); rw.append(el('h3', null, ['Contenu (' + it.rounds.length + ')', cnt]));
+          if (def.schema && def.schema !== 'none' && !['audio'].includes(def.schema)) rw.appendChild(bankPanel(it, def, () => draw()));
           if (it.rounds.length > 1) { const mIdx = () => it.rounds.map((r, i) => i).filter((i) => !FLT || JSON.stringify(it.rounds[i]).toLowerCase().indexOf(FLT) >= 0), setR = (idx, v) => { idx.forEach((i) => { if (v) delete it.rounds[i].off; else it.rounds[i].off = true; }); draw(); }, nr = el('input'); nr.type = 'number'; nr.min = 1; nr.value = 10; nr.style.cssText = 'width:4.5em';
             rw.appendChild(row(btn('☑ Tout cocher', () => setR(it.rounds.map((r, i) => i), true), 'ghost sm'), btn('☐ Tout décocher', () => setR(it.rounds.map((r, i) => i), false), 'ghost sm'), ...(FLT ? [btn('☑ Cocher les résultats', () => setR(mIdx(), true), 'ghost sm'), btn('☐ Décocher les résultats', () => setR(mIdx(), false), 'ghost sm')] : []), el('span', 'small', '🎲'), nr,
               btn('au hasard' + (FLT ? ' parmi les résultats' : ''), () => { const n = Math.max(1, Math.round(+nr.value) || 1), pick = mIdx().sort(() => Math.random() - 0.5).slice(0, n); it.rounds.forEach((r) => { r.off = true; }); pick.forEach((i) => { delete it.rounds[i].off; }); draw(); }, 'ghost sm'),
               ...(it.rounds.some((r) => r.off) ? [btn('🗑 Supprimer les décochées', () => { if (!confirm('Supprimer définitivement les ' + it.rounds.filter((r) => r.off).length + ' éléments décochés ?')) return; it.rounds = it.rounds.filter((r) => !r.off); OPEN.clear(); draw(); }, 'ghost sm')] : []))); }
-          { const G = {}; it.rounds.forEach((r) => { const g = r.grp || '(Mes questions)'; G[g] = G[g] || []; G[g].push(r); }); const names = Object.keys(G);
+          { const G = {}; it.rounds.forEach((r) => { const g = r.grp || r.theme || '(Mes questions)'; G[g] = G[g] || []; G[g].push(r); }); const names = Object.keys(G);
             if (it.rounds.length > 2 && (names.length > 1 || it.rounds.length > 12)) { const cp = el('div', 'card'); cp.appendChild(el('b', null, '🎯 Composer : « X comme ça, X comme ça »')); cp.appendChild(el('div', 'small muted', 'Dis combien en jouer dans chaque série : il en coche ce nombre au hasard dans chacune, et décoche le reste.')); const inputs = {};
               names.forEach((g) => { const ni = el('input'); ni.type = 'number'; ni.min = 0; ni.max = G[g].length; ni.value = Math.min(5, G[g].length); ni.style.cssText = 'width:5em'; inputs[g] = ni; cp.appendChild(row(el('span', null, g + ' — ' + G[g].length + ' dispo'), ni, el('span', 'small muted', 'à jouer'))); });
               cp.appendChild(row(btn('🎯 Composer ma sélection', () => { it.rounds.forEach((r) => { r.off = true; }); names.forEach((g) => { const n = Math.max(0, Math.min(G[g].length, Math.round(+inputs[g].value) || 0)); G[g].slice().sort(() => Math.random() - 0.5).slice(0, n).forEach((r) => { delete r.off; }); }); draw(); A.toast('Sélection composée : ' + it.rounds.filter((r) => !r.off).length + ' à jouer'); }, 'ok sm')));
@@ -222,7 +286,7 @@
       ...(it.kind === 'game' && def.schema ? [(() => { const c = it.cfg || (it.cfg = {}), v = c.practice == null || c.practice === '' ? null : +c.practice; const b = btn(v === null ? '🧪 Exemple : réglage général' : v === 0 ? '🧪 Sans exemple' : '🧪 ' + v + ' exemple' + (v > 1 ? 's' : ''), () => { const nx = v === null ? 1 : v === 1 ? 2 : v === 2 ? 0 : null; if (nx === null) delete c.practice; else c.practice = nx; saveProg(); }, v ? 'sm' : 'ghost sm'); b.title = 'Manche(s) d\'exemple qui ne comptent pas, avant le vrai jeu. Clique pour changer.'; return b; })()] : []),
       btn(it.on ? '✔ actif' : '⏸ off', () => { it.on = !it.on; saveProg(); }, 'ghost sm'), btn('↑', () => { if (i) { [p[i - 1], p[i]] = [p[i], p[i - 1]]; saveProg(); } }, 'ghost sm'), btn('↓', () => { if (i < p.length - 1) { [p[i + 1], p[i]] = [p[i], p[i + 1]]; saveProg(); } }, 'ghost sm'), btn('✏️', () => itemEditor(it, saveProg), 'sm'), btn('🗑', () => { p.splice(i, 1); saveProg(); }, 'danger sm')); list.appendChild(r); });
     if (!p.length) list.appendChild(el('div', 'muted', 'Programme vide : ajoute des jeux ci-dessous.'));
-    root.appendChild(sect('📋 Programme de la soirée (' + p.length + ')', list, row(btn('➕ Ajouter un jeu / une animation', () => pickGame(add)), btn('📚 Bibliothèque de questions', () => libPick(null, (r, x) => { const kind = window.CATALOG.GAMES.some((g) => g.key === r.key) ? 'game' : 'anim'; add(kind, r.key); const it = p[p.length - 1]; it.rounds = r.rounds; it.title = x.emoji + ' ' + x.name; saveProg(); A.toast(r.rounds.length + ' questions ajoutées au programme'); })), btn('Tout remettre « à faire »', () => { p.forEach((x) => { x.done = false; }); saveProg(); }, 'ghost sm'))));
+    root.appendChild(sect('📋 Programme de la soirée (' + p.length + ')', list, row(btn('➕ Ajouter un jeu / une animation', () => pickGame(add)), btn('🏦 Ma banque (mes fichiers)', () => bankManage(), 'ghost'), btn('📚 Bibliothèque de questions', () => libPick(null, (r, x) => { const kind = window.CATALOG.GAMES.some((g) => g.key === r.key) ? 'game' : 'anim'; add(kind, r.key); const it = p[p.length - 1]; it.rounds = r.rounds; it.title = x.emoji + ' ' + x.name; saveProg(); A.toast(r.rounds.length + ' questions ajoutées au programme'); })), btn('Tout remettre « à faire »', () => { p.forEach((x) => { x.done = false; }); saveProg(); }, 'ghost sm'))));
     // sponsors
     const sp = E.sponsors, sl = el('div');
     sp.forEach((s, i) => { const r = el('div', 'edit'), nm = el('input'), tx = el('input'); nm.placeholder = 'Nom du sponsor'; nm.value = s.name || ''; nm.oninput = () => { s.name = nm.value; }; tx.placeholder = 'Texte défilant (ex : Merci à Pizza Luigi !)'; tx.value = s.text || ''; tx.oninput = () => { s.text = tx.value; };
@@ -359,7 +423,7 @@
       if (prepD) box.appendChild(row(el('span', 'small muted', '✔ Préparé pour cette soirée.'), btn('Effacer la préparation', async () => { await H('prepClear', { key }); const E = EVD(); if (E && E.prep) delete E.prep[key]; A.toast('Préparation effacée'); close(); }, 'ghost sm')));
     });
   }
-  window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
+  window._H.importCentre = importCentre; window._H.bankManage = bankManage; window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
   window._H.pickEscape = pickEscape; window._H.quickLaunch = quickLaunch; window._H.bankUI = bankUI; window._H.fieldNode = fieldNode;
   window._H.pickGame = pickGame; window._H.sect = sect; window._H.row = row;
 })();

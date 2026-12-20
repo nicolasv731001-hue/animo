@@ -117,7 +117,7 @@
     lyrics: [T('title', 'Titre'), { k: 'lyrics', l: 'Paroles (fournies par toi)', t: 'area' }, { k: 'audio', l: 'Musique (facultatif)', t: 'audio' }, { k: 'secs', l: 'Secondes par ligne', t: 'num' }],
     words: [{ k: 'words', l: 'Mots à trouver (un par ligne)', t: 'list' }],
     hang: [T('word', 'Mot à deviner'), T('hint', 'Indice (facultatif)')],
-    aov: [{ k: 'type', l: 'Type', t: 'sel', o: ['Action', 'Vérité'] }, T('q', 'Texte')],
+    aov: [T('a', '🔥 Action : le défi si l\'invité choisit Action'), T('v', '💬 Vérité : la question si l\'invité choisit Vérité')],
     card: [T('word', 'Mot ou expression'), { k: 'forbid', l: 'Mots interdits (un par ligne, facultatif)', t: 'list' }],
     pb: [{ k: 'cats', l: 'Catégories (une par ligne)', t: 'list' }, T('letter', 'Lettre (vide = au hasard)')],
     pair: [T('a', 'Mot des civils'), T('b', 'Mot de l\'imposteur (facultatif)')],

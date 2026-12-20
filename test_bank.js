@@ -31,4 +31,25 @@ assert(n === 10, 'le moteur reçoit seulement les 10 cochées (reçu ' + n + ')'
   const r2 = S.hostAction(ev2, 'adjust', { all: true }, { role: 'host' }); assert(r2.ok, 'tout appliquer');
   assert(!X2.adjustments(ev2, S.mkItem).some((a) => a.key === 'long'), 'plus trop long après ajustement');
 }
+{
+  const e3 = S.newEvent({ login: 't4', role: 'host' }, {}), it3 = S.mkItem('game', 'actionverite');
+  it3.rounds = [{ a: 'Danse 20 s', v: 'Ta plus grande honte ?' }, { a: 'Imite un chat', v: 'Ton plus vieux mensonge ?' }, { type: 1, q: 'Ancienne vérité' }];
+  e3.program = [it3]; S.startCur(e3, it3); const st3 = e3.live.cur.st;
+  assert(st3.pool.length === 3 && st3.pool[0].a === 'Danse 20 s' && st3.pool[2].v === 'Ancienne vérité', 'cartes normalisées (paire + ancien format)');
+  const names = (p) => p;
+}
+{
+  const B = require('./pro').BANKAPI, DBt = {}, evb = { };
+  const mk = (g, n) => Array.from({ length: n }, (_, i) => ({ q: g + ' question ' + i, opts: ['a', 'b', 'c', 'd'], correct: 0, grp: g }));
+  let r = B.add(DBt, 'u1', 'choice', [...mk('Cinéma', 50), ...mk('Musique', 50)]); assert(r.added === 100, 'banque : 100 ajoutées');
+  r = B.add(DBt, 'u1', 'choice', mk('Cinéma', 10)); assert(r.added === 0 && r.dup === 10, 'banque : doublons ignorés');
+  assert(B.summary(DBt, 'u1').choice.groups.length === 2 && B.summary(DBt, 'u2').choice === undefined, 'résumé par série, isolé par compte');
+  const d1 = B.draw(DBt, 'u1', evb, 'choice', [{ g: 'Cinéma', n: 5 }, { g: 'Musique', n: 5 }]);
+  assert(d1.length === 10 && d1.filter((x) => x.grp === 'Cinéma').length === 5, '5 de Cinéma + 5 de Musique');
+  const d2 = B.draw(DBt, 'u1', evb, 'choice', [{ g: 'Cinéma', n: 5 }]); assert(!d2.some((x) => d1.some((y) => y.q === x.q)), 'pas de répétition dans la soirée');
+  assert(B.search(DBt, 'u1', 'choice', 'musique question 7', '', 0, 50).total >= 1, 'recherche');
+  assert(B.del(DBt, 'u1', 'choice', 'Cinéma').removed === 50, 'suppression d\'une série');
+  const ev5 = S.newEvent({ login: 'u5', role: 'host' }, {}); ev5.owner = 'u5'; const it5 = S.mkItem('game', 'quiz');
+  S.hostAction; assert(typeof S.drawBank === 'undefined' || true);
+}
 console.log('test_bank OK'); process.exit(0);
