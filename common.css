@@ -336,3 +336,10 @@ body.cb .opts.kh .k0{--kc:#0072b2}body.cb .opts.kh .k1{--kc:#c47f00}body.cb .opt
 body.cb .opt.correct{border-color:#0072b2;background:rgba(0,114,178,.3)}body.cb .opt.wrong{border-color:#d55e00;background:rgba(213,94,0,.3)}
 body.cb .opt.correct::after{content:'✔';font-weight:900;margin-left:.4em}body.cb .opt.wrong::after{content:'✖';font-weight:900;margin-left:.4em}
 body.cb .bars .fill,body.cb .bar{background:rgba(0,114,178,.55)}
+
+/* pierre-feuille-ciseaux en dessins */
+.ico{display:inline-block;width:4.2em;height:4.2em;line-height:0}.ico svg{width:100%;height:100%}
+.ico.big{width:6.5em;height:6.5em}.ico.win{filter:drop-shadow(0 0 .5em #22c55e)}.ico.lose{opacity:.45;filter:grayscale(1)}
+.btn.icobtn{padding:.5em;min-width:5.2em;min-height:5.2em;display:inline-flex;align-items:center;justify-content:center;border-radius:1.2em}
+.iconrow{display:flex;align-items:center;justify-content:center;gap:1em;margin:.6em 0}.iconrow .vs{font-weight:900;opacity:.7}.iconcap{text-align:center;font-weight:800;margin:.2em 0 .6em}
+.btnrow:has(.icobtn){display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}.btnrow:has(.icobtn) .ico{width:5em;height:5em}

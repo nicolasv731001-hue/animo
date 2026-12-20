@@ -510,3 +510,5 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **Décocher** exclut vraiment : seules les questions cochées sont jouées (+ celles tirées de « Ma banque »). Si rien n'est coché et rien n'est tiré, le lancement est refusé avec un message clair.
 - **Composer** : par série, tu fixes « X faciles, X moyens, X difficiles » ; clic sur le nom d'une série (ou menu « Afficher ») = on ne voit que ses questions, avec le niveau (🟢🟡🔴) sur chaque question ; filtre par niveau ; liste paginée pour les grosses séries.
 - **Ma banque** : même chose au moment du tirage (« 3 faciles + 2 difficiles de Cinéma »).
+- **Pierre-feuille-ciseaux** : les choix et les résultats s affichent en dessins (pierre, feuille, ciseaux) au lieu du texte, sur téléphone et écran géant.
+- **« Que mettre après ? »** : propositions variées (une seule par famille de jeu, plus de série de quiz thématiques identiques).

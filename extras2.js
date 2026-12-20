@@ -79,7 +79,7 @@ function assist(ev) {
   const push = (item, def, fromProg) => { if (!def) return; const k = def.key + (fromProg ? ':p' : ''); if (seen.has(k)) return; seen.add(k); cand.push({ item, def, fromProg }); };
   ev.program.filter((x) => x.on && !x.done && !(cur && cur.itemId === x.id)).forEach((x) => push(x, (x.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === x.key), true));
   C.GAMES.filter((g) => !ev.program.some((x) => x.key === g.key && x.on && !x.done)).forEach((g) => push(null, g, false));
-  const out = cand.map(({ item, def, fromProg }) => {
+  let out = cand.map(({ item, def, fromProg }) => {
     let s = 0; const r = []; const isAnim = !def.mode || C.ANIMS.includes(def), mode = def.mode || '';
     if (def.key === 'break') { if (en.sinceBreak >= 60) { s += 9; r.push('ça fait ' + en.sinceBreak + ' min sans pause'); } else if (level === 'low' && en.sinceBreak >= 40) { s += 5; r.push('la salle fatigue, une pause relance'); } else s -= 4; }
     else if (isAnim) { if (['wheel', 'raffle'].includes(def.key) && level === 'low') { s += 5; r.push('une animation pour relancer l\'attention'); } else if (def.key === 'finale' || def.key === 'survey') s -= 6; else s += 0; }
@@ -93,8 +93,8 @@ function assist(ev) {
       if (ev.settings.teams > 0 && def.cat === 'duels') { s += 1; }
     }
     if (fromProg) { s += 2.5; if (!r.length) r.push('prévu dans ton programme'); }
-    return { key: def.key, kind: isAnim ? 'anim' : 'game', title: def.name, emoji: def.emoji, id: item ? item.id : null, fromProg, score: s, why: r.slice(0, 2).join(' · ') };
-  }).sort((a, b) => b.score - a.score).slice(0, 3);
+    return { key: def.key, kind: isAnim ? 'anim' : 'game', title: def.name, emoji: def.emoji, id: item ? item.id : null, fromProg, score: s, fam: (def.cat || (isAnim ? 'anim' : '')) + '|' + mode, why: r.slice(0, 2).join(' · ') };
+  }).sort((a, b) => b.score - a.score); out = diversify(out, 3);
   return { level, label, score: en.score, why: why.join(' · '), suggestions: out, fresh: !(ev.hist || []).length && !en.rx };
 }
 
@@ -170,6 +170,8 @@ function enOfDef(def, kind) {
   if (def.key === 'break') return 20; if (def.key === 'slot') return 50; if (def.key === 'finale') return 92; if (['wheel', 'raffle'].includes(def.key)) return 68; if (kind === 'anim') return 50;
   if (ACTIVE.has(mode)) return 85; if (def.cat === 'musique' || mode === 'bingo') return 75; if (def.cat === 'duels') return 72; if (CALM.has(mode)) return 42; return 55;
 }
+/* Varie les propositions : au plus une par « famille » (même catégorie + même mode, ex. tous les quiz thématiques), puis complète si besoin. */
+function diversify(list, n) { const out = [], fams = new Set(); list.forEach((c) => { if (out.length < n && !fams.has(c.fam)) { fams.add(c.fam); out.push(c); } }); list.forEach((c) => { if (out.length < n && !out.includes(c)) out.push(c); }); return out; }
 function afterSuggest(ev, id) {
   const XT = require('./extras'), prog = ev.program || [], i = prog.findIndex((x) => x.id === id); if (i < 0) return { err: 'Élément introuvable' };
   const find = (it) => it ? ((it.kind === 'anim' ? C.ANIMS : C.GAMES).find((d) => d.key === it.key) || {}) : null;
@@ -177,7 +179,7 @@ function afterSuggest(ev, id) {
   let since = 0; for (let k = i; k >= 0; k--) { if (prog[k].key === 'break') break; since += XT.defMins(prog[k]); }
   const nPl = Math.max(1, allPlayers(ev).length), inProg = new Set(prog.map((x) => x.key));
   const cand = C.GAMES.map((d) => ({ d, kind: 'game' })).concat(C.ANIMS.filter((d) => ['break', 'wheel', 'raffle', 'slot', 'finale'].includes(d.key)).map((d) => ({ d, kind: 'anim' })));
-  const out = cand.filter((c) => c.d.key !== prev.key && !(nd && c.d.key === (prog[i + 1] || {}).key)).map(({ d, kind }) => {
+  let out = cand.filter((c) => c.d.key !== prev.key && !(nd && c.d.key === (prog[i + 1] || {}).key)).map(({ d, kind }) => {
     let s = 0; const why = []; const en = enOfDef(d, kind), mode = d.mode || '';
     if (d.key === 'break') { if (since >= 60) { s += 9; why.push(Math.round(since) + ' min sans pause'); } else if (since >= 40) { s += 4; why.push('une pause se rapproche'); } else s -= 6; }
     else if (d.key === 'finale') { s += i >= prog.length - 2 ? 6 : -8; if (i >= prog.length - 2) why.push('pour conclure la soirée'); }
@@ -188,8 +190,8 @@ function afterSuggest(ev, id) {
       if (['werewolf', 'imposter'].includes(mode) && nPl < 5) s -= 6;
       if (!inProg.has(d.key)) s += 1.5; else s -= 2;
     }
-    return { key: d.key, kind, title: d.name, emoji: d.emoji, score: s, why: why.slice(0, 2).join(' · ') || 'bon enchaînement' };
-  }).sort((a, b) => b.score - a.score).slice(0, 5);
+    return { key: d.key, kind, title: d.name, emoji: d.emoji, score: s, fam: (d.cat || kind) + '|' + mode, why: why.slice(0, 2).join(' · ') || 'bon enchaînement' };
+  }).sort((a, b) => b.score - a.score); out = diversify(out, 5);
   return { after: { title: prev.title || pd.name, emoji: pd.emoji }, list: out };
 }
 function tick(ev) { return goalTick(ev, now()); }

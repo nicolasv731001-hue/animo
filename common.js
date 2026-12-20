@@ -179,6 +179,13 @@
   function playerLine(r, you) { const rk = A._rk || (A._rk = {}), pv = r.id != null ? rk[r.id] : null; if (r.id != null) rk[r.id] = r.rank; const d = el('div', 'rr r' + r.rank + (you ? ' you' : '') + (pv != null && r.rank < pv ? ' up' : '')); d.append(el('span', 'n', r.rank), el('span', 'av', r.av || ''), el('span', 'nm', r.name)); const v = el('span', 'v', r.val); if (r.gain) v.appendChild(el('span', 'g', '+' + r.gain)); d.appendChild(v); return d; }
   const sendBtn = (label, fn, cls) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = fn; return b; };
 
+  /* dessins (SVG internes, sûrs) : pierre-feuille-ciseaux sans texte */
+  const ICONS = {
+    pierre: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 64 L25 38 L46 22 L70 27 L85 46 L86 69 L67 84 L35 84 Z" fill="#9ca3af" stroke="#4b5563" stroke-width="4" stroke-linejoin="round"/><path d="M29 46 L46 33 L62 37" fill="none" stroke="#f3f4f6" stroke-width="5" stroke-linecap="round"/><path d="M38 72 L63 74" stroke="#6b7280" stroke-width="5" stroke-linecap="round"/><path d="M70 52 L76 62" stroke="#6b7280" stroke-width="4" stroke-linecap="round"/></svg>',
+    feuille: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 10 H62 L82 30 V90 H22 Z" fill="#ffffff" stroke="#374151" stroke-width="4" stroke-linejoin="round"/><path d="M62 10 V30 H82 Z" fill="#e5e7eb" stroke="#374151" stroke-width="4" stroke-linejoin="round"/><path d="M33 46 H71 M33 58 H71 M33 70 H71 M33 82 H55" stroke="#60a5fa" stroke-width="4" stroke-linecap="round"/></svg>',
+    ciseaux: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M38 64 L80 10" stroke="#9ca3af" stroke-width="9" stroke-linecap="round"/><path d="M62 64 L20 10" stroke="#d1d5db" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="48" r="5" fill="#374151"/><circle cx="32" cy="76" r="13" fill="none" stroke="#ef4444" stroke-width="7"/><circle cx="68" cy="76" r="13" fill="none" stroke="#dc2626" stroke-width="7"/></svg>'
+  };
+  const iconEl = (k, cls) => { const s = el('span', 'ico ' + (cls || '')); s.innerHTML = ICONS[k] || ''; return s; };
   const B = {
     head(b) { const d = el('div', 'head'); d.append(el('span', null, (b.emoji || '') + ' ' + (b.name || '')), el('span', null, b.sub || '')); return d; },
     big(b) { return el('div', 'big', b.text); },
@@ -246,9 +253,12 @@
       const w = el('div', 'btngroup'); if (b.title) w.appendChild(el('div', 't', b.title));
       const r = el('div', 'btnrow'); (b.items || []).forEach((it) => {
         const x = sendBtn(it.label, () => { x.disabled = true; send(it.send || b.send, Object.assign({ id: it.id, pk: it.id }, it.d, b.ctx, it.ctx)); setTimeout(() => { x.disabled = false; }, 600); }, (it.cls || '') + (b.sel != null && String(b.sel) === String(it.id) ? ' sel' : ''));
+        if (it.icon && ICONS[it.icon]) { x.textContent = ''; x.appendChild(iconEl(it.icon)); x.classList.add('icobtn'); x.setAttribute('aria-label', it.label || it.icon); x.title = it.label || it.icon; }
         r.appendChild(x);
       }); w.appendChild(r); return w;
     },
+    /* deux dessins face à face (résultat d'une manche) */
+    iconrow(b) { const w = el('div', 'iconrow'); (b.icons || []).forEach((k, i) => { if (i) w.appendChild(el('span', 'vs', 'VS')); w.appendChild(iconEl(k, 'big' + (b.win === i ? ' win' : b.win === 1 - i ? ' lose' : ''))); }); if (b.text) { const t = el('div', 'iconcap', b.text); const d = el('div'); d.append(w, t); return d; } return w; },
     pick(b) {
       const w = el('div', 'pickwrap'); if (b.title) { const t = el('div', 'q', b.title); t.style.width = '100%'; w.appendChild(t); }
       (b.players || []).forEach((p) => { const x = el('button', 'pbtn' + (b.sel === p.id ? ' sel' : ''), (p.av || '') + ' ' + p.name); x.type = 'button'; x.onclick = () => { w.querySelectorAll('.pbtn').forEach((y) => y.classList.remove('sel')); x.classList.add('sel'); send(b.send, { id: p.id }); }; w.appendChild(x); }); return w;

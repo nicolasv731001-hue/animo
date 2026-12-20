@@ -61,8 +61,8 @@ function blocks(ev, d, pid, role) {
     bl.push({ t: 'grid', cols: 3, cells: s.b.map((v, i) => ({ k: i, txt: v, st: s.win && s.win.includes(i) ? 'hl' : v ? 'done' : 'down' })), send: 'duel.act', ctx: ctx('cell'), act: mine && !d.over && s.turn === idx });
     if (!d.over) bl.push({ t: 'note', text: 'Au tour de ' + pname(ev, d.p[s.turn]) + ' (' + (s.turn ? 'O' : 'X') + ')' });
   } else if (d.kind === 'pfc') {
-    if (s.last) bl.push({ t: 'text', text: PFC_E[s.last.picks[0]] + '  vs  ' + PFC_E[s.last.picks[1]] + ' — ' + (s.last.res === 'égalité' ? 'égalité' : pname(ev, s.last.res) + ' marque') });
-    if (mine && !d.over) { if (s.picks[idx]) bl.push({ t: 'note', text: 'Choix fait ' + PFC_E[s.picks[idx]] + ' — en attente de l\'adversaire…' }); else bl.push({ t: 'btns', send: 'duel.act', ctx: ctx('pick'), items: Object.keys(PFC_E).map((k) => ({ id: k, label: PFC_E[k] + ' ' + k })) }); }
+    if (s.last) bl.push({ t: 'iconrow', icons: [s.last.picks[0], s.last.picks[1]], win: s.last.res === 'égalité' ? -1 : (s.last.res === d.p[0] ? 0 : 1), text: s.last.res === 'égalité' ? 'Égalité' : pname(ev, s.last.res) + ' marque' });
+    if (mine && !d.over) { if (s.picks[idx]) { bl.push({ t: 'iconrow', icons: [s.picks[idx]] }); bl.push({ t: 'note', text: 'Choix fait — en attente de l\'adversaire…' }); } else bl.push({ t: 'btns', send: 'duel.act', ctx: ctx('pick'), items: Object.keys(PFC_E).map((k) => ({ id: k, icon: k, label: k })) }); }
     else if (!d.over) bl.push({ t: 'note', text: 'Manche ' + s.round + ' — premier à 2 points' });
   } else if (d.kind === 'bataille') {
     if (s.last) bl.push({ t: 'text', text: '🃏 ' + s.last.cards[0] + '  vs  ' + s.last.cards[1] + ' — ' + (s.last.res === 'égalité' ? 'égalité' : pname(ev, s.last.res) + ' marque') });
