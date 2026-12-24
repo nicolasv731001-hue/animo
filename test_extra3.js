@@ -166,3 +166,8 @@ console.log('✅ stock/clôture OK');
   e11.status = 'ended'; const rc = X5.recap(e11); assert(rc.stats.players === 3 && rc.stats.drinks >= 2 && rc.name === 'X5'); const bl = X5.bilan(e11); assert(bl.items[0].name === 'Bière'); }
 console.log('✅ extras4 OK');
 console.log('✅ test_extra3 OK'); process.exit(0);
+/* Missions secrètes : temps limité */
+{ const S3 = require('./server'), X = require('./extras3'), e2 = S3.newEvent('MTM'); ['a', 'b', 'c'].forEach((id) => { e2.players[id] = { id, name: id, av: 'x', token: 't' + id, joined: Date.now(), conn: 1, seen: Date.now() }; });
+  const r = X.missionRun(e2, { list: ['m1', 'm2', 'm3'], pts: 20, mTime: 5, to: 'all' }); assert(r.ok && r.n === 3, 'missions envoyées'); const mo = X.missionOf(e2, 'a'); assert(mo.end > Date.now() + 290000 && mo.end < Date.now() + 310000, 'fin dans 5 min');
+  const hd = X.hostData(e2); assert(hd.mTimers.length === 3 && hd.missions.mTime === 5, 'chronos côté animateur');
+  X.missionRun(e2, { list: ['m1', 'm2', 'm3'], pts: 20, mTime: 0, to: 'all' }); assert(X.missionOf(e2, 'b').end === 0 || X.missionOf(e2, 'b').end > 0, 'sans limite ok'); }

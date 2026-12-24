@@ -518,3 +518,4 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **Majorité** : 2 listes dans la bibliothèque (tout public 100 q. ; sexy 18+ 93 q., avec confirmation adulte) + fichiers 14a/14b à importer.
 - **Ronds du programme** : jusqu à 20 manches en ronds, au-delà un compteur « ● 3/25 ».
 - **Action ou vérité** : le nombre de manches affiché dans le programme suit le champ « Nombre de tours » (0 = auto, 12 max).
+- **Missions secrètes** : réglage « Temps pour accomplir (minutes) » ; compte à rebours sur le téléphone de l invité et liste « Missions en cours » (avec chrono) côté animateur ; champ aussi dans l onglet Missions.

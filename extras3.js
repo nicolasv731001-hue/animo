@@ -52,7 +52,7 @@ function missionSet(ev, list) {
 }
 function missionAssign(ev, reset) {
   const m = ev.missions || (ev.missions = { list: [], assign: {} }); if (!m.list.length) return { err: 'Ajoute d\'abord des missions' };
-  const ps = allPlayers(ev); let n = 0; ps.forEach((p) => { const a = m.assign[p.id]; if (a && !reset) return; if (a && a.state === 'done') return; const used = m.list.map((x) => x.id), pick = m.list[Math.floor(Math.random() * m.list.length)]; m.assign[p.id] = { mid: pick.id, state: 'open' }; n++; });
+  const ps = allPlayers(ev); let n = 0; ps.forEach((p) => { const a = m.assign[p.id]; if (a && !reset) return; if (a && a.state === 'done') return; const used = m.list.map((x) => x.id), pick = m.list[Math.floor(Math.random() * m.list.length)]; m.assign[p.id] = { mid: pick.id, state: 'open', end: m.mTime ? now() + m.mTime * 60000 : 0 }; n++; });
   return { ok: true, n };
 }
 function missionQuick(ev, silent) { // missions par défaut si besoin, une mission secrète neuve à chaque invité, annonce sur l'écran
@@ -64,7 +64,7 @@ function missionQuick(ev, silent) { // missions par défaut si besoin, une missi
 
 /* Animation « Missions secrètes » du programme : tes propres missions (ou celles par défaut), les points, et à qui les envoyer. */
 function missionRun(ev, cfg) {
-  cfg = cfg || {}; const m = ev.missions || (ev.missions = { list: [], assign: {} }), pts = Math.max(1, Math.min(500, Math.round(+cfg.pts || 20)));
+  cfg = cfg || {}; const m = ev.missions || (ev.missions = { list: [], assign: {} }), pts = Math.max(1, Math.min(500, Math.round(+cfg.pts || 20))); m.mTime = Math.max(0, Math.min(240, +cfg.mTime || 0));
   const lines = (Array.isArray(cfg.list) ? cfg.list : String(cfg.list || '').split('\n')).map((x) => clean(x, 120)).filter(Boolean).slice(0, 60);
   if (lines.length) { const old = {}; m.list.forEach((x) => { old[x.text] = x.id; }); missionSet(ev, lines.map((t) => ({ id: old[t], text: t, pts }))); }
   else { if (!m.list.length) missionSet(ev, DEFAULT_MISSIONS.map((t) => ({ text: t, pts }))); else m.list.forEach((x) => { x.pts = pts; }); }
@@ -74,10 +74,11 @@ function missionRun(ev, cfg) {
   else if (cfg.to === 'random') { const n = Math.max(1, Math.min(200, Math.round(+cfg.n) || 3)); ps = L.shuffle(ps).slice(0, n); who = ps.length + ' invité(s) tiré(s) au sort'; }
   ps = ps.filter((p) => !(m.assign[p.id] && m.assign[p.id].state === 'done')); if (!ps.length) return { err: 'Aucun invité à qui envoyer', n: 0, who };
   let pool = []; ps = L.shuffle(ps);
-  ps.forEach((p) => { if (!pool.length) pool = L.shuffle(m.list.slice()); const pick = pool.pop(); m.assign[p.id] = { mid: pick.id, state: 'open' }; });
+  ps.forEach((p) => { if (!pool.length) pool = L.shuffle(m.list.slice()); const pick = pool.pop(); m.assign[p.id] = { mid: pick.id, state: 'open', end: m.mTime ? now() + m.mTime * 60000 : 0 }; });
   return { ok: true, n: ps.length, who, ids: ps.map((p) => p.id) };
 }
-const missionOf = (ev, pid) => { const m = ev.missions; if (!m || !m.assign[pid]) return null; const a = m.assign[pid], d = m.list.find((x) => x.id === a.mid); return d ? { text: d.text, pts: d.pts, state: a.state } : null; };
+const missionOf = (ev, pid) => { const m = ev.missions; if (!m || !m.assign[pid]) return null; const a = m.assign[pid], d = m.list.find((x) => x.id === a.mid); return d ? { text: d.text, pts: d.pts, state: a.state, end: a.end || 0 } : null; };
+function missionTimers(ev) { const m = ev.missions; if (!m) return []; return Object.entries(m.assign).filter(([, a]) => a.end && (a.state === 'open' || a.state === 'claimed')).map(([pid, a]) => { const d = m.list.find((x) => x.id === a.mid), p = ev.players[pid]; return d && p ? { pid, name: p.name, av: p.av, text: d.text, end: a.end, state: a.state } : null; }).filter(Boolean).sort((x, y) => x.end - y.end).slice(0, 80); }
 function missionClaims(ev) { const m = ev.missions; if (!m) return []; return Object.entries(m.assign).filter(([, a]) => a.state === 'claimed').map(([pid, a]) => { const d = m.list.find((x) => x.id === a.mid), p = ev.players[pid]; return d && p ? { pid, name: p.name, av: p.av, text: d.text, pts: d.pts } : null; }).filter(Boolean); }
 /* ---------- Tirage au sort animé ---------- */
 function drawStart(ev) {
@@ -114,7 +115,8 @@ function host(ev, a, d) {
   if (a === 'team.lock') { ev.settings.teamLock = !!d.on; return { ok: true }; }
   if (a === 'team.present') { teamPresent(ev); return { ok: true }; }
   if (a === 'mission.set') return missionSet(ev, d.list);
-  if (a === 'mission.assign') return missionAssign(ev, !!d.reset);
+  if (a === 'mission.time') { const m0 = ev.missions || (ev.missions = { list: [], assign: {} }); m0.mTime = Math.max(0, Math.min(240, +d.mTime || 0)); return { ok: true }; }
+  if (a === 'mission.assign') { const m0 = ev.missions || (ev.missions = { list: [], assign: {} }); if (d.mTime != null) m0.mTime = Math.max(0, Math.min(240, +d.mTime || 0)); return missionAssign(ev, !!d.reset); }
   if (a === 'mission.quick') return missionQuick(ev);
   if (a === 'mission.ok' || a === 'mission.no') { const m = ev.missions; const as = m && m.assign[d.pid]; if (!as) return { err: 'Inconnu' }; const df = m.list.find((x) => x.id === as.mid); if (a === 'mission.ok') { as.state = 'done'; if (df) L.award(ev, null, d.pid, df.pts, 'mission'); L.fx(ev, 'tada'); } else as.state = 'open'; return { ok: true }; }
   if (a === 'draw.start') return drawStart(ev);
@@ -131,7 +133,7 @@ function player(ev, p, a, d) {
 function tick(ev, t) { let ch = false; if (teamTick(ev, t)) ch = true; if (drawTick(ev, t)) ch = true; return ch; }
 function hostData(ev) {
   const seen = ev.slideSeen || {}, cnt = {}; Object.keys(SRCS).forEach((k) => { cnt[k] = envShown(ev, k).filter((i) => (i.img || i.text) && !seen[i.s + ':' + i.id]).length; });
-  return { slideInfo: { cnt, seen: Object.keys(seen).length, lib: (ev.slideLib || []).length }, wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), gbSlide: ev.gbSlide || null, env: envItems(ev).slice(-150).reverse(), envSrcs: SRCS, teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), library: MISSIONS };
+  return { slideInfo: { cnt, seen: Object.keys(seen).length, lib: (ev.slideLib || []).length }, wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), gbSlide: ev.gbSlide || null, env: envItems(ev).slice(-150).reverse(), envSrcs: SRCS, teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length, mTime: ev.missions.mTime || 0 } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), mTimers: missionTimers(ev), library: MISSIONS };
 }
 function screenData(ev) {
   const mode = ev.live.lobby, out = {}; out.band = resultsBand(ev);
