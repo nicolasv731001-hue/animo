@@ -55,7 +55,7 @@
       box.appendChild(el('div', 'rq', nxt ? clean(nxt.title) : prog.length ? 'Le programme est terminé' : 'Le programme est vide'));
       box.appendChild(el('div', 'rline', nxt ? 'C\'est le prochain jeu au programme. L\'écran projeté affiche le QR code en attendant.' : 'Ajoute un jeu dans Avant › Programme, ou lance un jeu libre avec « Jeux ».'));
       if (nxt) c.append(btn('Lancer', () => act('launch', { id: nxt.id }), 'ok'), btn('Passer ce jeu', () => act('next'), 'ghost'));
-      c.append(btn('Jeux libres', libre, 'ghost'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.appendChild(c); return box;
+      c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.appendChild(c); return box;
     }
     const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
     top.append(el('h2', null, clean(cur.title)), el('span', 'rst', (PH[ph] || ph || '') + (lv.n ? ' · Manche ' + Math.max(1, lv.r) + ' / ' + lv.n : '')), el('span', 'grow'), tm); box.appendChild(top);
@@ -131,10 +131,10 @@
     const h = HS(), L = (h.program || []).filter((p) => p.on !== false), box = el('div', 'card nprog'), i0 = L.findIndex((p) => p.cur), todo = L.filter((p) => !p.done && !p.cur), list = el('div', 'plist');
     const hd = el('div', 'row sb'); hd.append(el('h3', null, 'Programme'), el('span', 'small muted', L.filter((p) => p.done).length + ' / ' + L.length + ' faits')); box.appendChild(hd);
     if (i0 >= 0) list.appendChild(el('div', 'pcur', [el('small', null, 'En cours'), el('div', null, clean(L[i0].title))]));
-    todo.forEach((p) => { const r = el('div', 'pr1'); r.append(el('span', 'grow', clean(p.title)), btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
+    todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); t.type = 'button'; t.title = 'Modifier ce jeu et ses questions'; t.onclick = () => H.editItem(p.id); const ed = btn('✏️', () => H.editItem(p.id), 'ghost sm'); ed.title = 'Modifier ce jeu et ses questions'; ed.setAttribute('aria-label', 'Modifier ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
     if (!todo.length) list.appendChild(el('div', 'muted small', L.length ? 'Plus rien à lancer.' : 'Ajoute des jeux dans Avant › Programme.'));
     box.appendChild(list); const foot = el('div', 'pfoot');
-    const more = btn('Tout le programme', () => popup('programme'), 'ghost sm block'); foot.appendChild(more); box.appendChild(foot);
+    const more = btn('Tout le programme', () => popup('programme'), 'ghost sm block'); foot.append(btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'sm block'), more); box.appendChild(foot);
     /* on ne montre que les lignes qui tiennent, le reste est dans « Tout le programme » */
     const cut = () => { if (!list.isConnected) return; let hid = 0; Array.from(list.children).forEach((r) => { r.style.display = ''; }); const lim = list.getBoundingClientRect().bottom + 1; Array.from(list.children).forEach((r) => { if (r.getBoundingClientRect().bottom > lim) { hid++; r.style.visibility = 'hidden'; } else r.style.visibility = ''; }); more.textContent = hid ? 'Tout le programme (encore ' + hid + ')' : 'Tout le programme'; };
     const ro = new ResizeObserver(cut); ro.observe(list); (H._ro = H._ro || []).push(ro); requestAnimationFrame(cut); return box;
@@ -193,6 +193,7 @@
     const one = !open && !free(); document.body.classList.toggle('one', one); deco(); if (!one) return false;
     freeRO(); tiles = tiles.filter((t) => !(t.node.tagName === 'BUTTON' && /Disposition par défaut/.test(t.node.textContent)));
     if (tab === 'thnow') { now(root, tiles); return true; }
+    if (tab === 'thprog') { const f = (t) => (/Programme de la soirée/.test(t.key) ? 0 : 1); tiles.sort((a, b) => f(a) - f(b)); } /* le programme d'abord */
     ST.pop = null; const w = el('div', 'pgs'); root.textContent = ''; root.appendChild(w); pager(w, tiles.map((t) => t.node), tab, 400); return true;
   };
   window._ONE_FREE = setFree;
@@ -211,5 +212,6 @@
     Array.from(b.children).forEach((x) => { if (x === h1 || x === m || x === on || x === sc || x === mo || x === vb || x.classList.contains('grow') || x.classList.contains('stochip')) return; x.classList.add(x.classList.contains('undobtn') ? 'sec3' : 'sec2'); });
   }
   setInterval(deco, 600);
+  { let q = 0; new MutationObserver((L) => { if (!q && L.some((m) => m.target.classList && m.target.classList.contains('hbar'))) { q = 1; requestAnimationFrame(() => { q = 0; deco(); }); } }).observe(document.body, { childList: true, subtree: true }); }
   document.addEventListener('visibilitychange', deco);
 })();

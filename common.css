@@ -607,3 +607,9 @@ body:not(.hostpage):not(.phone) #app>*+*{margin-top:.7em}
 .rdl{display:flex;gap:.6em;align-items:baseline}.rdl i{font-style:normal;font-weight:700;width:1.2em}.rdl.ok i{color:var(--ok)}.rdl.ko i{color:var(--ko)}.rdl b{flex:0 0 8em}.rdl span{flex:1}
 .rball{align-self:center;width:1.7em;height:1.7em;border-radius:50%;background:var(--a);color:var(--on);display:grid;place-items:center;font-family:var(--hf0);font-weight:var(--hw);font-size:6.5em;line-height:1;margin:.12em 0}
 .bdg{display:inline-block;background:var(--p);color:var(--i);border-radius:1em;padding:.1em .6em;font-size:.8em;margin:.15em .3em .15em 0}.tabbar button.on{background:var(--a);color:var(--on)}.tabbar+.tabbar:empty{display:none}
+/* programme : ajouter et modifier en clair */
+.ptl{flex:1;min-width:0;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:.2em 0;line-height:1.15}.pr1 .btn{flex:none;padding:.3em .6em}.pfoot{display:flex;flex-direction:column;gap:.4em}
+.padd .btn{font-size:1.1em}.pmore{flex:0 0 100%}.pmore summary{cursor:pointer;font-size:.88em;min-height:30px;display:flex;align-items:center;text-decoration:underline}.myq{border:2px solid var(--ab)}
+@media(min-width:901px){.onlytel{display:none!important}}
+@media(max-width:900px){.dock button{font-size:.8em!important;padding:.3em .2em}
+.edwrap{display:block!important}.edmain{min-width:0;max-width:100%}.edbar{position:sticky!important;bottom:-1px;top:auto!important;left:0;width:auto!important;max-width:100%;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;gap:.4em;overflow-x:auto;background:var(--p)!important;padding:.5em 0!important;margin-top:.6em;border-top:2px solid var(--pl);z-index:5}.edbar>.btn,.edbar>span>.btn{flex:none!important;width:auto!important;white-space:nowrap}.edbar>.btn.ok{order:-1}.edbar>.muted{display:none}}
