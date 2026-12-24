@@ -54,7 +54,7 @@ function act(ev, d, pid, a, x) {
 }
 function vs(ev, d) { return { t: 'versus', a: { name: pname(ev, d.p[0]), av: pav(ev, d.p[0]) }, b: { name: pname(ev, d.p[1]), av: pav(ev, d.p[1]) }, score: d.kind === 'pfc' || d.kind === 'bataille' || d.kind === 'quiment' ? d.st.score : null }; }
 function blocks(ev, d, pid, role) {
-  const s = d.st, idx = d.p.indexOf(pid), mine = role === 'player' && idx >= 0, bl = [vs(ev, d)];
+  const s = d.st, idx = d.p.indexOf(pid), mine = role === 'player' && idx >= 0; let bl = [vs(ev, d)];
   const ctx = (a) => ({ id: d.id, a });
   if (d.over) bl.push({ t: 'fb', ok: d.winner != null && d.p[d.winner] === pid, text: d.winner == null ? '🤝 Égalité !' : '🏆 ' + pname(ev, d.p[d.winner]) + ' gagne !' });
   if (d.kind === 'morpion') {
@@ -78,6 +78,8 @@ function blocks(ev, d, pid, role) {
       else bl.push({ t: 'wait', text: 'Qui ment ? Suspense…' });
     }
   }
+  /* sur le téléphone de celui qui joue : les boutons d'abord, tout en haut */
+  if (mine && !d.over) { const top = bl.filter((b) => ['btns', 'form', 'grid', 'q'].includes(b.t)); if (top.length) { const nt = d.kind === 'morpion' ? bl.filter((b) => b.t === 'note') : []; bl = nt.concat(top, bl.filter((b) => !top.includes(b) && !nt.includes(b))); } }
   return bl;
 }
 
@@ -121,7 +123,7 @@ function cornerTick(ev) {
 // -------- Jeu principal : « Duel 1 contre 1 » / « Morpion » --------
 const R = makeRounds({
   early: false,
-  build(ev, st) { const n = +st.cfg.rounds || 3; return Array.from({ length: n }, () => ({ kind: st.cfg.kind || 'pfc' })); },
+  build(ev, st) { const n = +st.cfg.rounds || 3; return Array.from({ length: n }, () => ({ kind: (st.fixedR || {}).kind || st.cfg.kind || ['pfc', 'morpion', 'bataille'][rnd(3)] })); },
   start(ev, st, rd) {
     st.used = st.used || {}; let c = online(ev).filter((p) => !st.used[p.id]); if (c.length < 2) { st.used = {}; c = online(ev); }
     if (c.length < 2) { st.duel = null; return; }
@@ -134,7 +136,7 @@ const R = makeRounds({
   host(ev, st, a) { if (a === 'redo' && st.phase === 'play') { if (st.duel) delete ev.duels[st.duel.id]; const rd = st.rd; R._startRoundKeep(ev, st, rd); } },
   play(ev, st, rd, role, pid) {
     if (!st.duel) return [{ t: 'wait', text: 'Il faut au moins 2 joueurs connectés !' }];
-    const bl = [{ t: 'title', text: C.DUEL_KINDS.find((k) => k.id === st.duel.kind).emoji + ' ' + C.DUEL_KINDS.find((k) => k.id === st.duel.kind).name }].concat(blocks(ev, st.duel, pid, role));
+    const plays = role === 'player' && st.duel.p.includes(pid) && !st.duel.over; const bl = (plays ? [] : [{ t: 'title', text: C.DUEL_KINDS.find((k) => k.id === st.duel.kind).emoji + ' ' + C.DUEL_KINDS.find((k) => k.id === st.duel.kind).name }]).concat(blocks(ev, st.duel, pid, role));
     if (role === 'player' && !st.duel.p.includes(pid)) bl.push({ t: 'note', text: 'Encourage-les ! 📣' });
     return bl;
   },

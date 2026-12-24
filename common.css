@@ -621,3 +621,31 @@ body:not(.hostpage):not(.phone) #app>*+*{margin-top:.7em}
 .pgcols>.prow{display:flex;align-items:center;gap:.35em;background:var(--p2);border-radius:var(--rb);padding:.3em .5em .3em .9em;margin:0 0 .45em!important}.prow .ptl{display:flex;flex-direction:column}.prow .btn{flex:none;min-width:0;padding:.3em .65em}.prow .btn.ghost{background:var(--p)}.prow.off{opacity:.6}
 @media(max-width:900px){.hbody.tiles>.prep{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:.5em;padding:.5em .7em .6em}.psteps{flex-direction:row;overflow-x:auto}.pstep{flex:none;padding:.2em .7em}.pstep small{display:none}.pmain{padding:.7em .8em}.phd h2{font-size:1.25em;flex:1 1 100%}.phd .btn{flex:1;font-size:.9em}.pft .btn{flex:1;font-size:.92em}.pft .grow{display:none}.pgcols>.prow{flex-wrap:wrap}.prow .ptl{flex:1 1 100%}}
 .gmenu{display:grid;gap:.5em}.gmenu .btn{min-height:52px;font-size:1.05em}.modal .box:has(.gmenu){max-width:26em}.pop1 .prow{flex-wrap:wrap}.pop1 .prow .ptl{flex:1 1 100%}
+/* choisir un invité */
+.plgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5em;margin:.6em 0}.plb{display:flex;flex-wrap:wrap;align-items:center;gap:0 .45em;min-height:56px;text-align:left;background:var(--p2);color:var(--i);border:0;border-radius:var(--rb);padding:.35em .7em;font:inherit;cursor:pointer;overflow-wrap:anywhere}.plb b{flex:1;min-width:0}.plb small{flex:0 0 100%;color:var(--im)}.plb small:empty{display:none}.plb:hover{outline:3px solid var(--ab)}.plfree{display:flex;gap:.5em;margin-top:.4em}.plfree input{flex:1;min-width:0}.plpts{display:flex;flex-wrap:wrap;align-items:center;gap:.4em}.plpts input{width:6em}
+/* Petit bac et formulaires : tout tient au-dessus de la barre, bouton OK bien visible */
+.phone form.fld .btn:not(.ghost),.phone form.inp .btn:not(.ghost),.phone .ordwrap .btn.ok{background:var(--b);color:var(--onb)}
+form.fld.fin{display:grid;grid-template-columns:minmax(5.5em,34%) minmax(0,1fr);align-items:center;gap:.4em .7em}form.fld.fin label{margin:0;font-size:.95em;font-weight:700;opacity:1;line-height:1.15;overflow-wrap:anywhere}form.fld.fin input{min-width:0;width:100%}form.fld.fin>.btn,form.fld.fin>.note{grid-column:1/-1}form.fld.fin>.btn{min-height:52px;margin-top:.3em}
+.list.cats ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:.25em .8em;list-style:none;padding:0;font-size:1.7em;text-align:center}
+/* bataille navale */
+.sea{display:grid;gap:3px;width:min(100%,24em);margin:0 auto;align-items:center}.sea i{font-style:normal;font-weight:700;text-align:center;font-size:.85em}
+.sea .sq{aspect-ratio:1;min-width:0;min-height:0;width:100%;padding:0;margin:0;border:0;border-radius:.3em;background:#1d5c8f;color:#fff;font:inherit;font-weight:700;font-size:1.15em;line-height:1;display:grid;place-items:center;box-shadow:none}
+.sea button.sq{cursor:pointer}.sea .s-s{background:#c9ced6}.sea .s-s.sel{background:#FFD23F}.sea .s-m{background:#0f3557}.sea .s-h{background:#c2410c}.sea .s-x{background:#7f1111}.sea .me{outline:4px solid #FFD23F;outline-offset:-4px}.sea .last{outline:3px solid #fff;outline-offset:-3px}
+.seas{display:grid;grid-template-columns:1fr 1fr;gap:1em;width:min(100%,52em);margin:0 auto}.seac{text-align:center;padding:.6em .9em;min-width:0}.seac h3{margin:0}.seac.on{outline:.25em solid var(--b)}.screen .seac .sea{width:min(100%,46vh);margin-top:.3em}
+.phone .btn.main{background:var(--b);color:var(--onb);min-height:52px}.phone .btngroup .icobtn{min-height:92px}
+/* loto : carton comme un vrai (3 lignes, 9 colonnes de dizaines, 5 numéros par ligne, jetons posés sur les numéros) */
+.lcard{background:#fff;color:#111;border:0;border-radius:.5em;padding:.5em;overflow:hidden}.lhd{display:flex;justify-content:space-between;align-items:baseline;font-size:.9em;padding:0 .2em .35em;color:#111}
+.lrows{gap:0;border:2px solid #111;border-radius:0}.lrows .lc,.lcard .lc:not(.blank):not(.mk){aspect-ratio:3/4;border-radius:0;border:1px solid #111;background:#fff;color:#111;box-shadow:none;font-size:1.3em;position:relative;min-width:0}.lc b{font-weight:800;position:relative;z-index:1}
+.lrows .lc.blank{background:color-mix(in srgb,var(--r3,#9AD7FF) 55%,#fff)}.lrows .lc.mk{background:#fff;color:#fff;border:1px solid #111;text-decoration:none}.lrows .lc.mk:before{content:"";position:absolute;width:86%;aspect-ratio:1;border-radius:50%;background:#b3261e;box-shadow:inset 0 0 0 2px #fff6}
+.lcard .btnrow{margin-top:.5em}.lcard .btn.ghost{color:#111;border-color:#111;background:#fff}.lpg{display:grid;grid-template-columns:repeat(9,1fr);gap:2px;align-items:start}.lpc{display:grid;gap:2px}
+.lpc button{min-width:0;min-height:0;width:100%;height:1.95em;padding:0;margin:0;border:1px solid #111;border-radius:0;background:#fff;color:#111;font:inherit;font-size:1.05em;font-weight:700}.lpc button.on{background:#b3261e;color:#fff}.lpc button:disabled{color:#767676;background:#eceef1;border-color:#c5c9d0}
+.lpn{font-size:.92em;text-align:center;padding:.4em 0;color:#111}.lpick>.btn{width:100%}.lpick>.btn:disabled{opacity:.45}
+.phone .btngroup .icobtn{background:var(--p);color:var(--i)}.phone .btngroup .btn.sm{flex:1 1 6em}
+.phone form.fld .btn:not(.ghost),.btn.main{font-size:1.1em}
+/* loto : comparaison de cartons */
+.ltf{display:grid;grid-template-columns:1fr 1fr;gap:.4em 1em}.ltr{display:flex;gap:.5em;align-items:flex-end}.ltr>:first-child{flex:1;min-width:0}.ltc .lres{padding:.5em .9em}.ltc .lres b{font-size:1em}
+.ltt{width:100%;border-collapse:collapse;margin:.5em 0}.ltt th,.ltt td{text-align:left;padding:.3em .4em;border-bottom:1px solid var(--pl)}.ltt th{font-size:.85em}.ltt .one{background:#16703a;color:#fff}.ltt small{white-space:nowrap}.lta{white-space:nowrap;text-align:right!important}.lta .btn{margin-left:.3em}
+.ltc .lgr{max-width:30em;margin:.3em 0}.ltc .lgr span:not(.nul){border:1px solid #111}.ltc .lgr .nul{background:var(--pl)}
+@media(max-width:700px){.ltf{grid-template-columns:1fr}.ltt{font-size:.85em}.lta .btn{display:block;width:100%;margin:.2em 0}.ltt th,.ltt td{padding:.25em .2em}}
+.pl2 .rmv{min-width:5em}
+@media(max-width:700px){.pl2{flex-wrap:wrap}.pl2 .n{flex:1 0 74%;font-weight:700}.pl2 .s{margin-right:auto}.pl2 button{min-height:38px}.pl2 .rmv{margin-left:auto}}

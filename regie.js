@@ -75,26 +75,32 @@
     if (lv.optin) rl.appendChild(el('span', null, 'Participent ' + lv.optin.yes.length + ' · refusent ' + lv.optin.no.length + ' · en attente ' + lv.optin.wait.length));
     if (!rl.childNodes.length && h.info && h.info.who && h.info.who.length) rl.appendChild(el('span', null, some(h.info.who, 8))); box.appendChild(rl);
     const L = (h.controls || []).slice(), main = L.filter((x) => x.primary), oth = L.filter((x) => !x.primary), room = 5 - Math.min(2, main.length);
-    main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => act('g', { a: x.a, d: x.d }), x.primary ? 'ok' : 'ghost')));
+    main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.primary ? 'ok' : 'ghost')));
     if (oth.length > room) c.appendChild(btn('Plus (' + (oth.length - room + 1) + ')', () => popup('cmds'), 'ghost'));
     if (!main.length && c.firstChild) c.firstChild.classList.add('solo'); box.appendChild(c);
-    const nx = el('div', 'next'); nx.append(btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
+    const nx = el('div', 'next'); nx.append(btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', btn('Donner des points', () => H.givePts(), 'ghost sm'), el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
     return box;
   }
 
-  /* ---------- loto : contrôle d'un carton papier et impression ---------- */
-  const lotoCheck = async (d) => { const r = await act('loto.check', d); ST.loto = r ? Object.assign({ asked: d }, r) : null; H.paint(true); };
+  /* ---------- loto : vérifier un carton, le comparer à d'autres, imprimer ---------- */
+  const lotoAsk = async (list, bad) => { const r = await act('loto.cmp', { list }); ST.loto = r && !r.err ? Object.assign(r, { bad }) : null; H.paint(true); };
+  const asked = () => ((ST.loto || {}).list || []).map((x) => x.asked);
+  const lotoAdd = async (d) => { let r; try { r = await act('loto.check', d); } catch (e) { r = { err: e.message || String(e) }; } if (!r) return; if (r.err) { ST.loto = Object.assign({ list: [], first: [] }, ST.loto, { bad: r.err }); return H.paint(true); } const k = JSON.stringify(d); ['lt_n', 'lt_x'].forEach((z) => { H.D[z] = ''; }); lotoAsk([d].concat(asked().filter((x) => JSON.stringify(x) !== k)).slice(0, 6)); };
   function lotoCard() {
-    const c = el('div', 'card'), n = H.input('lt_n', 'Ex : 12', { type: 'number', min: 1, max: 2000 }), nums = H.input('lt_x', 'Ex : 4 18 33 56 71'), who = H.input('lt_w', 'Prénom du gagnant (facultatif)'), R = ST.loto;
-    const go = () => { if (n.value) lotoCheck({ n: +n.value }); }; n.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); n.blur(); go(); } });
-    c.append(el('h3', null, 'Vérifier un carton'), H.field('Numéro imprimé sur le carton Animo', n), btn('Vérifier', go, 'block'), H.field('Ou les numéros lus sur un carton du commerce', nums), btn('Vérifier ces numéros', () => { if (nums.value.trim()) lotoCheck({ nums: nums.value }); }, 'ghost'));
-    if (R) {
-      const w = el('div', 'lres ' + (R.err ? 'no' : R.win ? 'yes' : 'no')); w.appendChild(el('b', null, R.err ? R.err : R.win ? R.phase + ' gagnante' : 'Pas encore : il manque ' + R.miss.slice(0, 10).join(', ')));
-      if (R.card) { const g = el('div', 'lgr'), ds = new Set(R.drawn); R.card.forEach((r) => r.forEach((x) => g.appendChild(el('span', x ? (ds.has(x) ? 'on' : '') : 'nul', x ? String(x) : '')))); w.append(el('div', 'small', R.label + ' · ' + R.rows + ' ligne' + (R.rows > 1 ? 's' : '') + ' complète' + (R.rows > 1 ? 's' : '')), g); }
-      if (R.win && (S().curInfo || {}).key === 'loto') w.append(who, btn('Valider et afficher le gagnant', async () => { const r = await act('loto.paper', Object.assign({ name: who.value }, R.asked)); if (r && !r.err) { ST.loto = null; ['lt_n', 'lt_x', 'lt_w'].forEach((k) => { H.D[k] = ''; }); popup(null); } }, 'block'));
-      c.appendChild(w);
-    }
-    return c;
+    const c = el('div', 'card ltc'), n = H.input('lt_n', 'Ex : 12', { type: 'number', min: 1, max: 9999 }), nums = H.input('lt_x', 'Ex : 4 18 33 56 71'), who = H.input('lt_w', 'Prénom (facultatif)'), R = ST.loto, L = (R && R.list) || [], PH = ['Quine', 'Double quine', 'Carton plein'];
+    const g1 = () => { if (n.value) lotoAdd({ n: +n.value }); }, g2 = () => { if (nums.value.trim()) lotoAdd({ nums: nums.value.trim() }); }; [[n, g1], [nums, g2]].forEach(([i, f]) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); i.blur(); f(); } }));
+    const f = el('div', 'ltf'), r1 = el('div', 'ltr'), r2 = el('div', 'ltr'); r1.append(H.field('Numéro du carton', n), btn(L.length ? 'Comparer' : 'Vérifier', g1)); r2.append(H.field('Ou les numéros d\'un carton du commerce', nums), btn(L.length ? 'Comparer' : 'Vérifier', g2, 'ghost')); f.append(r1, r2); c.append(el('h3', null, L.length > 1 ? 'Comparer des cartons' : 'Vérifier un carton'), f);
+    if (R && R.bad) c.appendChild(el('div', 'lres no', R.bad));
+    if (!L.length) { c.appendChild(el('div', 'small muted', 'Tape un premier numéro pour savoir s\'il a gagné, puis un deuxième pour voir qui a gagné en premier. Le numéro est écrit en haut du carton, sur papier comme sur téléphone.')); return c; }
+    const X = L[0], live = (S().curInfo || {}).key === 'loto';
+    if (L.length === 1) c.appendChild(el('div', 'lres ' + (X.win ? 'yes' : 'no'), X.label + ' : ' + (X.win ? X.phase + ' gagnante' : X.short ? 'tous sortis, mais on joue : ' + X.phase : (X.rows ? 'déjà ' + PH[X.rows - 1].toLowerCase() + ', mais ' : 'pas encore, ') + 'il manque ' + X.miss.slice(0, 10).join(', '))));
+    else { const v = el('div', 'lres yes'); let any = 0; PH.forEach((p, k) => { const F = R.first[k]; if (!F) return; any = 1; v.appendChild(el('div', null, [el('b', null, p + ' : '), (F.who.length > 1 ? 'à égalité, ' : 'en premier, ') + F.who.map((i) => L[i].label).join(' et ') + ', à la ' + F.i + (F.i === 1 ? 're' : 'e') + ' boule'])); }); if (!any) { v.className = 'lres no'; v.textContent = 'Aucun de ces cartons n\'a de ligne complète.'; } c.appendChild(v); }
+    const t = el('table', 'ltt'), h = el('tr'); ['Carton', ...PH, ''].forEach((x) => h.appendChild(el('th', null, x))); t.appendChild(h);
+    L.forEach((x, i) => { const tr = el('tr'); tr.appendChild(el('td', null, x.label)); PH.forEach((p, k) => { const w = x.when[k], F = R.first[k], td = el('td', w && F && F.who.includes(i) && L.length > 1 ? 'one' : ''); if (w) td.append(el('b', null, w.i + (w.i === 1 ? 're' : 'e') + ' boule'), el('small', null, ' le ' + w.n)); else td.textContent = '–'; tr.appendChild(td); });
+      const z = el('td', 'lta'); if (live && x.win) z.appendChild(btn('Valider', async () => { const r = await act('loto.paper', Object.assign({ name: who.value }, x.asked)); if (r && !r.err) { ST.loto = null; H.D.lt_w = ''; popup(null); } }, 'sm')); z.appendChild(btn('Retirer', () => lotoAsk(asked().filter((_, q) => q !== i)), 'ghost sm')); tr.appendChild(z); t.appendChild(tr); }); c.appendChild(t);
+    if (live && L.some((x) => x.win && !x.pid)) c.appendChild(H.field('Nom du gagnant à afficher', who));
+    if (X.card && L.length === 1) { const g = el('div', 'lgr'), ds = new Set(X.drawn); X.card.forEach((r) => r.forEach((q) => g.appendChild(el('span', q ? (ds.has(q) ? 'on' : '') : 'nul', q ? String(q) : '')))); c.append(el('div', 'small', X.label + ' : en jaune, les numéros sortis'), g); }
+    const b = el('div', 'btnrow'); b.append(btn('Actualiser', () => lotoAsk(asked()), 'ghost sm'), btn('Tout effacer', () => { ST.loto = null; H.paint(true); }, 'ghost sm')); c.appendChild(b); return c;
   }
   const LEGAL = 'Loto associatif : il se joue sur place, en cercle restreint, avec des mises de moins de 20 € et sans lot en argent. Le loto en ligne est interdit. Une tombola demande l\'autorisation du maire. En cas de doute, demande à ta mairie.';
   function printCards(L, name) {
@@ -153,7 +159,7 @@
     valid: ['À valider', () => card(/à valider|Karaoké, demandes|Envois des invités/)],
     pret: ['Prêt pour ce soir', () => [readyCard()]],
     carton: ['Contrôle du loto', () => [lotoCard()]],
-    cmds: ['Toutes les commandes du jeu', () => { const d = el('div', 'card'), r = el('div', 'row'); (HS().controls || []).forEach((x) => r.appendChild(btn(clean(x.l) || x.l, () => act('g', { a: x.a, d: x.d }), x.primary ? 'ok' : 'ghost'))); d.append(el('h3', null, 'Commandes'), r); return [d]; }],
+    cmds: ['Toutes les commandes du jeu', () => { const d = el('div', 'card'), r = el('div', 'row'); (HS().controls || []).forEach((x) => r.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.primary ? 'ok' : 'ghost'))); d.append(el('h3', null, 'Commandes'), r); return [d]; }],
     rep: ['Réponses et temps', () => {
       const lv = HS().live || {}, out = [], t = el('div', 'card'), r = el('div', 'row'); t.appendChild(el('h3', null, 'Temps de la manche' + (lv.time ? ' : ' + lv.time + ' s' : '')));
       [10, 15, 20, 30, 45, 60, 90].forEach((n) => r.appendChild(btn(n + ' s', () => act('settime', { secs: n }), lv.time === n ? 'sm' : 'ghost sm'))); const ti = H.input('rg_t', 'Autre (secondes)', { type: 'number', min: 5, max: 600 }); ti.style.width = '9em'; r.append(ti, btn('OK', () => act('settime', { secs: +ti.value }), 'ghost sm'), btn('Selon la question', () => act('settime', { secs: 0 }), 'ghost sm')); t.appendChild(r);

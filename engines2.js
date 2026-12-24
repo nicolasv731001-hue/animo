@@ -190,16 +190,16 @@ R.karaoke = makeFree({
   tick(ev, st, t) { if (st.sub2 === 'clap' && t >= st.subEnds) { st.sub2 = 'done'; const n = Math.max(1, online(ev).length); if (st.singer) award(ev, st, st.singer, clamp(Math.round(st.claps / n * 3), 0, 30), 'karaoké'); fx(ev, 'applause'); return true; } return false; },
   controls(ev, st) {
     const c = []; if (st.rs.length > 1) st.rs.forEach((s, i) => c.push({ a: 'song', d: i, l: (i === st.cur ? '🎵 ' : '') + (s.title || 'Chanson ' + (i + 1)) }));
-    c.push({ a: 'singer', l: '🎤 Chanteur…', players: true }, { a: 'clap', l: '👏 Applaudimètre (10 s)' }, { a: 'restart', l: '↺ Relancer les paroles' }); return c;
+    c.push({ a: 'singer', l: '🎤 Chanteur…', players: true, help: 'Qui est au micro ?' }, { a: 'clap', l: '👏 Applaudimètre (10 s)' }, { a: 'restart', l: '↺ Relancer les paroles' }); return c;
   },
   host(ev, st, a, d) {
     if (a === 'song') { st.cur = clamp(+d, 0, st.rs.length - 1); st.startedAt = now(); st.sub2 = 'sing'; st.claps = 0; }
-    else if (a === 'singer') { st.singer = d && d.pid; } else if (a === 'restart') { st.startedAt = now(); st.sub2 = 'sing'; }
+    else if (a === 'singer') { st.singer = d && ev.players[d.pid] ? d.pid : null; st.singerN = st.singer ? '' : String((d && d.name) || '').trim().slice(0, 30); } else if (a === 'restart') { st.startedAt = now(); st.sub2 = 'sing'; }
     else if (a === 'clap') { st.sub2 = 'clap'; st.claps = 0; subTimer(st, 10); fx(ev, 'drum'); }
   },
   play(ev, st, role, pid) {
     const s = st.rs[st.cur] || {}, lines = String(s.lyrics || '').split('\n').filter((x) => x.trim());
-    const bl = [{ t: 'title', text: '🎤 ' + (s.title || 'Karaoké'), sub: st.singer ? 'Au micro : ' + pname(ev, st.singer) : '' }];
+    const bl = [{ t: 'title', text: '🎤 ' + (s.title || 'Karaoké'), sub: st.singer || st.singerN ? 'Au micro : ' + (st.singer ? pname(ev, st.singer) : st.singerN) : '' }];
     if (s.audio && role !== 'player') bl.push({ t: 'audio', src: s.audio, key: 'k' + st.cur + st.startedAt });
     bl.push({ t: 'lyrics', lines, startedAt: st.startedAt, secs: +s.secs || +st.cfg.secs || 3, key: 'k' + st.cur + '-' + st.startedAt });
     if (st.sub2 === 'clap') { bl.push(secLeft(st), { t: 'big', text: '👏 ' + st.claps }); if (role === 'player') bl.push({ t: 'tap', mode: 'clap', label: '👏 APPLAUDIS !', send: 'clap' }); }
@@ -399,7 +399,7 @@ R.escape = makeFree({
 });
 
 // ============ DUEL (jeu principal) ============
-R.duel = D.engine;
+R.duel = D.engine; R.navy = require('./navale').engine;
 
 // ============ KARAOKÉ BATTLE & co : via perform (engines.js) ============
 

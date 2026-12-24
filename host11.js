@@ -131,7 +131,7 @@
     if (!isHost() || typing(e.target) || e.metaKey || e.altKey || document.querySelector('.modal')) return;
     if ((e.ctrlKey && e.key.toLowerCase() === 'z')) { e.preventDefault(); undo(); return; }
     if (e.ctrlKey) return;
-    if (e.code === 'Space') { e.preventDefault(); const c = (HS().controls || []).find((x) => x.primary) || (HS().controls || [])[0]; if (c) H('g', { a: c.a, d: c.d }); else H('next'); A.toast('⏭ ' + (c ? c.l : 'Jeu suivant')); }
+    if (e.code === 'Space') { e.preventDefault(); const c = (HS().controls || []).find((x) => x.primary) || (HS().controls || [])[0]; if (c && c.players) return window._H.ctl(c); if (c) H('g', { a: c.a, d: c.d }); else H('next'); A.toast('⏭ ' + (c ? c.l : 'Jeu suivant')); }
     else if (e.key.toLowerCase() === 'p') { H('launchAdhoc', { kind: 'anim', key: 'break' }); A.toast('☕ Pause lancée'); }
     else if (e.key.toLowerCase() === 'n') { H('next'); A.toast('⏭ Jeu suivant'); }
     else if (e.key.toLowerCase() === 's') { if (confirm('Arrêter le jeu en cours ?')) H('stop'); }

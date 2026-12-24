@@ -213,7 +213,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
       if (st.phase === 'play') {
         if (h.tick && h.tick(ev, st, t)) ch = true;
         if (st.phase === 'play' && st.endsAt && t >= st.endsAt && !(h.hold && h.hold(ev, st))) { reveal(ev, st); ch = true; }
-        else if (st.phase === 'play' && h.early && t - st.startedAt > 1500) { const n = online(ev).length; if (n > 0 && Object.keys(st.ans).length >= n) { reveal(ev, st); ch = true; } }
+        else if (st.phase === 'play' && h.early && t - st.startedAt > 1500) { const on = online(ev); if (on.length > 0 && on.every((p) => st.ans[p.id] && (!h.isDone || h.isDone(st, st.ans[p.id])))) { reveal(ev, st); ch = true; } /* isDone : une réponse commencée n'est pas une réponse finie */ }
       }
       if (st.phase === 'intro' && introAuto(ev, st) && t >= (st.introEnds || (st.phaseAt || t) + 3500)) { startRound(ev, st); ch = true; }
       else if (st.phase === 'real' && t - st.phaseAt > 4000 && (ev.live.auto || explainCfg(ev, st).auto)) { startRound(ev, st); ch = true; }
@@ -225,7 +225,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
       }
       return ch;
     },
-    info(ev, st) { return { n: Object.keys(st.ans || {}).length, who: Object.keys(st.ans || {}).map((id) => pname(ev, id)) }; },
+    info(ev, st) { const ids = Object.keys(st.ans || {}).filter((id) => !h.isDone || h.isDone(st, st.ans[id])); return { n: ids.length, who: ids.map((id) => pname(ev, id)) }; },
     _startRound: startRound, _reveal: reveal, _finish: finish
   };
 }
@@ -261,6 +261,7 @@ function makeFree(h) {
     },
     view(ev, st, role, pid) {
       const hd = { t: 'head', name: st.name, emoji: st.emoji, sub: ((h.sub ? h.sub(ev, st) : '') + (st.gN > 1 ? (h.sub && h.sub(ev, st) ? ' · ' : '') + 'Manche ' + ((st.gi || 0) + 1) + ' / ' + st.gN : '')) };
+      if (st.phase === 'intro' && h.introFirst && role === 'player') return [hd].concat(h.intro(ev, st, role, pid), introBlocks(ev, st)); /* le joueur a déjà quelque chose à faire : en haut */
       if (st.phase === 'intro') return [hd, { t: 'big', text: st.emoji }, { t: 'title', text: st.name }, { t: 'text', text: st.desc || '' }].concat(introBlocks(ev, st), h.intro ? h.intro(ev, st, role, pid) : []);
       if (st.phase === 'end') return [hd].concat(h.end ? h.end(ev, st, role, pid) : []).concat(lbBlocks(ev, st, 'Résultats', pid));
       return [hd].concat(st.endsAt ? [{ t: 'timer', endsAt: st.endsAt, total: st.total, big: !!h.bigTimer }] : [], h.play(ev, st, role, pid));

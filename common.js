@@ -247,10 +247,24 @@
       return d;
     },
     lotocards(b) {
-      const w = el('div', 'lcards'), mk = b.marks || {}, ds = new Set(b.drawn || []);
-      (b.cards || []).forEach((card, ci) => { const t = el('div', 'lcard'); if (b.rowsDone && b.rowsDone[ci]) t.appendChild(el('div', 'lrd', b.rowsDone[ci] === 3 ? '🔥 carton plein !' : b.rowsDone[ci] + ' ligne(s) complète(s)'));
-        const gr = el('div', 'lrows'); card.forEach((row) => row.forEach((n) => { const x = el('span', 'lc' + (n ? '' : ' blank') + ((mk[n] || (b.auto && ds.has(n))) && n ? ' mk' : '') + (b.act && n ? ' act' : ''), n ? String(n) : ''); if (b.act && n) x.onclick = () => send('mark', { n }); gr.appendChild(x); })); t.appendChild(gr); w.appendChild(t); });
-      return w;
+      const w = el('div', 'lcards'), mk = b.marks || {}, ds = new Set(b.drawn || []), key = b.key || 'lp';
+      const card1 = (card, ci) => {
+        const t = el('div', 'lcard'), hd = el('div', 'lhd'); hd.append(el('b', null, 'Carton n° ' + (b.nos ? b.nos[ci] : ci + 1)), el('span', null, b.rowsDone && b.rowsDone[ci] ? (b.rowsDone[ci] === 3 ? 'Carton plein !' : b.rowsDone[ci] + (b.rowsDone[ci] > 1 ? ' lignes complètes' : ' ligne complète')) : 'Quine')); t.appendChild(hd);
+        const gr = el('div', 'lrows'); card.forEach((row) => row.forEach((n) => { const x = el('span', 'lc' + (n ? '' : ' blank') + ((mk[n] || (b.auto && ds.has(n))) && n ? ' mk' : '') + (b.act && !b.edit && n ? ' act' : '')); if (n) x.appendChild(el('b', null, String(n))); if (b.act && !b.edit && n) x.onclick = () => send('mark', { n }); gr.appendChild(x); })); t.appendChild(gr);
+        if (b.edit) { const r = el('div', 'btnrow'); r.append(sendBtn('Choisir mes numéros', () => { localSt[key] = { ci, s: new Set() }; draw(); }, 'sm'), sendBtn('Au hasard', () => send('pickc', { i: ci, re: 1 }), 'ghost sm')); t.appendChild(r); }
+        return t;
+      };
+      /* choix des 15 numéros, colonne par colonne comme sur le carton */
+      const editor = (st) => {
+        const t = el('div', 'lcard lpick'), col = (n) => Math.min(8, Math.floor(n / 10)), cnt = Array(9).fill(0); st.s.forEach((n) => cnt[col(n)]++);
+        const left = 15 - st.s.size, empty = cnt.filter((c) => !c).length, hd = el('div', 'lhd'); hd.append(el('b', null, 'Carton n° ' + (b.nos ? b.nos[st.ci] : st.ci + 1)), el('span', null, st.s.size + ' sur 15')); t.appendChild(hd);
+        const g = el('div', 'lpg'); for (let c = 0; c < 9; c++) { const cc = el('div', 'lpc'), lo = c ? c * 10 : 1, hi = c === 8 ? 90 : c * 10 + 9; for (let n = lo; n <= hi; n++) { const on = st.s.has(n), x = el('button', on ? 'on' : '', String(n)); x.type = 'button'; x.setAttribute('aria-pressed', on); if (!on && (left < 1 || cnt[c] >= 3 || (cnt[c] && left <= empty))) x.disabled = true; x.onclick = () => { if (on) st.s.delete(n); else st.s.add(n); draw(); }; cc.appendChild(x); } g.appendChild(cc); } t.appendChild(g);
+        t.appendChild(el('div', 'lpn', left ? 'Encore ' + left + '. Chaque colonne contient 1 à 3 numéros.' : 'Ton carton est complet.'));
+        const ok = sendBtn('OK, je valide', () => { send('pickc', { i: st.ci, nums: [...st.s] }); delete localSt[key]; draw(); }, 'main'); ok.disabled = left > 0;
+        const r = el('div', 'btnrow'); r.append(sendBtn('Annuler', () => { delete localSt[key]; draw(); }, 'ghost sm'), sendBtn('Compléter au hasard', () => { fill(st.s); draw(); }, 'ghost sm')); t.append(ok, r); return t;
+      };
+      const fill = (s) => { const col = (n) => Math.min(8, Math.floor(n / 10)), cnt = Array(9).fill(0); s.forEach((n) => cnt[col(n)]++); while (s.size < 15) { const need = cnt.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0), cs = need.length ? need : cnt.map((c, i) => (c < 3 ? i : -1)).filter((i) => i >= 0), c = cs[Math.floor(Math.random() * cs.length)], lo = c ? c * 10 : 1, hi = c === 8 ? 90 : c * 10 + 9, n = lo + Math.floor(Math.random() * (hi - lo + 1)); if (!s.has(n)) { s.add(n); cnt[c]++; } } };
+      const draw = () => { const st = b.edit && localSt[key]; w.replaceChildren(...(st && b.cards[st.ci] ? [editor(st)] : (b.cards || []).map(card1))); }; draw(); return w;
     },
     prize(b) { const d = el('div', 'prizecard'); if (b.img) { const im = el('img'); im.src = '/m/' + b.img; d.appendChild(im); } const t = el('div', 'pz'); t.append(el('div', 'pzl', b.label || '🎁 Le lot'), el('h2', 'title', b.name)); if (b.donor) t.append(el('div', 'thx', '🙏 Merci à ' + b.donor + ' pour ce lot')); if (b.text) t.append(el('div', 'small', b.text)); d.appendChild(t); return d; },
     title(b) { const d = el('div'); d.append(el('h2', 'title', b.text)); if (b.sub) d.append(el('div', 'sub', b.sub)); return d; },
@@ -266,7 +280,7 @@
     chips(b) { const d = el('div', 'chips'); (b.items || []).forEach((i) => d.appendChild(el('span', 'chip ' + (i.cls || ''), i.label))); return d; },
     card(b) { return el('h3', 'title', b.title); },
     clues(b) { const d = el('div', 'clues'); (b.items || []).forEach((c) => d.appendChild(el('div', 'clue', '💡 ' + c))); return d; },
-    list(b) { const d = el('div', 'list'); if (b.title) d.append(el('h3', null, b.title)); const l = el(b.num ? 'ol' : 'ul'); (b.items || []).forEach((i) => l.appendChild(el('li', null, i))); d.appendChild(l); return d; },
+    list(b) { const d = el('div', 'list' + (b.cats ? ' cats' : '')); if (b.title) d.append(el('h3', null, b.title)); const l = el(b.num ? 'ol' : 'ul'); (b.items || []).forEach((i) => l.appendChild(el('li', null, i))); d.appendChild(l); return d; },
     timer(b) {
       const d = el('div', 'timer' + (b.big ? ' big' : '')), bar = el('i'), t = el('b'); d.append(bar, t);
       A.tick(d, () => { const left = Math.max(0, b.endsAt - A.now()), tot = Math.max(1, (b.total || 1) * 1000); bar.style.width = Math.min(100, left / tot * 100) + '%'; t.textContent = b.big && left < 100000 ? Math.ceil(left / 1000) : A.fmt(left); d.classList.toggle('low', left < 6000 && left > 0); });
@@ -321,11 +335,19 @@
       f.append(i, btn); return f;
     },
     form(b) {
-      const f = el('form', 'fld'), ins = [], key = b.keep || b.send;
-      const vals = () => ins.map((i) => i.value.trim());
-      (b.fields || []).forEach((fl, idx) => { const lab = el('label', null, fl.label), i = el('input'); i.dataset.keep = key; i.dataset.f = idx; i.autocomplete = 'off'; i.maxLength = 100; const kk = key + '|' + idx; if (keepVals[kk] != null) i.value = keepVals[kk]; if (b.sent) i.disabled = true; let tm; i.oninput = () => { keepVals[kk] = i.value; if (b.autoSend) { clearTimeout(tm); tm = setTimeout(() => send(b.send, Object.assign({ a: vals() }, b.ctx)), 700); } }; ins.push(i); f.append(lab, i); });
-      if (!b.autoSend && !b.sent) { const s = el('button', 'btn', 'Envoyer'); s.type = 'submit'; f.appendChild(s); }
-      f.onsubmit = (e) => { e.preventDefault(); send(b.send, Object.assign({ a: vals() }, b.ctx)); }; return f;
+      const f = el('form', 'fld' + (b.fin ? ' fin' : '')), ins = [], key = b.keep || b.send; let tm, fb = null;
+      const vals = () => ins.map((i) => i.value.trim()), push = (x) => { clearTimeout(tm); send(b.send, Object.assign({ a: vals() }, x, b.ctx)); };
+      const cnt = () => { if (fb) { const n = vals().filter(Boolean).length; fb.textContent = b.fin + ' (' + n + ' sur ' + ins.length + ')'; } };
+      (b.fields || []).forEach((fl, idx) => {
+        const lab = el('label', null, fl.label), i = el('input'), kk = key + '|' + idx, last = idx === b.fields.length - 1; i.dataset.keep = key; i.dataset.f = idx; i.autocomplete = 'off'; i.maxLength = 100; i.enterKeyHint = last ? 'done' : 'next'; if (keepVals[kk] == null && b.vals && b.vals[idx]) keepVals[kk] = b.vals[idx]; if (keepVals[kk] != null) i.value = keepVals[kk]; if (b.sent) i.disabled = true;
+        i.oninput = () => { keepVals[kk] = i.value; cnt(); if (b.autoSend) { clearTimeout(tm); tm = setTimeout(() => push({}), 700); } };
+        i.onkeydown = (e) => { if (e.key !== 'Enter') return; if (!last) { e.preventDefault(); ins[idx + 1].focus(); } else if (b.autoSend) { e.preventDefault(); i.blur(); } }; /* Entrée passe à la case suivante */
+        ins.push(i); f.append(lab, i);
+      });
+      if (b.fin && !b.sent) { fb = el('button', 'btn block', ''); fb.type = 'submit'; cnt(); f.appendChild(fb); }
+      else if (b.fin) { f.appendChild(el('div', 'note', 'Réponses envoyées ✔ On attend les autres.')); const e = el('button', 'btn ghost block', b.edit); e.type = 'button'; e.onclick = () => push({ fin: false }); f.appendChild(e); }
+      else if (!b.autoSend && !b.sent) { const s = el('button', 'btn', 'Envoyer'); s.type = 'submit'; f.appendChild(s); }
+      f.onsubmit = (e) => { e.preventDefault(); push(b.fin ? { fin: true } : {}); }; return f;
     },
     order(b) {
       const key = 'ord' + (b.key || b.send), st = localSt[key] = localSt[key] || { ch: [] }, w = el('div', 'ordwrap');
@@ -353,6 +375,13 @@
       return w;
     },
     clock(b) { const c = el('div', 'clock'); A.tick(c, () => { const e = (A.now() - b.startedAt) / 1000; c.textContent = e > b.hideAfter ? '⏱ ???' : e.toFixed(1); }); return c; },
+    /* bataille navale : une mer (téléphone) ou deux (écran projeté) */
+    sea(b) {
+      const g = el('div', 'sea'); g.style.gridTemplateColumns = '1.1em repeat(' + b.size + ',1fr)'; g.appendChild(el('i')); for (let i = 0; i < b.size; i++) g.appendChild(el('i', null, 'ABCDEFGH'[i]));
+      b.cells.forEach((c, i) => { if (i % b.size === 0) g.appendChild(el('i', null, String(i / b.size + 1))); const can = b.act && (!c.s || c.s === 's'), x = el(can ? 'button' : 'div', 'sq' + (c.s ? ' s-' + c.s : '') + (c.sel ? ' sel' : '') + (b.mine === c.k ? ' me' : '') + (b.last === c.k ? ' last' : ''), c.s === 'h' || c.s === 'x' ? '✕' : c.s === 'm' ? '•' : c.n ? String(c.n) : '');
+        if (can) { x.type = 'button'; x.setAttribute('aria-label', 'Case ' + 'ABCDEFGH'[i % b.size] + (Math.floor(i / b.size) + 1)); x.onclick = () => send(b.send, { k: c.k }); } g.appendChild(x); }); return g;
+    },
+    seas(b) { const w = el('div', 'seas'); [b.a, b.b].forEach((s, i) => { const d = el('div', 'card seac' + (b.on === i ? ' on' : '')); d.append(el('h3', null, s.name), el('small', null, s.sub), B.sea(s)); w.appendChild(d); }); return w; },
     grid(b) {
       const g = el('div', 'grid' + (b.small ? ' small' : '')); g.style.gridTemplateColumns = 'repeat(' + (b.cols || 3) + ',1fr)';
       (b.cells || []).forEach((c) => { const x = el('div', 'cell ' + (c.st || '') + (b.act && c.st !== 'done' && c.st !== 'hl' ? ' act' : '')); if (c.img) x.appendChild(img(c.img)); else x.textContent = c.txt == null ? '' : c.txt; if (b.act && c.st !== 'done' && c.st !== 'hl') x.onclick = () => send(b.send, Object.assign({ i: c.k, k: c.k }, b.ctx)); g.appendChild(x); }); return g;
@@ -483,7 +512,7 @@
   };
 
   A.render = (root, blocks, ctx) => {
-    const sig = JSON.stringify(blocks) + ctx.role; if (root._sig === sig) return; root._sig = sig;
+    const sig = JSON.stringify(blocks, (k, v) => (k === 'vals' ? undefined : v)) + ctx.role; /* vals : simple secours après rechargement, ne redessine pas pendant la frappe */ if (root._sig === sig) return; root._sig = sig;
     root._p = root._p || {}; root._used = new Set(); ROOT = root; CTX = ctx;
     const ae = document.activeElement; let fk = null, fs = null; if (ae && root.contains(ae) && ae.dataset && ae.dataset.keep) { fk = ae.dataset.keep; fs = ae.dataset.f; }
     const wl = B.wheel && (blocks.find((b) => b.t === 'wheel') || null);

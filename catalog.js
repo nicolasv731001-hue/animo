@@ -170,7 +170,7 @@
   const TF = { k: 'timeForce', l: '⏱ Temps imposé par manche (s) — 0 = selon la question', t: 'num', d: 0 };
   function g(key, name, emoji, cat, lvl, mode, desc, o) { const x = Object.assign({ key, name, emoji, cat, lvl, mode, desc, schema: 'none', cfgf: [], cfg: {}, fixed: {}, sample: [] }, o); if (['choice', 'tf', 'ab', 'number'].includes(x.schema)) { x.cfgf = x.cfgf.concat([{ k: 'fTheme', l: '🎯 Jouer seulement ce thème (vide = tous)', t: 'text' }, { k: 'fLevel', l: '🎚 Jouer seulement ce niveau', t: 'sel', o: ['Tous', 'Facile', 'Moyen', 'Difficile'], v: ['', 'facile', 'moyen', 'difficile'] }, { k: 'ptsEasy', l: '⭐ Points d\'une question FACILE (0 = points par défaut)', t: 'num', d: 0 }, { k: 'ptsMid', l: '⭐ Points d\'une question MOYENNE (0 = par défaut)', t: 'num', d: 0 }, { k: 'ptsHard', l: '⭐ Points d\'une question DIFFICILE (0 = par défaut)', t: 'num', d: 0 }, { k: 'nTotal', l: '🎲 Nombre total de questions à tirer au hasard (0 = toutes) — réparties selon les % ci-dessous', t: 'num', d: 0 }, { k: 'pctEasy', l: '… % de questions FACILES', t: 'num', d: 50 }, { k: 'pctMid', l: '… % de questions MOYENNES', t: 'num', d: 30 }, { k: 'pctHard', l: '… % de questions DIFFICILES', t: 'num', d: 20 }, { k: 'nEasy', l: '🎲 Ou fixer précisément : nombre de questions FACILES (0 = désactivé)', t: 'num', d: 0 }, { k: 'nMid', l: '🎲 … nombre de questions MOYENNES', t: 'num', d: 0 }, { k: 'nHard', l: '🎲 … nombre de questions DIFFICILES', t: 'num', d: 0 }, { k: 'order', l: '↕ Ordre des questions', t: 'sel', o: ['Comme saisi', 'Du plus facile au plus difficile', 'Mélangé'], v: ['', 'level', 'mix'] }, { k: 'series', l: '📊 Série : nombre de questions à enchaîner avant le point sur le score (0 = pas de pause)', t: 'num', d: 0 }, { k: 'breakSecs', l: '⏱ Durée du point sur le score en mode auto (s)', t: 'num', d: 12 }]); x.cfg = Object.assign({ series: 0, breakSecs: 12, fTheme: '', fLevel: '', order: '', nEasy: 0, nMid: 0, nHard: 0, ptsEasy: 0, ptsMid: 0, ptsHard: 0 }, x.cfg); } if (['choice', 'vote', 'perform', 'text', 'submitvote', 'reflex', 'number', 'petitbac', 'duel', 'draw', 'top5', 'order', 'match', 'imposter', 'bid'].includes(x.mode) && !(x.cfgf || []).some((f) => ['rounds', 'manches', 'nbRounds'].includes(f.k))) { x.cfgf = x.cfgf.concat([{ k: 'nbRounds', l: '🔢 Nombre de manches (0 = toutes celles du contenu)', t: 'num', d: 0 }]); x.cfg = Object.assign({ nbRounds: 0 }, x.cfg); }
   if ((x.cfgf || []).some((f) => f.k === 'time') && ['vote', 'perform', 'draw', 'submitvote', 'petitbac', 'match', 'order', 'text', 'choice', 'number', 'bid'].includes(x.mode) && !(x.cfgf || []).some((f) => f.k === 'times')) x.cfgf = x.cfgf.concat([{ k: 'times', l: '⏱ Temps manche par manche (s), ex : 30, 20, 15 — la dernière valeur se répète. Vide = le même temps partout', t: 'text', d: '' }]);
-  const GEN = ['motmele', 'actionverite', 'chainemots', 'timesup', 'escape', 'imposteur', 'menteur', 'duel', 'course', 'pendu', 'memorysoiree', 'memorygeant', 'bingomusical', 'loto', 'karaoke', 'tapotage', 'reflexe', 'chrono', 'loup', 'chaises', 'morpion'];
+  const GEN = ['motmele', 'actionverite', 'chainemots', 'timesup', 'escape', 'imposteur', 'menteur', 'duel', 'course', 'pendu', 'memorysoiree', 'memorygeant', 'bingomusical', 'loto', 'karaoke', 'tapotage', 'reflexe', 'chrono', 'loup', 'chaises', 'morpion', 'pfc', 'bataillecartes'];
   if (GEN.includes(key)) { const has = (k) => (x.cfgf || []).some((f) => f.k === k); const add = [];
     if (!has('nbRounds') && !has('rounds') && !has('manches') && key !== 'bombe') add.push({ k: 'nbRounds', l: '🔢 Nombre de manches (1 = une seule partie)', t: 'num', d: 1 });
     if (!has('times')) add.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 60, 45, 30 — la dernière valeur se répète. Vide = temps par défaut du jeu', t: 'text', d: '' });
@@ -350,7 +350,7 @@
     schema: 'songs', cfgf: [PTS(30)], cfg: { pts: 30 },
     sample: ['Billie Jean – Michael Jackson', 'Dancing Queen – ABBA', 'Stayin\' Alive – Bee Gees', 'Wonderwall – Oasis', 'Mr. Brightside – The Killers', 'September – Earth, Wind & Fire', 'I Will Survive – Gloria Gaynor', 'Sweet Dreams – Eurythmics', 'Don\'t Stop Me Now – Queen', 'Africa – Toto', 'Single Ladies – Beyoncé', 'Uptown Funk – Bruno Mars'].map(t => ({ t }))
   });
-  g('loto', 'Loto (boules et cartons)', '🎱', 'fun', 1, 'loto', 'Boules de 1 à 90 et cartons de 15 numéros : quine, double quine, carton plein. Lots avec photo et remerciement.', {
+  g('loto', 'Loto (boules et cartons)', '🎱', 'fun', 1, 'loto', 'Chacun choisit ses 15 numéros sur un vrai carton de 3 lignes. Boules de 1 à 90 : quine, double quine, carton plein.', {
     schema: 'none', cfgf: [{ k: 'mode', l: 'Cartons', t: 'sel', o: ['Sur les téléphones', 'Cartons papier (je tire juste les boules)'], v: ['online', 'real'] }, { k: 'maxCards', l: 'Cartons max par joueur', t: 'num', d: 6 }, { k: 'claim', l: 'Les gagnants', t: 'sel', o: ['Appuient sur « Quine ! » (vérifié)', 'Sont détectés automatiquement'], v: ['button', 'auto'] }, { k: 'mark', l: 'Les numéros', t: 'sel', o: ['Se cochent à la main', 'Se cochent tout seuls'], v: ['manual', 'auto'] }, { k: 'every', l: 'Tirage automatique toutes les N s (0 = à la main)', t: 'num', d: 0 }, { k: 'voice', l: 'Annonce vocale des boules (écran)', t: 'sel', o: ['Oui', 'Non'], v: ['on', 'off'] }, { k: 'pts', l: 'Points de la quine (×1,5 double, ×2,5 plein)', t: 'num', d: 20 }],
     cfg: { mode: 'online', maxCards: 6, claim: 'button', mark: 'manual', every: 0, voice: 'on', pts: 20, prizes: ['Un apéro offert 🍹', 'Un panier garni 🧺', 'Le gros lot 🎁'] }
   });
@@ -439,7 +439,16 @@
   });
 
   // ===== ⚔️ Duels et équipes (12)
-  g('duel', 'Duel 1 contre 1', '🥊', 'duels', 2, 'duel', 'Deux invités tirés au sort s\'affrontent en direct sur l\'écran géant.', {
+  g('navale', 'Bataille navale', '⚓', 'duels', 4, 'navy', 'Deux camps placent leurs bateaux, puis votent chaque tir sur les téléphones. Marche avec ou sans équipes.', {
+    schema: 'none', cfgf: [{ k: 'fleet', l: 'Taille de la partie', t: 'sel', o: ['Courte : grille 6 × 6, 3 bateaux', 'Moyenne : grille 7 × 7, 4 bateaux', 'Longue : grille 8 × 8, 5 bateaux'], v: ['petite', 'moyenne', 'grande'] }, { k: 'secs', l: 'Temps par tir (s)', t: 'num', d: 20 }, { k: 'placeSecs', l: 'Temps pour placer les bateaux (s)', t: 'num', d: 60 }, PTS(30)], cfg: { fleet: 'petite', secs: 20, placeSecs: 60, pts: 30 }
+  });
+  g('pfc', 'Pierre-feuille-ciseaux', '✊', 'duels', 2, 'duel', 'Deux invités tirés au sort : le premier à 2 points gagne. Les choix s\'affichent sur l\'écran géant.', {
+    schema: 'none', cfgf: [{ k: 'rounds', l: 'Nombre de duels', t: 'num', d: 3 }, PTS(15)], cfg: { pts: 15, rounds: 3 }, fixed: { kind: 'pfc' }, auto: 'duel'
+  });
+  g('bataillecartes', 'Bataille (cartes)', '🃏', 'duels', 2, 'duel', 'Deux invités tirés au sort retournent leurs cartes : la plus forte marque.', {
+    schema: 'none', cfgf: [{ k: 'rounds', l: 'Nombre de duels', t: 'num', d: 3 }, PTS(15)], cfg: { pts: 15, rounds: 3 }, fixed: { kind: 'bataille' }, auto: 'duel'
+  });
+  g('duel', 'Duels variés', '🥊', 'duels', 2, 'duel', 'Une suite de duels différents : pierre-feuille-ciseaux, cartes et morpion, à toi de choisir l\'ordre.', {
     schema: 'duel', cfgf: [PTS(15)], cfg: { pts: 15 }, sample: [{ kind: 'pfc' }, { kind: 'bataille' }, { kind: 'morpion' }]
   });
   g('quitteoudouble', 'Quitte ou double', '🎰', 'duels', 1, 'choice', 'Avant chaque question, choisis : jouer prudent, ou tenter le quitte ou double !', {
@@ -454,7 +463,7 @@
     sample: ['Tour Eiffel', 'Père Noël', 'Harry Potter', 'Pizza', 'Football', 'Cléopâtre', 'Super-héros', 'Plage', 'Karaoké', 'Pâtisserie'].map(word => ({ word }))
   });
   g('petitbac', 'Petit bac', '📚', 'duels', 1, 'petitbac', 'Une lettre, des catégories : trouve un mot par catégorie. Une réponse unique vaut double !', {
-    schema: 'pb', cfgf: [TIME(60), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }], cfg: { time: 60, pts: 2 },
+    schema: 'pb', cfgf: [TIME(120), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }], cfg: { time: 120, pts: 2 },
     sample: [{ cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }, { cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }]
   });
   g('mimeequipes', 'Mimes en équipes', '🎬', 'duels', 4, 'perform', 'Chaque équipe envoie un mime, ses coéquipiers devinent. L\'écran compte les points d\'équipe.', {
@@ -481,7 +490,7 @@
     sample: [{ q: 'Je suis plein de trous mais je retiens l\'eau. Que suis-je ?', a: 'Une éponge', hint: 'On s\'en sert pour nettoyer' }, { q: 'Plus je sèche, plus je suis mouillée. Que suis-je ?', a: 'Une serviette', hint: 'Salle de bain' }, { q: 'Qu\'est-ce qui monte sans jamais redescendre ?', a: 'L\'âge', hint: 'Ça concerne tout le monde' }, { q: 'Quel mois de l\'année compte 28 jours ?', a: 'Tous', hint: 'Pas que février' }]
   });
   g('categories', 'Catégories en équipes', '🗂️', 'duels', 4, 'petitbac', 'Petit bac en équipes : les coéquipiers se partagent les catégories et mettent leurs réponses en commun.', {
-    schema: 'pb', cfgf: [TIME(75), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }, TEAMSW], cfg: { time: 75, pts: 2, teams: true },
+    schema: 'pb', cfgf: [TIME(120), { k: 'pts', l: 'Points par réponse (double si unique)', t: 'num', d: 2 }, TEAMSW], cfg: { time: 120, pts: 2, teams: true },
     sample: [{ cats: lines('Boisson|Chanteur ou groupe|Film|Ville|Objet de la maison'), letter: '' }, { cats: lines('Prénom|Animal|Pays|Fruit ou légume|Métier'), letter: '' }]
   });
 
@@ -577,9 +586,7 @@
     { key: 'nombre', name: 'Devinette de nombre', emoji: '🎯', label: 'Règle', v: [['leplusproche', 'Le plus proche gagne'], ['justenombre', 'Nombre exact'], ['plusoumoins', 'Plus ou moins (seul)']] },
     { key: 'photos', name: 'Reconnaître une photo', emoji: '🔍', label: 'Type', v: [['photobebe', 'Photos de bébé'], ['devinequi', "Photos d'enfance"], ['photomystere', 'Photo mystère']] },
     { key: 'phrase', name: 'Deviner qui', emoji: '👉', label: 'Type', v: [['quiadit', 'Qui a dit ça ?'], ['quidenous', 'Qui de nous ?'], ['maries', 'Les mariés']] },
-    { key: 'reflexes', name: 'Réflexes', emoji: '⚡', label: 'Épreuve', v: [['tapotage', 'Tapotage'], ['reflexe', 'Réflexe (signal vert)'], ['chrono', 'Chrono']] },
-    { key: 'memory', name: 'Memory', emoji: '🖼️', label: 'Version', v: [['memorysoiree', 'Photos des invités'], ['memorygeant', 'Écran géant, tour à tour']] },
-    { key: 'duelf', name: 'Duel', emoji: '🥊', label: 'Jeu', v: [['duel', 'Duel libre'], ['morpion', 'Morpion']] }
+    { key: 'memory', name: 'Memory', emoji: '🖼️', label: 'Version', v: [['memorysoiree', 'Photos des invités'], ['memorygeant', 'Écran géant, tour à tour']] }
   ];
   FAMILIES.forEach((f) => f.v.forEach(([k, l]) => { const x = G.find((y) => y.key === k); if (x) { x.fam = f.key; x.vlabel = l; } }));
   const famOf = (x) => FAMILIES.find((f) => f.key === x.fam);
@@ -630,7 +637,7 @@
     reflex: 'Un jeu de réflexes sur ton téléphone.\nSuis bien la consigne affichée sur l\'écran géant.\nLe plus rapide (ou le plus précis) gagne.',
     memory: 'Des cartes sont retournées face cachée.\nÀ ton tour, retrouve deux cartes identiques.\nLe joueur qui trouve le plus de paires gagne.',
     bingo: 'Tu as une grille de titres sur ton téléphone.\nQuand le DJ joue un morceau de ta grille, touche la case.\nPremier à compléter sa ligne ou sa grille : crie BINGO !',
-    loto: 'Les boules de 1 à 90 sont tirées sur l\'écran géant.\nTon carton est sur ton téléphone : les numéros sortis se cochent tout seuls.\nQuine, double quine, carton plein : prévenez l\'animateur !',
+    loto: 'Les boules de 1 à 90 sont tirées sur l\'écran géant.\nChoisis tes 15 numéros ou garde ceux du carton. Dès qu\'un numéro sort, touche-le sur ton carton.\nUne ligne : quine. Deux lignes : double quine. Trois lignes : carton plein. Touche alors le bouton rouge.',
     karaoke: 'Les paroles défilent sur l\'écran géant : chante !\nÀ la fin, le public applaudit — l\'applaudimètre donne la note.',
     chain: 'Chaque mot doit commencer par la dernière lettre du mot précédent.\nTape ton mot sur ton téléphone quand c\'est ton tour.\nPlus le mot est long, plus il rapporte.',
     bid: 'Un défi est annoncé. Mise des points pour le relever !\nLe plus offrant doit réaliser le défi.\nRéussi : il gagne sa mise. Raté : il la perd.',
@@ -680,7 +687,10 @@
     memorysoiree: 'Un memory avec les photos des invités.\nÀ ton tour, retrouve deux cartes identiques.',
     dessincollectif: 'Tout le monde dessine le même thème sur son téléphone.\nLa fresque s\'affiche sur l\'écran géant, puis on vote pour le meilleur dessin.',
     defiphoto: 'Un défi photo est annoncé : prends la photo qui correspond avec ton téléphone.\nEnsuite tout le monde vote pour la meilleure.',
-    morpion: 'Duel de morpion entre deux invités tirés au sort.\nIls jouent depuis leur téléphone, le plateau est sur l\'écran géant.'
+    morpion: 'Duel de morpion entre deux invités tirés au sort.\nIls jouent depuis leur téléphone, le plateau est sur l\'écran géant.',
+    pfc: 'Deux invités sont tirés au sort.\nIls choisissent pierre, feuille ou ciseaux sur leur téléphone : le premier à 2 points gagne.',
+    bataillecartes: 'Deux invités sont tirés au sort.\nChacun retourne une carte sur son téléphone : la plus forte marque le point.',
+    navale: 'Deux camps s\'affrontent.\n1) Placez vos bateaux sur le téléphone, puis touchez OK.\n2) À votre tour, chacun vote une case : la plus votée est tirée.\nTouché : votre camp rejoue. Le premier qui coule toute la flotte d\'en face gagne.'
   };
   G.forEach((g) => { g.how = GH_KEY[g.key] || GH_MODE[g.mode] || ''; });
   const GHA = {

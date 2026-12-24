@@ -110,7 +110,7 @@
     const big = (label, fn, cls) => { const b = btn(label, fn, cls || 'ok'); b.style.cssText = 'font-size:1.6em;padding:1em;width:100%'; return b; };
     const c = el('div', 'card'); c.appendChild(el('div', 'big', cur ? cur.emoji + ' ' + cur.title : 'Aucun jeu en cours')); if (cur) c.appendChild(el('div', 'small muted', 'Phase : ' + cur.phase + (h.info && h.info.n != null ? ' · ' + h.info.n + ' réponse(s)' : '')));
     box.appendChild(c);
-    (h.controls || []).forEach((k) => box.appendChild(big(k.l, () => H('g', { a: k.a, d: k.d }), k.primary ? 'ok' : 'ghost')));
+    (h.controls || []).forEach((k) => box.appendChild(big(k.l, () => window._H.ctl(k), k.primary ? 'ok' : 'ghost')));
     box.appendChild(big(nx ? '⏭ Suivant : ' + nx.title : '⏭ Suivant (fin du programme)', () => H('next'), 'ok'));
     if (cur) box.appendChild(row(btn('⏹ Arrêter ce jeu', () => H('stop'), 'ghost'), btn(h.auto ? '🤖 Auto : ON' : '🤖 Auto : OFF', () => H('auto', { on: !h.auto }), h.auto ? '' : 'ghost')));
     const em = el('div', 'btnrow'); ['🎉', '❤️', '🔥', '👏', '🥳', '😂'].forEach((e) => em.appendChild(btn(e, () => H('emoji', { e, n: 10 }), 'ghost'))); box.appendChild(sect('Emojis', em));
@@ -122,7 +122,7 @@
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || document.querySelector('.modal') || !SNAP()) return;
     const h = SNAP().host; if (!h) return; const k = e.key.toLowerCase();
-    if (k === ' ') { e.preventDefault(); const c = (h.controls || []).find((x) => x.primary); if (c) H('g', { a: c.a, d: c.d }); else H('next'); }
+    if (k === ' ') { e.preventDefault(); const c = (h.controls || []).find((x) => x.primary); if (c) window._H.ctl(c); else H('next'); }
     else if (k === 'n') H('next'); else if (k === 's') H('stop'); else if (k === 'e') H('emoji', { e: '🎉', n: 12 }); else if (k === 'r') H('lobby', { mode: 'ranking' }); else if (k === 'a') H('auto', { on: !h.auto });
   });
 

@@ -363,10 +363,10 @@ E.order = makeRounds({
 
 // ============ RÉFLEXES (tapotage, réflexe, chrono mental) ============
 E.reflex = makeRounds({
-  early: true,
+  early: true, isDone: (st) => st.rd.kind !== 'tap',
   noTimer: (st) => st.rd.kind === 'react' || st.rd.kind === 'stop',
   build(ev, st) {
-    const kind = (st.rs[0] && st.rs[0].kind) || st.cfg.kind || 'tap', n = +st.cfg.rounds || 2, out = [];
+    const kind = (st.fixedR || {}).kind || (st.rs[0] && st.rs[0].kind) || st.cfg.kind || 'tap', n = +st.cfg.rounds || 2, out = [];
     for (let i = 0; i < n; i++) out.push(kind === 'tap' ? { kind, time: +st.cfg.tapTime || 10 } : kind === 'react' ? { kind, time: 14 } : { kind, target: +st.cfg.target || 10, time: (+st.cfg.target || 10) * 1.8 + 4 });
     return out;
   },
@@ -424,7 +424,7 @@ E.reflex = makeRounds({
 
 // ============ TOP 5 SONDAGE ============
 E.top5 = makeRounds({
-  early: true,
+  early: true, isDone: (st, a) => a.hit >= 0,
   start(ev, st, rd) { rd.board = (rd.items || []).map((s) => { const m = String(s).split('='); return { a: m[0].trim(), pts: parseInt(m[1], 10) || 10 }; }); },
   play(ev, st, rd, role, pid) {
     const bl = [{ t: 'q', text: rd.q }, { t: 'board', rows: rd.board.map((b, i) => ({ rank: i + 1, label: '???', pts: null })) }];
@@ -452,13 +452,13 @@ E.top5 = makeRounds({
 
 // ============ PETIT BAC / CATÉGORIES ============
 E.petitbac = makeRounds({
-  early: true,
-  start(ev, st, rd) { st.letter = String(rd.letter || '').trim().toUpperCase().slice(0, 1) || pick('ABCDEFGHIJLMNOPRSTV'.split('')); },
+  early: true, isDone: (st, a) => !!a.done,
+  start(ev, st, rd) { st.pbk = now(); st.letter = String(rd.letter || '').trim().toUpperCase().slice(0, 1) || pick('ABCDEFGHIJLMNOPRSTV'.split('')); },
   hold: (ev, st) => now() < st.endsAt + 2500,
   play(ev, st, rd, role, pid) {
     const bl = [{ t: 'big', text: st.letter }, { t: 'note', text: 'Trouve un mot par catégorie commençant par cette lettre' }];
-    if (role === 'player') bl.push({ t: 'form', fields: (rd.cats || []).map((c, i) => ({ k: 'c' + i, label: c })), send: 'pb', sent: !!st.ans[pid], keep: 'pb' + st.r, autoSend: true });
-    else bl.push({ t: 'list', items: rd.cats, title: 'Catégories' }, answeredPill(ev, st));
+    if (role === 'player') bl.push({ t: 'form', fields: (rd.cats || []).map((c, i) => ({ k: 'c' + i, label: c })), send: 'pb', sent: !!(st.ans[pid] && st.ans[pid].done), keep: 'pb' + st.r + st.letter + (st.pbk = st.pbk || now()), vals: st.ans[pid] ? st.ans[pid].a : null, autoSend: true, fin: 'OK, je valide', edit: 'Modifier mes réponses' });
+    else bl.push({ t: 'list', items: rd.cats, cats: true }, { t: 'pill', text: Object.values(st.ans).filter((a) => a.done).length + ' / ' + L.online(ev).length + ' ont validé' });
     return bl;
   },
   show(ev, st, rd, role, pid) {
@@ -470,7 +470,9 @@ E.petitbac = makeRounds({
   },
   act(ev, st, pid, a, d) {
     if (a !== 'pb') return; const arr = Array.isArray(d.a) ? d.a.slice(0, 12).map((x) => String(x || '').trim().slice(0, 40)) : [];
-    st.ans[pid] = { a: arr, t: now() };
+    /* brouillon enregistré pendant la frappe ; la manche ne s'arrête que quand tout le monde a touché « OK, je valide » */
+    const old = st.ans[pid] || {}; if (!arr.some(Boolean) && !d.fin && !old.t) return;
+    st.ans[pid] = { a: arr, t: now(), done: d.fin === true ? true : d.fin === false ? false : !!old.done };
   },
   reveal(ev, st, rd) {
     const teams = st.cfg.teams && teamCount(ev) > 0, L0 = norm(st.letter), base = +st.cfg.pts || 2, cats = [];
@@ -641,10 +643,10 @@ E.perform = makeRounds({
   controls(ev, st) {
     const k = st.kind, c = [];
     if (k === 'aov') { if (st.stage === 'choose') c.push({ a: 'choose', d: 0, l: '🔥 Action' }, { a: 'choose', d: 1, l: '💬 Vérité' }); else c.push({ a: 'ok', l: '✅ Défi relevé', primary: 1 }, { a: 'ko', l: '❌ Refusé' }, { a: 'reroll', l: '🎲 Autre carte' }); }
-    else if (k === 'mime') c.push({ a: 'ok', l: '✅ Trouvé !', primary: 1 }, { a: 'okby', l: '✅ Trouvé par…', players: true }, { a: 'ko', l: '❌ Raté' });
-    else if (k === 'taboo') c.push({ a: 'ok', l: '✅ Trouvé !', primary: 1 }, { a: 'okby', l: '✅ Trouvé par…', players: true }, { a: 'buzz', l: '🔔 Mot interdit !' }, { a: 'ko', l: '❌ Raté' });
-    else if (k === 'timesup') c.push({ a: 'found', l: '✅ Carte trouvée', primary: 1 }, { a: 'pass', l: '⏭ Passer la carte' }, { a: 'endturn', l: '⏹ Fin du tour' });
-    else if (k === 'race') { if (st.cfg.teams && teamCount(ev) > 0) L.teamTotals(ev).sort((a, b) => a.team - b.team).forEach((t) => c.push({ a: 'win', d: t.team, l: '🏆 ' + t.emoji + ' ' + t.name })); c.push({ a: 'okby', l: '🏆 Gagnant individuel…', players: true }); }
+    else if (k === 'mime') c.push({ a: 'okby', l: '✅ Trouvé par…', players: true, not: st.perf, primary: 1, help: 'Celui qui a trouvé gagne aussi des points.' }, { a: 'ok', l: '✅ Trouvé, sans dire qui' }, { a: 'ko', l: '❌ Raté' });
+    else if (k === 'taboo') c.push({ a: 'okby', l: '✅ Trouvé par…', players: true, not: st.perf, primary: 1, help: 'Celui qui a trouvé gagne aussi des points.' }, { a: 'ok', l: '✅ Trouvé, sans dire qui' }, { a: 'buzz', l: '🔔 Mot interdit !' }, { a: 'ko', l: '❌ Raté' });
+    else if (k === 'timesup') c.push({ a: 'found', l: '✅ Carte trouvée', primary: 1 }, { a: 'foundby', l: '✅ Trouvée par…', players: true, not: st.perf }, { a: 'pass', l: '⏭ Passer la carte' }, { a: 'endturn', l: '⏹ Fin du tour' });
+    else if (k === 'race') { if (st.cfg.teams && teamCount(ev) > 0) L.teamTotals(ev).sort((a, b) => a.team - b.team).forEach((t) => c.push({ a: 'win', d: t.team, l: '🏆 ' + t.emoji + ' ' + t.name })); c.push({ a: 'okby', l: '🏆 Gagnant individuel…', players: true, help: 'Qui remporte l\'épreuve ?' }); }
     else if (k === 'kbattle') { if (st.stage === 'sing') c.push({ a: 'tovote', l: '🗳 Passer au vote', primary: 1 }); }
     return c;
   },
@@ -702,13 +704,15 @@ E.perform = makeRounds({
     else if (a === 'reroll' && k === 'aov' && st.stage === 'do') aovPick(ev, st, st.card.type);
     else if (a === 'ok') { awardAuto(ev, st, st.perf, pts, k); perfEnd(ev, st, { ok: true, emoji: '✅', text: k === 'aov' ? 'Défi relevé !' : 'Trouvé !', word: st.card && st.card.word }); }
     else if (a === 'okby') {
-      if (k === 'race') { const id = d && d.pid; if (id) { awardAuto(ev, st, id, pts, 'course'); perfEnd(ev, st, { ok: true, emoji: '🏆', text: pname(ev, id) + ' remporte l\'épreuve !' }); } }
-      else { awardAuto(ev, st, st.perf, pts, k); if (d && d.pid && d.pid !== st.perf) awardAuto(ev, st, d.pid, Math.ceil(pts / 2), 'trouvé'); perfEnd(ev, st, { ok: true, emoji: '✅', text: 'Trouvé par ' + (d && d.pid ? pname(ev, d.pid) : pname(ev, st.perf)) + ' !', word: st.card && st.card.word }); }
+      const id = d && ev.players[d.pid] ? d.pid : null, nom = id ? pname(ev, id) : String((d && d.name) || '').trim().slice(0, 30); if (!nom) return; /* sans nom, on ne valide rien */
+      if (k === 'race') { if (id) awardAuto(ev, st, id, pts, 'course'); perfEnd(ev, st, { ok: true, emoji: '🏆', text: nom + ' remporte l\'épreuve !' }); }
+      else { awardAuto(ev, st, st.perf, pts, k); if (id && id !== st.perf) awardAuto(ev, st, id, Math.ceil(pts / 2), 'trouvé'); perfEnd(ev, st, { ok: true, emoji: '✅', text: 'Trouvé par ' + nom + ' !', word: st.card && st.card.word }); }
     }
     else if (a === 'ko') perfEnd(ev, st, { ok: false, emoji: '❌', text: k === 'aov' ? 'Défi refusé…' : 'Raté !', word: st.card && st.card.word });
     else if (a === 'buzz') { st.skipped++; awardAuto(ev, st, st.perf, -Math.ceil(pts / 3), 'mot interdit'); }
     else if (a === 'win') { const t = +d; awardTeam(ev, st, t, pts, 'course'); perfEnd(ev, st, { ok: true, emoji: '🏆', text: 'L\'équipe ' + C.TEAMS[t].n + ' gagne !' }); }
     else if (a === 'found' && k === 'timesup') tuFound(ev, st);
+    else if (a === 'foundby' && k === 'timesup') { const id = d && ev.players[d.pid] ? d.pid : null; if (!id && !(d && d.name)) return; tuFound(ev, st); if (id && id !== st.perf && !(st.cfg.teams && teamCount(ev) > 0)) awardAuto(ev, st, id, Math.ceil((+st.cfg.pts || 5) / 2), 'trouvé'); }
     else if (a === 'pass' && k === 'timesup') tuPass(st);
     else if (a === 'endturn' && k === 'timesup') { st.endsAt = now(); }
     else if (a === 'tovote' && k === 'kbattle' && st.stage === 'sing') { st.stage = 'vote'; st.total = 20; st.endsAt = now() + 20000; }
