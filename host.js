@@ -127,7 +127,7 @@
 
   /* ---------- une soirée ---------- */
   const GROUPS = [
-    { id: 'avant', l: '📋 Avant', subs: [{ t: 'th', c: 'prog', l: '📋 Programme', host: 1 }, { t: 'th', c: 'eq', l: '👥 Équipes & public', host: 1 }, { t: 'th', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'th', c: 'sec', l: '🛟 Sécurité & checklists', host: 1 }] },
+    { id: 'avant', l: '📋 Avant', subs: [{ t: 'th', c: 'guide', l: '🧭 Préparer', host: 1 }, { t: 'th', c: 'prog', l: '📋 Programme', host: 1 }, { t: 'th', c: 'eq', l: '👥 Équipes & public', host: 1 }, { t: 'th', c: 'reg', l: '⚙️ Réglages', host: 1 }, { t: 'th', c: 'sec', l: '🛟 Sécurité & checklists', host: 1 }] },
     { id: 'pendant', l: '🔴 Pendant', subs: [{ t: 'th', c: 'now', l: '🏠 Soirée' }, { t: 'th', c: 'jeux', l: '🎯 Jeux' }, { t: 'th', c: 'mus', l: '🎵 Musique' }, { t: 'th', c: 'ecr', l: '📸 Écran & photos' }, { t: 'th', c: 'com', l: '📣 Envois' }, { t: 'th', c: 'eq', l: '👥 Équipes & public' }] },
     { id: 'res', l: '📊 Après', subs: [{ t: 'res', l: '📊 Résultats' }] },
     { id: 'bar', l: '🍹 Buvette', subs: [{ t: 'bar', c: 'caisse', l: '🧾 Caisse' }, { t: 'bar', c: 'carte', l: '🍹 Carte' }, { t: 'bar', c: 'clients', l: '🧑 Clients' }, { t: 'bar', c: 'equipe', l: '👥 Personnel' }, { t: 'bar', c: 'jetons', l: '🪙 Jetons' }, { t: 'bar', c: 'cloture', l: '📊 Clôture' }] },
@@ -141,6 +141,7 @@
     CODE = code; app.textContent = '';
     try { EVD = await A.api('/api/event?e=' + code); } catch (e) { A.toast(e.message); location.href = '/host.html'; return; }
     A.theme(EVD.theme); ME.role = EVD.role;
+    if (EVD.status === 'prep' && ME.role === 'host' && !A.q('tab')) { let seen = ''; try { seen = sessionStorage.getItem('prep_' + code); sessionStorage.setItem('prep_' + code, '1'); } catch (e) { /* */ } if (!seen) { CURG = 'avant'; TAB = 'th'; window._CAT = 'guide'; } }
     stopStream = A.connect({ e: code, role: 'host', onSnap(s) { SNAP = s; if (s.ev.theme !== EVD.theme) { EVD.theme = s.ev.theme; } A.themeEv(s.ev); paint(); }, onFatal() { A.store.set('tok', null); location.reload(); } });
     drawFrame();
   }
@@ -149,7 +150,7 @@
     const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
     const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
-    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub(ss.find((x) => (x.t + (x.c || '')) === last) || ss[0], g.id); }; tabs.appendChild(b); });
+    GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub((g.id !== 'avant' && ss.find((x) => (x.t + (x.c || '')) === last)) || ss[0], g.id); }; tabs.appendChild(b); });
     app.appendChild(tabs); const sub0 = subsOf(cg);
     if (sub0.length > 1) { const st = el('div', 'tabsh subtabs'); sub0.forEach((x) => { const b = el('button', x.t === TAB && (x.c || '') === (window._CAT || '') ? 'on' : '', x.l); b.onclick = () => { A.store.set('hsub_' + cg.id, x.t + (x.c || '')); goSub(x, cg.id); }; st.appendChild(b); }); app.appendChild(st); }
     BODY = el('div', 'hbody tiles'); app.appendChild(BODY); document.body.classList.add('hostpage');
@@ -188,7 +189,7 @@
   addEventListener('resize', () => fitSoon(true)); setInterval(() => fitSoon(false), 2500);
 
   const ro = () => ME.role !== 'host';
-  window._H = { refreshNav: () => { try { drawFrame(); paint(true); } catch (e) { /* */ } }, H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
+  window._H = { go: (gid, c) => { const g = GROUPS.find((x) => x.id === gid), s = g && subsOf(g).find((x) => !c || x.c === c); if (s) goSub(s, gid); }, refreshNav: () => { try { drawFrame(); paint(true); } catch (e) { /* */ } }, H, el, btn, input, select, check, area, field, modal, copy, uploadImg, filePick, D, get SNAP() { return SNAP; }, get EVD() { return EVD; }, get CODE() { return CODE; }, get ME() { return ME; }, paint: (f) => { lastKey = ''; paint(f); }, ro, byKey };
   window._V = {};
   boot();
 })();

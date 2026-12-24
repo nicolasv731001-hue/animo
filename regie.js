@@ -24,7 +24,7 @@
     const bar = el('div', 'pgbar'), view = el('div', 'pgview'), cols = el('div', 'pgcols'), pn = el('span', 'pgn'), prev = btn('‹', () => go(-1)), next = btn('›', () => go(1)); prev.className = next.className = ''; prev.setAttribute('aria-label', 'Page précédente'); next.setAttribute('aria-label', 'Page suivante');
     const gap = 16; let step = 1, pages = 1; bar.append(prev, pn, next); const chips = [];
     nodes.forEach((n) => { cols.appendChild(n); });
-    if (nodes.length > 1) nodes.forEach((n) => { const t = clean(H.tileTitle(n)); if (!t) return; const c = el('button', null, t.length > 30 ? t.slice(0, 28) + '…' : t); c.title = t; c.onclick = () => { ST.page[key] = pageOf(n); show(); n.animate([{ outline: '4px solid var(--ab)' }, { outline: '4px solid transparent' }], 1200); }; chips.push([c, n]); bar.appendChild(c); });
+    if (nodes.length > 1 && !nodes[0].classList.contains('prow')) nodes.forEach((n) => { const t = clean(H.tileTitle(n)); if (!t) return; const c = el('button', null, t.length > 30 ? t.slice(0, 28) + '…' : t); c.title = t; c.onclick = () => { ST.page[key] = pageOf(n); show(); n.animate([{ outline: '4px solid var(--ab)' }, { outline: '4px solid transparent' }], 1200); }; chips.push([c, n]); bar.appendChild(c); });
     view.appendChild(cols); host.append(bar, view);
     const pageOf = (n) => { const r = n.getClientRects()[0]; return r ? Math.max(0, Math.floor((r.left - cols.getBoundingClientRect().left + 4) / step)) : 0; };
     const go = (d) => { ST.page[key] = Math.max(0, Math.min(pages - 1, (ST.page[key] || 0) + d)); show(); };
@@ -131,7 +131,7 @@
     const h = HS(), L = (h.program || []).filter((p) => p.on !== false), box = el('div', 'card nprog'), i0 = L.findIndex((p) => p.cur), todo = L.filter((p) => !p.done && !p.cur), list = el('div', 'plist');
     const hd = el('div', 'row sb'); hd.append(el('h3', null, 'Programme'), el('span', 'small muted', L.filter((p) => p.done).length + ' / ' + L.length + ' faits')); box.appendChild(hd);
     if (i0 >= 0) list.appendChild(el('div', 'pcur', [el('small', null, 'En cours'), el('div', null, clean(L[i0].title))]));
-    todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); t.type = 'button'; t.title = 'Modifier ce jeu et ses questions'; t.onclick = () => H.editItem(p.id); const ed = btn('✏️', () => H.editItem(p.id), 'ghost sm'); ed.title = 'Modifier ce jeu et ses questions'; ed.setAttribute('aria-label', 'Modifier ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
+    todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); t.type = 'button'; t.title = 'Modifier, remplacer ou supprimer'; t.onclick = () => H.itemMenu(p.id, clean(p.title)); const ed = btn('✏️', () => H.itemMenu(p.id, clean(p.title)), 'ghost sm'); ed.title = t.title; ed.setAttribute('aria-label', 'Modifier, remplacer ou supprimer ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
     if (!todo.length) list.appendChild(el('div', 'muted small', L.length ? 'Plus rien à lancer.' : 'Ajoute des jeux dans Avant › Programme.'));
     box.appendChild(list); const foot = el('div', 'pfoot');
     const more = btn('Tout le programme', () => popup('programme'), 'ghost sm block'); foot.append(btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'sm block'), more); box.appendChild(foot);
@@ -149,7 +149,7 @@
     joueurs: ['Joueurs', () => card(/^👥 Joueurs/)],
     ecran: ['Écran projeté', () => card(/^📺 Écran$|^📱 Écran QR|^🎁 Animations rapides/)],
     libre: ['Lancer un jeu', () => card(/^🎁 Animations rapides|Mini-jeux express|Bataille navale|Pronostics|^🧠|Quiz express/)],
-    programme: ['Tout le programme', () => card(/^📋 Programme$/)],
+    programme: ['Tout le programme', () => (isHost() ? progRows(true) : card(/^📋 Programme$/))],
     valid: ['À valider', () => card(/à valider|Karaoké, demandes|Envois des invités/)],
     pret: ['Prêt pour ce soir', () => [readyCard()]],
     carton: ['Contrôle du loto', () => [lotoCard()]],
@@ -188,11 +188,64 @@
   }
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && ST.pop && !document.querySelector('.modal')) popup(null); });
 
+  /* ---------- Avant › Préparer : la soirée étape par étape ---------- */
+  const PREP = [
+    ['base', 'La soirée', () => !!(HS().x || {}).startAt, () => { const x = HS().x || {}; return H.EVD.name + (x.startAt ? ', à ' + x.startAt : ''); }],
+    ['style', 'Le style', () => true, () => (A.style(S().ev.theme) || {}).name || ''],
+    ['jeux', 'Les jeux et questions', () => (HS().program || []).some((p) => p.on !== false), () => { const n = (HS().program || []).filter((p) => p.on !== false).length; return n ? n + (n > 1 ? ' jeux prévus' : ' jeu prévu') : 'Aucun jeu pour le moment'; }],
+    ['equipes', 'Les équipes', () => true, () => { const n = +((HS().settings || {}).teams) || 0; return n ? n + ' équipes' : 'Chacun pour soi'; }],
+    ['lots', 'Lots et sponsors', () => null, () => 'Facultatif'],
+    ['buvette', 'La buvette', () => null, () => { const n = (((HS().x || {}).bar || {}).items || []).length; return n ? n + ' articles' : 'Facultatif'; }],
+    ['invites', 'Inviter', () => true, () => 'Code ' + H.CODE],
+    ['pret', 'Vérifier et démarrer', () => !readyList().some((x) => x[0] !== 'ok' && x[0] !== 'warn'), () => { const n = readyList().filter((x) => x[0] === 'ko' || x[0] === 'todo').length; return n ? n + (n > 1 ? ' points à voir' : ' point à voir') : 'Tout est prêt'; }]
+  ];
+  const goStep = (k) => { ST.step = k; ST.page.prep = 0; H.paint(true); const x = document.querySelector('.prep .pstep.on'); if (x) x.scrollIntoView({ inline: 'center', block: 'nearest' }); };
+  function pickTpl() {
+    H.modal('Partir d\'une soirée toute faite', async (box, close) => {
+      box.appendChild(el('p', 'small', 'Les jeux du modèle viennent dans ton programme. Tu changes ensuite ce que tu veux.')); let L = []; try { L = await A.api('/api/templates'); } catch (e) { return; } const n = (HS().program || []).length;
+      const g = el('div', 'plusg'); L.forEach((t) => g.appendChild(btn(t.name + ' (' + t.n + ' jeux)', async () => { const rep = n > 0 && confirm('Remplacer tes ' + n + ' jeux actuels ?\n\nOK = les remplacer. Annuler = garder et ajouter à la suite.'); const r = await act('program.tpl', { tpl: t.id, replace: rep }); if (r && r.err) return; await H.freshProg(); close(); H.paint(true); A.toast('Jeux ajoutés'); }, 'ghost'))); box.appendChild(g);
+    });
+  }
+  /* programme en lignes courtes : modifier, monter, descendre, retirer */
+  function progRows(live) {
+    const p = H.EVD.program || [];
+    return p.map((it, i) => {
+      const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? 'Déjà joué' : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer'))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
+      const nm = clean(it.title), up = btn('↑', () => H.moveItem(it.id, -1), 'ghost sm'), dn = btn('↓', () => H.moveItem(it.id, 1), 'ghost sm');
+      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), up, dn); return r;
+    });
+  }
+  function stepNodes(k) {
+    const c = el('div', 'card');
+    if (k === 'base') {
+      const nm = H.input('pr_nm', 'Nom de la soirée', { v: H.EVD.name }), st = H.input('pr_st', '', { type: 'time', v: (HS().x || {}).startAt || '' });
+      c.append(H.field('Nom de la soirée', nm), H.field('Heure de début', st), btn('Enregistrer', async () => { const v = nm.value.trim(); if (v && v !== H.EVD.name) { await A.api('/api/event', { e: H.CODE, patch: { name: v } }); H.EVD.name = v; const h1 = document.querySelector('.hbar h1'); if (h1) h1.textContent = v; } if (st.value !== ((HS().x || {}).startAt || '')) await act('plan.set', { startAt: st.value }); A.toast('Enregistré'); H.paint(true); })); return [c];
+    }
+    if (k === 'style') { c.append(A.stylePicker(S().ev.theme, (id) => act('theme', { id }))); return [c]; }
+    if (k === 'jeux') return progRows();
+    if (k === 'equipes') return card(/^👥 Équipes|Équipes : composition/);
+    if (k === 'lots') return card(/Lots \(|^🎁 Lots|Lots|^🤝 Sponsors|Cartons de loto/);
+    if (k === 'buvette') { const n = (((HS().x || {}).bar || {}).items || []).length; c.append(el('p', null, n ? 'Ta carte contient ' + n + ' articles. Règle les prix, le personnel et les jetons dans la buvette.' : 'Si tu vends à boire ou à manger, crée ta carte et un accès pour chaque vendeur. Sinon, passe cette étape.'), btn('Régler la carte', () => H.go('bar', 'carte')), btn('Créer un vendeur', () => H.go('bar', 'equipe'), 'ghost')); return [c]; }
+    if (k === 'invites') return card(/Liens & QR code/);
+    return [readyCard()];
+  }
+  function prepare(root) {
+    if (!ST.step) ST.step = (HS().program || []).length ? 'base' : 'jeux'; const i = Math.max(0, PREP.findIndex((x) => x[0] === ST.step)), cur = PREP[i], w = el('div', 'prep'), nav = el('div', 'psteps'), main = el('div', 'pmain'), hd = el('div', 'phd'), bd = el('div', 'pbd'), ft = el('div', 'pft');
+    PREP.forEach(([k, l, okf, sub], n) => { const st = okf(), b = el('button', 'pstep' + (n === i ? ' on' : '') + (st ? ' ok' : '')); b.type = 'button'; b.append(el('i', null, st ? '✔' : String(n + 1)), el('span', null, [el('b', null, l), el('small', null, sub())])); b.onclick = () => goStep(k); nav.appendChild(b); });
+    hd.appendChild(el('h2', null, (i + 1) + '. ' + cur[1])); if (cur[0] === 'jeux') hd.append(btn('Ajouter un jeu ou mes questions', () => H.addGame()), btn('Partir d\'une soirée toute faite', pickTpl, 'ghost'));
+    const nodes = stepNodes(cur[0]); if (!nodes.length) bd.appendChild(el('div', 'card pvide', cur[0] === 'jeux' ? 'Ton programme est vide. Ajoute ton premier jeu, ou pars d\'une soirée toute faite.' : 'Rien à régler ici.'));
+    else pager(bd, nodes, 'prep', cur[0] === 'jeux' ? 5000 : cur[0] === 'equipes' || cur[0] === 'lots' ? 400 : 5000);
+    if (i) ft.appendChild(btn('Étape précédente', () => goStep(PREP[i - 1][0]), 'ghost')); ft.appendChild(el('span', 'grow'));
+    if (i < PREP.length - 1) ft.appendChild(btn('Étape suivante : ' + PREP[i + 1][1].toLowerCase(), () => goStep(PREP[i + 1][0]))); else ft.appendChild(btn(HS().status === 'live' ? 'Aller à la soirée' : 'Démarrer la soirée', async () => { if (HS().status !== 'live') await act('status', { s: 'live' }); H.go('pendant', 'now'); }));
+    main.append(hd, bd, ft); w.append(nav, main); root.textContent = ''; root.appendChild(w);
+  }
+
   /* appelé par tileGrid (host10) : renvoie true quand la régie « un écran » s'occupe de l'affichage */
   window._ONE = (root, tiles, tab, open) => {
-    const one = !open && !free(); document.body.classList.toggle('one', one); deco(); if (!one) return false;
+    const one = tab === 'thguide' || (!open && !free()); document.body.classList.toggle('one', one); deco(); if (!one) return false;
     freeRO(); tiles = tiles.filter((t) => !(t.node.tagName === 'BUTTON' && /Disposition par défaut/.test(t.node.textContent)));
     if (tab === 'thnow') { now(root, tiles); return true; }
+    if (tab === 'thguide') { ST.pop = null; prepare(root); return true; }
     if (tab === 'thprog') { const f = (t) => (/Programme de la soirée/.test(t.key) ? 0 : 1); tiles.sort((a, b) => f(a) - f(b)); } /* le programme d'abord */
     ST.pop = null; const w = el('div', 'pgs'); root.textContent = ''; root.appendChild(w); pager(w, tiles.map((t) => t.node), tab, 400); return true;
   };

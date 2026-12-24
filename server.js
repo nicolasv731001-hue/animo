@@ -467,6 +467,7 @@ function hostAction(ev, a, d, sess) {
     case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
+    case 'program.tpl': { const t = XT.fromTemplate(String(d.tpl || ''), ev.name); if (!t) return { err: 'Modèle introuvable' }; const add = sanitizeProgram(t.program); ev.program = d.replace ? add : ev.program.concat(add).slice(0, 200); break; }
     case 'loto.check': return LOTO.check(ev, cur && cur.key === 'loto' ? cur.st : null, d);
     case 'loto.cards': return LOTO.paperSet(ev, d.from, d.to);
     case 'loto.paper': if (!cur || cur.key !== 'loto') return { err: 'Aucun loto en cours' }; { const r = LOTO.paperWin(ev, cur.st, d); if (r.err) return r; break; }
