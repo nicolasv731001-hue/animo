@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const v8 = require('v8');
 const C = require('./catalog');
 const L = require('./lib');
 const E1 = require('./engines');
@@ -41,7 +42,7 @@ const ANIM = Object.fromEntries(C.ANIMS.map((a) => [a.key, a]));
 
 // ---------- Base de données ----------
 let DB = { accounts: {}, sessions: {}, events: {}, media: {} };
-try { DB = Object.assign(DB, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { /* première fois */ }
+if (fs.existsSync(DB_FILE)) { try { DB = Object.assign(DB, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { const bad = DB_FILE + '.illisible-' + Date.now(); console.error('⚠ data.json illisible, mis de côté : ' + bad); try { fs.renameSync(DB_FILE, bad); } catch (x) { /* */ } } }
 PUSH.init(DB);
 const rid = (n) => crypto.randomBytes(n).toString('hex');
 function hashCode(code, salt) { return crypto.scryptSync(String(code), salt, 32).toString('hex'); }
@@ -56,36 +57,94 @@ if (ENV_HOST) DB.accounts.host = mkAccount(process.env.HOST_LOGIN, process.env.H
 if (process.env.COHOST_LOGIN && process.env.COHOST_CODE) DB.accounts.cohost = mkAccount(process.env.COHOST_LOGIN, process.env.COHOST_CODE);
 
 function blankLive() { return { seq: Date.now() % 1000000000, cur: null, fx: null, msg: null, img: null, snd: null, ticker: { on: false, text: '', to: 'all', speed: 60, color: '#ffffff', bg: '#000000', size: 1 }, auto: false, lobby: 'join', reacts: [], chat: [], seq: 0 }; }
+const RC_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newRC = () => Array.from({ length: 5 }, () => RC_CH[crypto.randomInt(RC_CH.length)]).join(''); /* code de retour secret d'un joueur */
 function hydrate(ev) {
   const old = ev.live || {}; ev.live = Object.assign(blankLive(), { seq: Math.max(old.seq || 0, Date.now() % 1000000000), ticker: old.ticker || blankLive().ticker, auto: false, qrSp: old.qrSp || 'none' }); if (old.curItem && ev.status === 'live' && ev.program.some((x) => x.id === old.curItem.id && !x.done)) ev.live.crashed = old.curItem;
+  const back = ev.status === 'live' ? unpackLive(old.game) : null; ev.live.lobby = old.lobby || ev.live.lobby;
+  if (ev.status === 'live' && old.auto) { ev.live.auto = true; if (!back) ev.live.autoNextAt = now() + 5000; }
   Object.keys(ev.players || {}).forEach((id) => { if (ev.players[id].bot) delete ev.players[id]; });
-  ev.duels = {}; ev.invites = {}; ev.clients = new Set(); ev._dirty = true;
-  allPlayers(ev).forEach((p) => { p.conn = 0; p.seen = 0; });
+  ev.duels = {}; ev.invites = {}; ev.clients = new Set(); ev._dirty = true; if (back) { ev.live.cur = back.cur; ev.duels = back.duels || {}; ev.live.crashed = null; }
+  allPlayers(ev).forEach((p) => { p.conn = 0; p.seen = 0; if (!p.rc) p.rc = newRC(); });
   ev._emit = (type, payload) => { const msg = 'event: ' + type + '\ndata: ' + JSON.stringify(payload) + '\n\n'; ev.clients.forEach((c) => { try { c.res.write(msg); } catch (e) { /* ignore */ } }); };
   return ev;
 }
 Object.values(DB.events).forEach(hydrate);
 
 let saveT = null;
-function persistable() {
-  return JSON.stringify(DB, (k, v) => {
+/* Partie en cours : enregistrée entière (questions, réponses, chrono, duels) pour que TOUS les jeux reprennent après un redémarrage */
+function packLive(ev) { const l = ev.live; if (!l || !l.cur) return undefined; const main = {}; Object.entries(ev.duels || {}).forEach(([k, d]) => { if (d.main) main[k] = d; }); try { return { at: Date.now(), d: v8.serialize({ cur: l.cur, duels: main }).toString('base64') }; } catch (e) { return undefined; } }
+function shiftTimes(o, dt, ref, seen) { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (o instanceof Set || o instanceof Map) return; for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number') { if (Math.abs(v - ref) < 864e5) o[k] = v + dt; } else shiftTimes(v, dt, ref, seen); } }
+function unpackLive(p) { if (!p || !p.d || Date.now() - p.at > 6 * 3600e3) return null; try { const x = v8.deserialize(Buffer.from(p.d, 'base64')); if (!x.cur || !ENG[x.cur.mode]) return null; shiftTimes(x, Date.now() - p.at, p.at, new Set()); return x; } catch (e) { console.error('reprise', e.message); return null; } }
+/* « live », « duels » et « invites » ne sont filtrés qu'à la racine d'une soirée : un match « live: false » ou un réglage « duels: false » doit rester tel quel */
+function evReplacer(withGame) {
+  return function (k, v) {
     if (k[0] === '_' || k === 'clients') return undefined;
-    if (k === 'live') return { ticker: v.ticker, lobby: v.lobby, qrSp: v.qrSp, curItem: v.cur ? { id: v.cur.itemId, title: v.cur.title, emoji: v.cur.emoji } : (v.crashed || null) };
-    if (k === 'duels' || k === 'invites') return {};
+    if (this && this.players && this.program) {
+      if (k === 'live') return v && { ticker: v.ticker, lobby: v.lobby, qrSp: v.qrSp, auto: withGame ? !!v.auto : undefined, game: withGame ? packLive(this) : undefined, curItem: v.cur ? { id: v.cur.itemId, title: v.cur.title, emoji: v.cur.emoji } : (v.crashed || null) };
+      if (k === 'duels' || k === 'invites') return {};
+    }
     return v;
-  });
+  };
 }
+function persistable() { return JSON.stringify(DB, evReplacer(true)); }
 function doSave() { try { const tmp = DB_FILE + '.tmp'; fs.writeFileSync(tmp, persistable()); fs.renameSync(tmp, DB_FILE); backupSoon(); } catch (e) { console.error('save', e.message); } }
-function saveLater() { if (saveT) return; saveT = setTimeout(() => { saveT = null; doSave(); }, 2500); }
+function saveLater() { if (saveT) return; saveT = setTimeout(() => { saveT = null; doSave(); }, 800); }
 
 // ---------- Sauvegarde GitHub facultative ----------
 const GH = { tok: process.env.GH_TOKEN, repo: process.env.GH_REPO, branch: process.env.GH_BRANCH || 'main', file: process.env.GH_FILE || 'backup/animo-data.json' };
-let lastBackup = '', bkT = null;
-function ghFetch(m, body) { return fetch('https://api.github.com/repos/' + GH.repo + '/contents/' + GH.file + (m === 'GET' ? '?ref=' + GH.branch : ''), { method: m, headers: { Authorization: 'Bearer ' + GH.tok, 'User-Agent': 'animo', Accept: 'application/vnd.github+json' }, body: body && JSON.stringify(body) }); }
-function backupSoon() { if (!GH.tok || !GH.repo || bkT) return; bkT = setTimeout(async () => { bkT = null; try { const data = persistable(); if (data === lastBackup) return; const g = await ghFetch('GET'); const sha = g.ok ? (await g.json()).sha : undefined; const r = await ghFetch('PUT', { message: 'sauvegarde Animo', content: Buffer.from(data).toString('base64'), branch: GH.branch, sha }); if (r.ok) lastBackup = data; else console.error('backup', r.status); } catch (e) { console.error('backup', e.message); } }, 120000); }
+/* Règles de sûreté :
+   - un fichier de plus de 1 Mo est lu en « brut » (sinon GitHub renvoie un contenu vide) ;
+   - si la restauration échoue, on n'écrit JAMAIS par-dessus la sauvegarde existante : on écrit dans un fichier « -secours » ;
+   - une sauvegarde sans soirée ne remplace pas une sauvegarde pleine sans en garder une copie « -precedente » ;
+   - une copie par jour de la semaine est conservée. */
+let lastBackup = '', bkT = null, bkBusy = null;
+const BK = { at: 0, err: '', locked: '', bytes: 0 };
+const ghName = (sfx) => (sfx ? GH.file.replace(/(\.json)?$/, '-' + sfx + '.json') : GH.file);
+function ghFetch(m, body, file, accept) { return fetch('https://api.github.com/repos/' + GH.repo + '/contents/' + (file || GH.file) + (m === 'GET' ? '?ref=' + encodeURIComponent(GH.branch) : ''), { method: m, headers: { Authorization: 'Bearer ' + GH.tok, 'User-Agent': 'animo', Accept: accept || 'application/vnd.github+json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30000) }); }
+/* { missing } | { sha, text } ; lève une erreur si GitHub répond mal */
+async function ghRead(file) {
+  const g = await ghFetch('GET', null, file, 'application/vnd.github.object+json'); if (g.status === 404) return { missing: true }; if (!g.ok) throw new Error('GitHub ' + g.status);
+  const j = await g.json(); let text = j.content && j.encoding === 'base64' ? Buffer.from(j.content, 'base64').toString('utf8') : '';
+  if (!text && j.size !== 0) { const r = await ghFetch('GET', null, file, 'application/vnd.github.raw+json'); if (!r.ok) throw new Error('GitHub ' + r.status); text = await r.text(); }
+  return { sha: j.sha, text };
+}
+async function ghWrite(file, text, sha, msg) { const r = await ghFetch('PUT', { message: msg || 'sauvegarde Animo', content: Buffer.from(text).toString('base64'), branch: GH.branch, sha }, file); if (!r.ok) throw new Error('GitHub ' + r.status); }
+async function ghCopy(sfx, text) { const o = await ghRead(ghName(sfx)); await ghWrite(ghName(sfx), text, o.sha, 'copie de sécurité Animo (' + sfx + ')'); }
+const nbEvents = (t) => { try { return Object.keys(JSON.parse(t).events || {}).length; } catch (e) { return -1; } };
+let bkDay = '';
+async function backupNow() {
+  if (!GH.tok || !GH.repo) return; if (bkBusy) { await bkBusy.catch(() => {}); }
+  bkBusy = (async () => {
+    const data = persistable(); if (data === lastBackup) return;
+    if (BK.locked) { const o = await ghRead(ghName('secours')); await ghWrite(ghName('secours'), data, o.sha, 'sauvegarde de secours Animo'); }
+    else {
+      const o = await ghRead(GH.file);
+      if (o.text) {
+        const day = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][new Date().getDay()];
+        if (nbEvents(o.text) > 0 && !Object.keys(DB.events).length) await ghCopy('precedente', o.text);
+        else if (bkDay !== day) await ghCopy(day, o.text);
+        bkDay = day;
+      }
+      await ghWrite(GH.file, data, o.sha);
+    }
+    lastBackup = data; BK.at = Date.now(); BK.err = ''; BK.bytes = Buffer.byteLength(data);
+  })();
+  try { await bkBusy; } catch (e) { BK.err = e.message; console.error('backup', e.message); } finally { bkBusy = null; }
+}
+const anyLive = () => Object.values(DB.events).some((e) => e.status === 'live');
+function backupSoon() { if (!GH.tok || !GH.repo || bkT) return; bkT = setTimeout(async () => { bkT = null; await backupNow(); if (BK.err) backupSoon(); }, anyLive() ? 45000 : 120000); if (bkT.unref) bkT.unref(); }
 async function restoreBackup() {
   if (!GH.tok || !GH.repo || fs.existsSync(DB_FILE)) return;
-  try { const g = await ghFetch('GET'); if (!g.ok) return; const j = await g.json(); const data = JSON.parse(Buffer.from(j.content, 'base64').toString('utf8')); DB = Object.assign(DB, data); if (ENV_HOST) DB.accounts.host = mkAccount(process.env.HOST_LOGIN, process.env.HOST_CODE); Object.values(DB.events).forEach(hydrate); console.log('Données restaurées depuis GitHub'); } catch (e) { console.error('restore', e.message); }
+  for (let k = 0; k < 4; k++) {
+    try {
+      const o = await ghRead(GH.file); if (o.missing) return; const data = JSON.parse(o.text);
+      if (!data || typeof data.events !== 'object') throw new Error('fichier illisible');
+      DB = Object.assign(DB, data); if (ENV_HOST) DB.accounts.host = mkAccount(process.env.HOST_LOGIN, process.env.HOST_CODE); Object.values(DB.events).forEach(hydrate); BK.at = Date.now(); BK.err = ''; console.log('Données restaurées depuis GitHub (' + Object.keys(DB.events).length + ' soirée(s))'); return;
+    } catch (e) { BK.err = e.message; console.error('restore', e.message); await new Promise((r) => setTimeout(r, 1500 * (k + 1))); }
+  }
+  BK.locked = 'La sauvegarde GitHub existe mais n\'a pas pu être relue (' + BK.err + '). Elle n\'est pas modifiée : les nouvelles données vont dans ' + ghName('secours') + '. Redémarre le service pour réessayer.';
+  console.error('⚠ ' + BK.locked);
 }
 
 X2.init({ rid });
@@ -100,7 +159,7 @@ function newCode() { let c; do { c = Array.from({ length: 5 }, () => CODE_CH[rnd
 const byCode = (c) => { c = String(c || '').toUpperCase(); return Object.values(DB.events).find((e) => e.code === c || (e.oldCodes || []).includes(c)); };
 const DEF_SETTINGS = { teams: 0, reactions: true, messages: false, photos: true, duels: true, duelPts: 5, invite: false, fx: true, joinOpen: true, gbMod: true, msgMod: true, wallAuto: false };
 function newEvent(name, theme) {
-  const ev = { id: rid(5), code: newCode(), name: String(name || 'Ma soirée').slice(0, 60), theme: theme || 'disco', created: now(), status: 'prep', settings: Object.assign({}, DEF_SETTINGS), program: [], sponsors: [], players: {}, photos: [], gallery: [], log: [], teamPts: {}, preds: [], survey: null, nextTicket: 1, live: blankLive() };
+  const ev = { id: rid(5), code: newCode(), name: String(name || 'Ma soirée').slice(0, 60), theme: C.THEMES.some((t) => t.id === theme) ? theme : 'kermesse', created: now(), status: 'prep', settings: Object.assign({}, DEF_SETTINGS), program: [], sponsors: [], players: {}, photos: [], gallery: [], log: [], teamPts: {}, preds: [], survey: null, nextTicket: 1, live: blankLive() };
   { const dl = (DB.layouts || []).find((x) => x.id === DB.defaultLayout); if (dl) ev.layout = JSON.parse(JSON.stringify(dl.layout)); }
   DB.events[ev.id] = hydrate(ev); saveLater(); return ev;
 }
@@ -237,7 +296,7 @@ function snapFor(ev, cl) {
     const eng = ENG[cur.mode]; s.curInfo = { since: cur.startedAt, itemId: cur.itemId, key: cur.key, title: cur.title, emoji: cur.emoji, mode: cur.mode, phase: cur.st.phase };
     const inv = needInv(ev, cur) && role === 'player' && cur.optin[pid] !== true;
     if (inv) s.view = cur.optin[pid] === false ? [{ t: 'big', text: '👀' }, { t: 'title', text: 'Tu regardes ce jeu' }, { t: 'note', text: 'Tu pourras rejoindre le prochain !' }, { t: 'btns', send: 'optin', items: [{ id: 'y', label: '✋ Finalement je joue', d: { ok: true } }] }] : [{ t: 'big', text: cur.emoji }, { t: 'title', text: cur.title }, { t: 'text', text: (GAME[cur.key] || ANIM[cur.key] || {}).desc || '' }, { t: 'btns', title: 'Tu participes ?', send: 'optin', items: [{ id: 'y', label: '✅ Oui, je joue !', d: { ok: true } }, { id: 'n', label: 'Non merci', cls: 'ghost', d: { ok: false } }] }];
-    else { try { s.view = eng.view(ev, cur.st, role === 'host' ? 'screen' : role, pid); } catch (e) { console.error('view', cur.mode, e.stack); s.view = [{ t: 'wait', text: 'Erreur d\'affichage' }]; } }
+    else { try { s.view = eng.view(ev, cur.st, role === 'host' ? 'screen' : role, role === 'player' ? pid : ''); /* jamais null : null === null affichait le mot secret sur l'écran projeté */ } catch (e) { console.error('view', cur.mode, e.stack); s.view = [{ t: 'wait', text: 'Erreur d\'affichage' }]; } }
   } else if (role === 'player') s.view = lobbyBlocks(ev, role, pid);
   if (role === 'screen' || role === 'host') {
     s.extra = SP.extra(ev, role, null);
@@ -254,7 +313,7 @@ function snapFor(ev, cl) {
     const p = ev.players[pid], rk = ranking(ev).findIndex((x) => x.id === pid);
     s.reactSecs = ev.settings.reactSecs || 5; s.reacts = live.reacts.filter((r) => now0 - r.t < ((r.secs || s.reactSecs) + 1) * 1000);
     s.souv = ev.status === 'ended' && p && p.souv ? '/souvenir.html?e=' + ev.code + '&s=' + p.souv : null; s.recap = XT.recap(ev, pid); s.lb = ranking(ev).slice(0, 15).map((x, i) => ({ id: x.id, rank: i + 1, name: x.name, av: x.av, val: (x.score || 0) + ' pts' }));
-    s.me = p ? { id: p.id, name: p.name, av: p.av, score: p.score || 0, rank: rk + 1, of: allPlayers(ev).length, team: p.team, n: p.n, photo: p.photo } : null;
+    s.me = p ? { id: p.id, name: p.name, av: p.av, score: p.score || 0, rank: rk + 1, of: allPlayers(ev).length, team: p.team, n: p.n, rc: p.rc, photo: p.photo } : null;
     s.duelBlocks = ev.settings.duels !== false ? D.cornerBlocks(ev, pid) : null;
     s.duelBadge = Object.values(ev.invites).filter((i) => i.to === pid).length;
     s.predBlocks = ev.preds.length ? ev.preds.flatMap((pr) => E2.predBlocks(ev, pr, pid, 'player')) : null;
@@ -266,14 +325,14 @@ function snapFor(ev, cl) {
     const eng = cur && ENG[cur.mode];
     s.host = {
       code: ev.code, status: ev.status, lobby: live.lobby, crashed: live.crashed || null, qrSp: live.qrSp || 'none', auto: live.auto, ticker: live.ticker, teamTotals: teamCount(ev) ? teamTotals(ev) : [], settings: ev.settings,
-      controls: cur ? eng.controls(ev, cur.st) : [], live: cur ? curLive(ev, cur) : null, online: allPlayers(ev).filter(L.isOnline).length, info: cur && eng.info ? eng.info(ev, cur.st) : null,
+      controls: cur ? eng.controls(ev, cur.st) : [], live: cur ? curLive(ev, cur) : null, online: allPlayers(ev).filter(L.isOnline).length, screens: [...ev.clients].filter((c) => c.role === 'screen' && !c.pv).length, bk: { at: BK.at, err: BK.err, locked: BK.locked }, info: cur && eng.info ? eng.info(ev, cur.st) : null,
       kicked: Object.values(ev.players).filter((p) => p.kicked && !p.forgot).map((p) => ({ id: p.id, name: p.name, av: p.av })),
-      players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, sex: p.sex || '', band: p.band || '', minor: !!p.minor })).sort((a, b) => b.score - a.score),
+      players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, rc: p.rc, sex: p.sex || '', band: p.band || '', minor: !!p.minor, bot: !!p.bot })).sort((a, b) => b.score - a.score),
       program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, emoji: (x.cfg && x.cfg.emoji) || '', title: x.title, alertMin: x.cfg && x.cfg.alertMin != null ? +x.cfg.alertMin : undefined, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
       goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), forecast: (() => { const f = X2.forecast(ev); if (f) f.adj = X2.adjustments(ev, mkItem).map((a) => ({ key: a.key, text: a.text })); return f; })(), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
     };
     try { const st0 = cur && cur.st; let f = []; if (st0) { if (st0.pair) f = st0.pair.slice(); else if (st0.duel && st0.duel.p) f = st0.duel.p.slice(); else if (st0.drawer) f = [st0.drawer]; else if (st0.turn) f = [st0.turn]; } s.host.focus = f.filter((id) => ev.players[id]).slice(0, 3); } catch (e) { s.host.focus = []; }
-    try { s.host.pview = cur ? ENG[cur.mode].view(ev, cur.st, 'player', null) : lobbyBlocks(ev, 'player', null); } catch (e) { s.host.pview = [{ t: 'wait', text: '…' }]; }
+    try { s.host.pview = cur ? ENG[cur.mode].view(ev, cur.st, 'player', '') : lobbyBlocks(ev, 'player', null); } catch (e) { s.host.pview = [{ t: 'wait', text: '…' }]; }
   }
   return s;
 }
@@ -347,18 +406,27 @@ setTimeout(purgeOld, 20000).unref(); setInterval(purgeOld, 6 * 3600e3).unref();
 let LAG = 0; { let last = Date.now(); setInterval(() => { const n = Date.now(); LAG = Math.max(0, n - last - 500); last = n; }, 500).unref(); }
 // ---------- HTTP utilitaires ----------
 const ESC = require('./escape');
-const STATIC = { 'pause.html': 'text/html', 'souvenir.html': 'text/html', 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'legal.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'vdj-bridge.js': 'text/javascript', 'host12.js': 'text/javascript', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
+const STATIC = { 'pause.html': 'text/html', 'souvenir.html': 'text/html', 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'legal.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'jsqr.js': 'text/javascript', 'regie.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'vdj-bridge.js': 'text/javascript', 'host12.js': 'text/javascript', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const MIME_OK = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'audio/mpeg': 1, 'audio/ogg': 1, 'audio/wav': 1, 'audio/mp4': 1, 'audio/webm': 1, 'audio/aac': 1, 'audio/x-m4a': 1, 'audio/x-wav': 1 };
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); }
 function readBody(req, limit) {
   return new Promise((resolve, reject) => { const chunks = []; let n = 0; req.on('data', (c) => { n += c.length; if (n > limit) { reject(new Error('too big')); req.destroy(); } else chunks.push(c); }); req.on('end', () => resolve(Buffer.concat(chunks))); req.on('error', reject); });
 }
 async function readJSON(req) { const b = await readBody(req, 2.5e6); try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { return {}; } }
-function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && DB.sessions[tok]; return s ? Object.assign({ token: tok }, s) : null; }
-const COHOST_OK = new Set(['mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
+const SESS_MAX = 30 * 864e5; /* déconnexion après 30 jours sans activité */
+setInterval(() => { const lim = now() - SESS_MAX; let n = 0; Object.keys(DB.sessions).forEach((k) => { if ((DB.sessions[k].t || 0) < lim) { delete DB.sessions[k]; n++; } }); if (n) saveLater(); }, 3600e3).unref();
+function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && Object.prototype.hasOwnProperty.call(DB.sessions, tok) ? DB.sessions[tok] : null; if (s && now() - (s.t || 0) > SESS_MAX) { delete DB.sessions[tok]; return null; } if (s && now() - (s.t || 0) > 3600e3) { s.t = now(); saveLater(); } return s ? Object.assign({ token: tok }, s) : null; }
+/* on ne demande que l'utile : l'âge si la buvette est ouverte (un accès vendeur créé) et vend de l'alcool, le sexe pour des équipes filles / garçons (ou tout, si l'animateur le veut) */
+function askOf(ev) { const s = ev.settings || {}; if (s.askProfile === false) return { age: false, sex: false }; const w = ev.wallet || {}, alc = !s.kids && w.on !== false && (w.staff || []).length > 0 && ((ev.bar && ev.bar.items) || []).some((i) => i.noMinor); return { age: !!s.askAll || alc, sex: !!s.askAll || (s.teamMode === 'gender' && +s.teams > 0) }; }
+const COHOST_OK = new Set(['loto.check', 'mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
 const fails = {};
 function throttle(ip) { const f = fails[ip]; return f && f.n >= 6 && f.until > now(); }
 function failed(ip) { const f = fails[ip] = fails[ip] || { n: 0, until: 0 }; f.n++; f.until = now() + 60000; }
+/* limiteur générique : au plus max essais par fenêtre ; ne dépend pas seulement de l'adresse IP, qu'un tricheur peut falsifier */
+const rl = new Map(); function limited(key, max, ms) { const t = now(); let r = rl.get(key); if (!r || r.end < t) { r = { n: 0, end: t + ms }; rl.set(key, r); } return ++r.n > max; }
+const over = (key, max) => { const r = rl.get(key); return !!r && r.end > now() && r.n >= max; };
+setInterval(() => { const t = now(); rl.forEach((r, k) => { if (r.end < t) rl.delete(k); }); Object.keys(fails).forEach((k) => { if (fails[k].until < t) delete fails[k]; }); }, 60000).unref();
+const isImg = (b) => b.length > 11 && ((b[0] === 0xff && b[1] === 0xd8) || b.readUInt32BE(0) === 0x89504e47 || b.toString('latin1', 0, 4) === 'GIF8' || (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'));
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 
 function playerAuth(ev, pid, token) { const p = ev && ev.players[pid]; return p && !p.kicked && p.token === token ? p : null; }
@@ -399,6 +467,9 @@ function hostAction(ev, a, d, sess) {
     case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
+    case 'loto.check': return LOTO.check(ev, cur && cur.key === 'loto' ? cur.st : null, d);
+    case 'loto.cards': return LOTO.paperSet(ev, d.from, d.to);
+    case 'loto.paper': if (!cur || cur.key !== 'loto') return { err: 'Aucun loto en cours' }; { const r = LOTO.paperWin(ev, cur.st, d); if (r.err) return r; break; }
     case 'g': if (!cur) return { err: 'Aucun jeu en cours' }; if (d.a === 'close') endCur(ev, true); else ENG[cur.mode].host(ev, cur.st, d.a, d.d); break;
     case 'next': { const it = nextItem(ev); if (!it) return { err: 'Plus de jeu dans le programme' }; startCur(ev, it); break; }
     case 'score': { const p = ev.players[d.pid]; if (p) L.award(ev, null, d.pid, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break; }
@@ -425,7 +496,7 @@ function hostAction(ev, a, d, sess) {
     case 'emoji': { const e = String(d.e || '').trim().slice(0, 8); if (!e) break; const n = Math.max(1, Math.min(30, +d.n || 1)); for (let i = 0; i < n; i++) live.reacts.push({ id: ++live.seq, e, av: '', t: now(), secs: Math.max(2, Math.min(60, Math.round(+d.secs || 0) || 0)) || undefined }); if (live.reacts.length > 60) live.reacts.splice(0, live.reacts.length - 60); break; }
     case 'theme': if (!C.THEMES.find((t) => t.id === d.id)) return { err: 'Thème inconnu' }; ev.theme = d.id; break;
     case 'settings': {
-      const s = ev.settings, p = d.patch || {}; ['reactions', 'messages', 'photos', 'duels', 'invite', 'fx', 'joinOpen', 'pushAuto', 'regOpen', 'ambient', 'wall', 'wallAuto', 'gbMod', 'gb', 'teamLock', 'teamNaming', 'resBand', 'pubTour', 'msgMod', 'teamBand', 'recapOpen', 'ded', 'askBand', 'kids', 'pcOnly'].forEach((k) => { if (k in p) s[k] = !!p[k]; });
+      const s = ev.settings, p = d.patch || {}; ['reactions', 'messages', 'photos', 'duels', 'invite', 'fx', 'joinOpen', 'pushAuto', 'regOpen', 'ambient', 'wall', 'wallAuto', 'gbMod', 'gb', 'teamLock', 'teamNaming', 'resBand', 'pubTour', 'msgMod', 'teamBand', 'recapOpen', 'ded', 'askBand', 'kids', 'pcOnly', 'askAll', 'adv'].forEach((k) => { if (k in p) s[k] = !!p[k]; });
       if (p.explain && typeof p.explain === 'object') { const x = p.explain; s.explain = { secs: Math.max(0, Math.min(300, Math.round(+x.secs >= 0 ? +x.secs : 20))), auto: x.auto !== false, practice: Math.max(0, Math.min(3, Math.round(+x.practice || 0))) }; }
       if ('spMode' in p) s.spMode = p.spMode === 'scroll' ? 'scroll' : 'static';
       if ('spSecs' in p) s.spSecs = Math.max(5, Math.min(300, Math.round(+p.spSecs || 25)));
@@ -485,12 +556,13 @@ function playerAction(ev, p, a, d) {
 /* Les escape games demandent « tu participes ? » aux invités connectés, sauf si l'animateur a décoché « Demander aux joueurs » dans les réglages du jeu */
 const needInv = (ev, cur) => !!(ev.settings.invite || (cur && /^escape-/.test(cur.key || '') && !(cur.st && cur.st.cfg && cur.st.cfg.ask === false)));
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x'), pn = url.pathname, ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  const url = new URL(req.url, 'http://x'), pn = url.pathname, ip = (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   if (pn.startsWith('/escape') || pn.startsWith('/api/escape/')) { try { if (await ESC.handle(req, res, pn, url)) return; } catch (e) { console.error('escape', e); try { res.writeHead(500); res.end('Erreur'); } catch (_) {} return; } }
   try {
-    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'SAMEORIGIN');
     if (req.method === 'GET' && !pn.startsWith('/api/') && !pn.startsWith('/m/')) {
       const f = pn === '/' ? 'index.html' : pn.slice(1);
+      if (/^font-[a-z0-9-]+\.woff2$/.test(f) && fs.existsSync(path.join(__dirname, f))) { res.writeHead(200, { 'Content-Type': 'font/woff2', 'Cache-Control': 'public, max-age=31536000, immutable' }); return fs.createReadStream(path.join(__dirname, f)).pipe(res); }
       if (STATIC[f]) { res.writeHead(200, { 'Content-Type': STATIC[f] + '; charset=utf-8', 'Cache-Control': 'no-cache' }); return fs.createReadStream(path.join(__dirname, f)).pipe(res); }
       res.writeHead(404); return res.end('Introuvable');
     }
@@ -510,24 +582,27 @@ const server = http.createServer(async (req, res) => {
     }
     if (pn === '/api/login' && req.method === 'POST') {
       if (throttle(ip)) return json(res, 429, { err: 'Trop d\'essais, patiente une minute.' });
-      const b = await readJSON(req); let role = null, login = '', solo = false;
+      const b = await readJSON(req); let role = null, login = '', solo = false; const lk = 'login:' + String(b.login || '').trim().toLowerCase().slice(0, 40);
+      if (over(lk, 15)) return json(res, 429, { err: 'Trop d\'essais sur ce compte, patiente une minute.' });
       if (checkAccount(DB.accounts.host, b.login, b.code)) { role = 'host'; login = DB.accounts.host.login; } else if (checkAccount(DB.accounts.cohost, b.login, b.code)) { role = 'cohost'; login = DB.accounts.cohost.login; } else { const tm = (DB.accounts.team || []).find((a) => checkAccount(a, b.login, b.code)); if (tm) { role = tm.role === 'host' ? 'host' : 'cohost'; login = tm.login; solo = !!tm.solo && role === 'host'; } }
-      if (!role) { failed(ip); return json(res, 401, { err: 'Identifiant ou code incorrect' }); }
+      if (!role) { failed(ip); limited(lk, 15, 60000); return json(res, 401, { err: 'Identifiant ou code incorrect' }); }
       delete fails[ip]; const token = rid(16); DB.sessions[token] = { role, login, t: now(), solo }; saveLater(); return json(res, 200, { token, role, login, solo });
     }
     if (pn === '/api/pub') { const ev = byCode(url.searchParams.get('e')); if (!ev || !ev.settings.pubTour) return json(res, 404, { err: 'Page non disponible' }); const x = SP.extra(ev, 'player', null); return json(res, 200, { name: ev.name, theme: ev.theme, brand: ev.brand || null, blocks: [].concat(x.boards || [], x.tour || [], ...(x.ranks || [])), at: now() }); }
     if (pn === '/api/tix/info') { const ev = byCode(url.searchParams.get('e')); return json(res, ev ? 200 : 404, ev ? { name: ev.name, theme: ev.theme, open: !!(ev.x6 && ev.x6.tix && ev.x6.tix.open), price: (ev.x6 && ev.x6.tix && ev.x6.tix.price) || 0 } : { err: 'Introuvable' }); }
     if (pn === '/api/tix/reg' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Introuvable' }); const r = X6.tixRegister(ev, b.name, b.email); if (r.ok) { dirty(ev); saveLater(); } return json(res, r.ok ? 200 : 400, r); }
-    if (pn === '/api/state') { const ev = byCode(url.searchParams.get('e')); return json(res, ev ? 200 : 404, ev ? { askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, status: ev.status, joinOpen: ev.settings.joinOpen !== false, teams: ev.settings.teams, code: ev.code, regOpen: !!ev.settings.regOpen } : { err: 'Soirée introuvable' }); }
+    if (pn === '/api/state') { const ev = byCode(url.searchParams.get('e')); return json(res, ev ? 200 : 404, ev ? { askAge: askOf(ev).age, askSex: askOf(ev).sex, askBand: !!ev.settings.askBand && ev.settings.teamMode === 'age', name: ev.name, theme: ev.theme, status: ev.status, joinOpen: ev.settings.joinOpen !== false, teams: ev.settings.teams, code: ev.code, regOpen: !!ev.settings.regOpen } : { err: 'Soirée introuvable' }); }
     if (pn === '/api/join' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' });
       if ((ev.oldCodes || []).includes(String(b.e || '').toUpperCase())) return json(res, 403, { err: 'Ce QR code n\'est plus valide. Demande le nouveau à l\'animateur.' });
       if (ev.settings.joinOpen === false || ev.status === 'ended') return json(res, 403, { err: 'Les inscriptions sont closes' });
-      if (ev.settings.askProfile !== false && (!['major', 'minor'].includes(b.age) || !['f', 'm', 'x'].includes(b.sex))) return json(res, 400, { err: 'Indique si tu es une fille / un garçon et si tu es majeur ou mineur' });
+      const ask = askOf(ev), knownAge = ['major', 'minor'].includes(b.age); if ((ask.age && !knownAge) || (ask.sex && !['f', 'm', 'x'].includes(b.sex))) return json(res, 400, { err: ask.age && !knownAge ? 'Indique si tu es majeur ou mineur' : 'Indique si tu es une fille ou un garçon', askAge: ask.age, askSex: ask.sex });
       let name = cleanName(b.name); if (name.length < 2) return json(res, 400, { err: 'Choisis un pseudo (2 lettres minimum)' });
-      { const ex = Object.values(ev.players).find((p) => p.name.toLowerCase() === name.toLowerCase()); if (ex && b.n != null && String(b.n).trim() !== '' && String(ex.n) === String(b.n).trim() && !ex.kicked) { ex.seen = Date.now(); return json(res, 200, { pid: ex.id, token: ex.token, name: ex.name, back: true }); } if (ex) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Si c\'est toi qui reviens, indique ton n° de ticket ci-dessous pour retrouver ta place.', ticket: true }); } const nm = name;
+      { const ex = Object.values(ev.players).find((p) => p.name.toLowerCase() === name.toLowerCase()); const rcode = String(b.n == null ? '' : b.n).trim().toUpperCase(); if (ex && rcode && over('rc:' + ex.id, 8)) return json(res, 429, { err: 'Trop d\'essais. Patiente 5 minutes ou demande ton code à l\'animateur.', ticket: true }); if (ex && rcode && ex.rc !== rcode) limited('rc:' + ex.id, 8, 300000); if (ex && rcode && ex.rc === rcode && !ex.kicked) { ex.seen = Date.now(); return json(res, 200, { pid: ex.id, token: ex.token, name: ex.name, back: true }); } if (ex) return json(res, 409, { err: 'Le pseudo « ' + name + ' » est déjà pris. Si c\'est toi qui reviens, tape ton code de retour ci-dessous (onglet « Moi » de ton ancien écran, ou demande-le à l\'animateur).', ticket: true }); } const nm = name;
+      if (limited('join:' + ev.id, 120, 60000)) return json(res, 429, { err: 'Beaucoup de monde arrive en même temps : réessaie dans quelques secondes.' });
+      if (allPlayers(ev).length >= 400) { /* les inscrits qui n'ont jamais ouvert la partie laissent leur place */ Object.values(ev.players).filter((p) => !p.ok && !p.walkin && !p.score && !(p.conn > 0) && now() - (p.joined || 0) > 60000).forEach((p) => { delete ev.players[p.id]; }); }
       if (allPlayers(ev).length >= 400) return json(res, 403, { err: 'Soirée complète' });
-      const p = { id: rid(3), token: rid(10), souv: rid(8), name: nm, av: okAv(b.av) ? b.av : pick(C.AVATARS), team: ev.settings.teamMode === 'free' ? null : smallestTeam(ev, { sex: b.sex, band: BANDS.includes(b.band) ? b.band : '' }), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor', band: BANDS.includes(b.band) ? b.band : '' }; ev.players[p.id] = p; dirty(ev); saveLater();
+      const p = { id: rid(3), token: rid(10), rc: newRC(), souv: rid(8), name: nm, av: okAv(b.av) ? b.av : pick(C.AVATARS), team: ev.settings.teamMode === 'free' ? null : smallestTeam(ev, { sex: b.sex, band: BANDS.includes(b.band) ? b.band : '' }), score: 0, n: ev.nextTicket++, conn: 0, seen: now(), photo: null, joined: now(), sex: ['f', 'm', 'x'].includes(b.sex) ? b.sex : '', minor: b.age === 'minor', ageU: !knownAge, band: BANDS.includes(b.band) ? b.band : '' }; ev.players[p.id] = p; dirty(ev); saveLater();
       return json(res, 200, { pid: p.id, token: p.token, name: p.name });
     }
     if (pn === '/api/mod/snap') { const ev = byCode(url.searchParams.get('e')), s = ev && X5.modSnap(ev, url.searchParams.get('k')); return json(res, s ? 200 : 403, s || { err: 'Accès invalide' }); }
@@ -553,7 +628,7 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/reg/logo' && req.method === 'POST') {
       const ev = byCode(url.searchParams.get('e')); if (!ev || !ev.settings.regOpen) return json(res, 403, { err: 'Inscriptions closes' });
       const mime = String(req.headers['content-type'] || '').split(';')[0]; if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) return json(res, 415, { err: 'Image requise' });
-      const body = await readBody(req, 4e5), id = rid(6); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev.id, t: now() }; XT.mediaPush(id); saveLater(); return json(res, 200, { id });
+      const body = await readBody(req, 4e5), id = rid(6); if (!isImg(body)) return json(res, 415, { err: 'Image illisible' }); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev.id, t: now() }; XT.mediaPush(id); saveLater(); return json(res, 200, { id });
     }
     if (pn === '/api/push' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e), p = ev && playerAuth(ev, b.pid, b.token); if (!p) return json(res, 403, { err: 'Session invalide' });
@@ -565,14 +640,15 @@ const server = http.createServer(async (req, res) => {
     if (pn === '/api/rejoin' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e), p = ev && playerAuth(ev, b.pid, b.token); return json(res, p ? 200 : 404, p ? { ok: true, name: p.name } : { err: 'Session perdue' }); }
     if (pn === '/api/act' && req.method === 'POST') {
       const b = await readJSON(req), ev = byCode(b.e), p = ev && playerAuth(ev, b.pid, b.token); if (!p) return json(res, 403, { err: 'Session invalide' });
-      const pr = playerAction(ev, p, String(b.a || ''), b.d); return json(res, 200, pr && (pr.err || pr.msg) ? { ok: !pr.err, err: pr.err, msg: pr.msg } : { ok: true });
+      const cid = String(b.cid || '').slice(0, 40), done = p._cid || (p._cid = new Map()); if (cid && done.has(cid)) return json(res, 200, done.get(cid)); /* renvoi après coupure : déjà fait */
+      const pr = playerAction(ev, p, String(b.a || ''), b.d), out = pr && (pr.err || pr.msg) ? { ok: !pr.err, err: pr.err, msg: pr.msg } : { ok: true }; if (cid) { done.set(cid, out); if (done.size > 60) done.delete(done.keys().next().value); } if (b.a !== 'react') saveLater(); return json(res, 200, out);
     }
     if (pn === '/api/media' && req.method === 'POST') {
       const kind = String(url.searchParams.get('kind') || 'photo'), ev = byCode(url.searchParams.get('e')), sess = session(req, url);
       const p = ev && playerAuth(ev, url.searchParams.get('pid'), url.searchParams.get('t')); const host = sess && (sess.role === 'host' || sess.role === 'cohost') && (!sess.only || (ev && ev.code === sess.only)) && !(sess.solo && ev && ev.owner !== sess.login);
       if (!p && !host) return json(res, 403, { err: 'Non autorisé' });
       const mime = String(req.headers['content-type'] || '').split(';')[0]; if (!MIME_OK[mime]) return json(res, 415, { err: 'Format non accepté (JPG, PNG, WebP, GIF, MP3, OGG, WAV, M4A)' });
-      const body = await readBody(req, host ? 12e6 : 1.2e6), id = rid(6); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev ? ev.id : null, t: now(), k: kind, by: p ? p.name : 'Animateur', nogh: !!(ev && ev.settings.pcOnly) }; XT.mediaPush(id);
+      const body = await readBody(req, host ? 12e6 : 1.2e6), id = rid(6); if (mime.startsWith('image/') && !isImg(body)) return json(res, 415, { err: 'Image illisible' }); if (p && !mime.startsWith('image/')) return json(res, 415, { err: 'Image requise' }); fs.writeFileSync(path.join(MEDIA_DIR, id), body); DB.media[id] = { mime, size: body.length, e: ev ? ev.id : null, t: now(), k: kind, by: p ? p.name : 'Animateur', nogh: !!(ev && ev.settings.pcOnly) }; XT.mediaPush(id);
       if (p) {
         if (!mime.startsWith('image/')) return json(res, 415, { err: 'Image requise' });
         if (kind === 'avatar') p.photo = id;
@@ -614,11 +690,11 @@ const server = http.createServer(async (req, res) => {
       const ev = byCode(url.searchParams.get('e')), role = url.searchParams.get('role'); if (!ev) { res.writeHead(404); return res.end(); }
       let pid = null, perm = null;
       if (role === 'host') { const s = session(req, url); if (!s || (s.only && s.only !== ev.code) || (s.solo && ev.owner !== s.login)) { res.writeHead(403); return res.end(); } perm = s.role; }
-      else if (role === 'player') { const p = playerAuth(ev, url.searchParams.get('pid'), url.searchParams.get('t')); if (!p) { res.writeHead(403); return res.end(); } pid = p.id; p.conn++; p.seen = now(); }
+      else if (role === 'player') { const p = playerAuth(ev, url.searchParams.get('pid'), url.searchParams.get('t')); if (!p) { res.writeHead(403); return res.end(); } pid = p.id; p.conn++; p.ok = 1; p.seen = now(); }
       else if (role !== 'screen') { res.writeHead(400); return res.end(); }
       if (ev.status === 'ended' && role !== 'host') { res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' }); res.write('event: bye\ndata: {}\n\n'); return res.end(); }
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
-      res.write('retry: 2000\n\n'); const cl = { res, role, pid, perm, last: '' }; ev.clients.add(cl);
+      res.write('retry: 2000\n\n'); const cl = { res, role, pid, perm, last: '', pv: url.searchParams.get('pv') === '1' }; ev.clients.add(cl);
       res.write('event: ping\ndata: ' + now() + '\n\n'); dirty(ev);
       const cur = ev.live.cur; if (cur && cur.st.cid) res.write('event: strokes\ndata: ' + JSON.stringify({ id: cur.st.cid, strokes: cur.st.strokes }) + '\n\n');
       req.on('close', () => { ev.clients.delete(cl); if (pid && ev.players[pid]) { ev.players[pid].conn = Math.max(0, ev.players[pid].conn - 1); ev.players[pid].seen = now(); } dirty(ev); });
@@ -667,7 +743,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, 200, Object.values(DB.events).filter(mine).sort((x, y) => y.created - x.created).slice(0, 40).map((e) => { const st = XT.partyStats(e), top = allPlayers(e).sort((p, q) => (q.score || 0) - (p.score || 0))[0], hs = e.hist || []; return { code: e.code, name: e.name, created: e.created, status: e.status, players: allPlayers(e).length, games: st.games, avgPart: st.avgPart, top: top ? top.name : '', topScore: top ? top.score || 0 : 0, mins: Math.round(hs.reduce((a, x) => a + (x.secs || 0), 0) / 60), rate: ratingOf(e).avg, rateN: ratingOf(e).n, owner: e.owner || '' }; }));
       }
       if (pn === '/api/backup' && req.method === 'GET') {
-        if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const ser = (e) => JSON.parse(JSON.stringify(e, (k, v) => (k[0] === '_' || k === 'clients' ? undefined : k === 'live' ? { ticker: v.ticker, lobby: v.lobby, qrSp: v.qrSp } : (k === 'duels' || k === 'invites') ? {} : v)));
+        if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const ser = (e) => JSON.parse(JSON.stringify(e, evReplacer(false)));
         const all = url.searchParams.get('all') === '1', ev = byCode2(url.searchParams.get('e')); if (!all && !ev) return json(res, 404, { err: 'Introuvable' });
         return json(res, 200, { format: 'animo-backup', v: 1, at: now(), events: all ? Object.values(DB.events).filter(mine).map(ser) : [ser(ev)] });
       }
@@ -699,14 +775,14 @@ const server = http.createServer(async (req, res) => {
       }
       if (pn === '/api/support' && req.method === 'GET') { if (!isMain) return json(res, 403, { err: 'Seul l\'animateur principal voit les demandes' }); return json(res, 200, { list: DB.support || [], contact: process.env.SUPPORT_EMAIL || '' }); }
       if (pn === '/api/support/resolve' && req.method === 'POST') { if (!isMain) return json(res, 403, { err: 'Non autorisé' }); const b = await readJSON(req), r = (DB.support || []).find((x) => x.id === b.id); if (r) { r.status = r.status === 'done' ? 'new' : 'done'; doSave(); } return json(res, 200, { ok: true }); }
-      if (pn === '/api/storage') return json(res, 200, XT.storage());
+      if (pn === '/api/storage') { const s = XT.storage(); s.backup = { at: BK.at, err: BK.err, locked: BK.locked, bytes: BK.bytes }; if (BK.locked) s.warn = BK.locked; else if (s.gh && BK.err) s.warn = 'La dernière sauvegarde GitHub a échoué (' + BK.err + '). Vérifie GH_TOKEN et GH_REPO dans Render.'; return json(res, 200, s); }
       if (pn === '/api/np' && req.method === 'POST') { const b = await readJSON(req), ev = byCode2(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' }); const t = String(b.title || '').replace(/[<>]/g, '').slice(0, 90), a = String(b.artist || '').replace(/[<>]/g, '').slice(0, 70); const N = ev.np || (ev.np = { show: true }); if (b.show !== undefined) N.show = !!b.show; if (t !== N.title || a !== N.artist) { N.title = t; N.artist = a; N.at = Date.now(); X4.npPlayed(ev, t, a); } else N.at = Date.now(); ev._dirty = true; saveLater(); return json(res, 200, { ok: true }); }
       if (pn === '/api/hostpush' && req.method === 'POST') { const b = await readJSON(req), ev = byCode2(b.e); if (!ev || !PUSH.validSub(b.sub)) return json(res, 400, { err: 'Abonnement invalide' }); X6.addHostPush(ev, b.sub); saveLater(); return json(res, 200, { ok: true }); }
       if (pn === '/api/templates') return json(res, 200, X4.tplList().concat(XT.templates()));
       if (pn === '/api/events' && req.method === 'GET') return json(res, 200, Object.values(DB.events).sort((a, b) => b.created - a.created).filter((e) => (!sess.only || e.code === sess.only) && mine(e)).map((e) => ({ id: e.id, code: e.code, name: e.name, theme: e.theme, status: e.status, players: allPlayers(e).length, items: e.program.length, created: e.created, date: e.settings.date || '', drinks: ((e.bar && e.bar.sales) || []).reduce((a, s) => a + s.qty, 0) })));
       if (pn === '/api/zip' && req.method === 'GET') { if (sess.role !== 'host' && sess.role !== 'cohost') return json(res, 403, { err: 'Animateur uniquement' }); const ev = byCode2(url.searchParams.get('e')); if (!ev) return json(res, 404, { err: 'Introuvable' }); const what = ['booth', 'wall'].includes(url.searchParams.get('what')) ? url.searchParams.get('what') : 'all', files = []; X5.photoIds(ev, what).forEach((x) => { const m = DB.media[x.id]; if (!m) return; try { files.push({ name: x.label + '.' + ((m.mime || '').split('/')[1] || 'jpg').replace('jpeg', 'jpg'), data: fs.readFileSync(path.join(MEDIA_DIR, x.id)) }); } catch (e) { /* manquant */ } }); if (!files.length) return json(res, 404, { err: 'Aucune photo' }); const buf = X5.zip(files); res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="photos-' + ev.code + '.zip"', 'Content-Length': buf.length }); return res.end(buf); }
       if (pn === '/api/invite' && req.method === 'POST') { if (sess.role !== 'host') return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req); DB.invites = DB.invites || {}; if (b.a === 'create') { const id = rid(4), token = rid(12); DB.invites[token] = { id, token, e: String(b.e || ''), exp: now() + Math.max(1, Math.min(168, +b.hours || 48)) * 3600000, max: Math.max(1, Math.min(20, +b.max || 1)), uses: 0, t: now() }; saveLater(); return json(res, 200, { token }); } if (b.a === 'revoke') { const iv = Object.values(DB.invites).find((x) => x.id === b.id); if (iv) { delete DB.invites[iv.token]; Object.keys(DB.sessions).forEach((k) => { if (DB.sessions[k].inv === iv.id) delete DB.sessions[k]; }); saveLater(); } return json(res, 200, { ok: true }); } return json(res, 200, { list: Object.values(DB.invites).map((x) => ({ id: x.id, token: x.token, e: x.e, exp: x.exp, max: x.max, uses: x.uses, active: Object.values(DB.sessions).filter((s) => s.inv === x.id).map((s) => s.login) })) }); }
-      if (pn === '/api/events' && req.method === 'POST') { if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req); const ev = b.tpl && /^u:/.test(String(b.tpl)) ? (() => { const e2 = newEvent(b.name, b.theme); X4.tplApply(e2, b.tpl); return e2; })() : b.tpl ? (XT.fromTemplate(b.tpl, b.name) || newEvent(b.name, b.theme)) : newEvent(b.name, b.theme); if (b.copyFrom) { const src = byCode2(b.copyFrom); if (src) { ev.program = sanitizeProgram(src.program).map((x) => Object.assign(x, { id: rid(4), done: false })); ev.sponsors = JSON.parse(JSON.stringify(src.sponsors)); ev.theme = src.theme; Object.assign(ev.settings, src.settings); } } if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) ev.settings.date = b.date; ev.owner = sess.login; doSave(); return json(res, 200, { code: ev.code }); }
+      if (pn === '/api/events' && req.method === 'POST') { if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req); const ev = b.tpl && /^u:/.test(String(b.tpl)) ? (() => { const e2 = newEvent(b.name, b.theme); X4.tplApply(e2, b.tpl); return e2; })() : b.tpl ? (XT.fromTemplate(b.tpl, b.name) || newEvent(b.name, b.theme)) : newEvent(b.name, b.theme); if (b.tpl && C.THEMES.some((t) => t.id === b.theme)) ev.theme = b.theme; /* le style choisi à la création l'emporte sur celui du modèle */ if (b.copyFrom) { const src = byCode2(b.copyFrom); if (src) { ev.program = sanitizeProgram(src.program).map((x) => Object.assign(x, { id: rid(4), done: false })); ev.sponsors = JSON.parse(JSON.stringify(src.sponsors)); ev.theme = src.theme; Object.assign(ev.settings, src.settings); } } if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || ''))) ev.settings.date = b.date; ev.owner = sess.login; doSave(); return json(res, 200, { code: ev.code }); }
       if (pn === '/api/souvenir/list') { const ev = byCode2(url.searchParams.get('e')); if (!ev || !isHost) return json(res, 403, { err: 'Animateur uniquement' }); allPlayers(ev).forEach((p) => { if (!p.souv) p.souv = rid(8); }); dirty(ev); saveLater(); return json(res, 200, { list: allPlayers(ev).filter((p) => !p.kicked).map((p) => ({ name: p.name, url: '/souvenir.html?e=' + ev.code + '&s=' + p.souv })) }); }
       if (pn === '/api/event/delete' && req.method === 'POST') { if (!isHost) return json(res, 403, { err: 'Animateur uniquement' }); const b = await readJSON(req), ev = byCode2(b.e); if (ev) { ev.clients.forEach((c) => { try { c.res.end(); } catch (e) { /* */ } }); delete DB.events[ev.id]; doSave(); } return json(res, 200, { ok: true }); }
       if (pn === '/api/event' && req.method === 'GET') { const ev = byCode2(url.searchParams.get('e')); if (!ev) return json(res, 404, { err: 'Introuvable' }); return json(res, 200, { code: ev.code, name: ev.name, theme: ev.theme, status: ev.status, settings: ev.settings, program: ev.program, sponsors: ev.sponsors, prizes: ev.prizes || [], ticker: ev.live.ticker, brand: ev.brand || null, prep: ev.prep || {}, role: sess.role }); }
@@ -737,5 +813,6 @@ if (require.main === module) restoreBackup().then(() => XT.mediaRestore()).catch
   console.log('Animo prêt sur http://localhost:' + PORT);
   if (!DB.accounts.host) console.log('➜ Première utilisation : ouvre /host.html pour créer le compte animateur.');
 }));
-process.on('SIGTERM', () => { doSave(); process.exit(0); });
+let bye = false; const stop = async () => { if (bye) return; bye = true; doSave(); try { await Promise.race([backupNow(), new Promise((r) => setTimeout(r, 22000))]); } catch (e) { /* */ } process.exit(0); };
+if (require.main === module) { process.on('SIGTERM', stop); process.on('SIGINT', stop); }
 module.exports = { purgeOld, DB, ENG, startCur, hostAction, playerAction, newEvent, mkItem, snapFor, hydrate, flush };

@@ -57,7 +57,7 @@
     box.append(tog('resBand', 'Bande « résultats / à suivre » sur l\'écran'), row(btn('🎲 Lancer le tirage au sort animé des poules', async () => { const r = await H('draw.start'); if (r && r.err) A.toast(r.err); }), cur ? btn('Arrêter', () => H('draw.stop'), 'ghost sm') : null), el('div', 'small muted', 'Crée d\'abord un tournoi « Poules puis phase finale » : les équipes apparaissent une à une dans leur poule sur l\'écran.'));
     return box;
   }
-  const specials = () => sect('✨ Écran & ambiance', det('📸 Mur de photos', wallBox()), det('📖 Livre d\'or', gbBox()), det('🚩 Noms et cris des équipes', teamBox()), det('🎯 Missions secrètes', missBox()), det('🎲 Tirage des poules & résultats', drawBox()));
+  const specials = () => sect('✨ Écran & ambiance', det('📸 Mur de photos', wallBox()), det('📖 Livre d\'or', gbBox()), det('🚩 Noms et cris des équipes', teamBox()), ...((HS().settings || {}).adv || (X3().missions || {}).assigned ? [det('🎯 Missions secrètes', missBox())] : []), det('🎲 Tirage des poules & résultats', drawBox()));
 
   /* ---------- Direct : outils compacts ---------- */
   const live0 = V.live;

@@ -7,13 +7,13 @@
   <h1 class="center" id="jt">🎉</h1>
   <div class="center muted" id="jsub"></div>
   <div><label class="f">Ton pseudo</label><input id="jn" maxlength="20" autocomplete="off" placeholder="Ex : Léa"></div>
-  <div><label class="f">Tu es…</label><div class="row" id="jsex" style="display:flex;gap:.4em"></div></div>
-  <div><label class="f">Âge</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
+  <div id="jsexw" class="hidden"><label class="f">Tu es…</label><div class="row" id="jsex" style="display:flex;gap:.4em"></div></div>
+  <div id="jagew" class="hidden"><label class="f">Âge (pour la buvette)</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
   <div id="jbandw" class="hidden"><label class="f">Ta tranche d'âge (pour les équipes)</label><div class="row" id="jband" style="display:flex;gap:.4em;flex-wrap:wrap"></div></div>
-  <div><label class="f">Ton avatar</label><div class="avgrid" id="jav"></div><div class="avgrid" id="jacc" style="margin-top:.3em"></div></div>
-  <div><label class="f">Tu reviens ? Ton n° de ticket (facultatif)</label><input id="jtk" inputmode="numeric" maxlength="4" placeholder="Ex : 12"></div>
   <div class="fb ko hidden" id="jerr"></div>
   <button class="btn block" id="jgo">Rejoindre la soirée</button>
+  <details id="jmore"><summary>Choisir mon avatar</summary><div class="avgrid" id="jav"></div><div class="avgrid" id="jacc" style="margin-top:.3em"></div></details>
+  <details id="jback"><summary>J'étais déjà inscrit</summary><label class="f">Ton code de retour</label><input id="jtk" autocapitalize="characters" autocomplete="off" maxlength="5" placeholder="Ex : K7P2M"></details>
 </div>
 <div class="phone wrap hidden" id="app">
   <div class="top"><span id="av" style="font-size:1.6em"></span><span class="me" id="me"></span><span class="tm2 hidden" id="tm"></span><span class="sc" id="sc"></span></div>
@@ -46,22 +46,26 @@
     es:{'Ton pseudo':'Tu apodo','Ton avatar':'Tu avatar','Rejoindre la soirée':'Unirme a la fiesta','Choisis ton pseudo et ton avatar':'Elige apodo y avatar','Jeu':'Juego','Sport':'Deporte','Duels':'Duelos','Pronos':'Apuestas','Classement':'Clasificación','Moi':'Yo','Portefeuille':'Cartera','Mon avatar':'Mi avatar','Équipe':'Equipo','Mes photos (pour les jeux)':'Mis fotos (para los juegos)','Ajouter':'Añadir','Changer':'Cambiar','Réglages':'Ajustes','Taille du texte':'Tamaño del texto','Contraste élevé':'Alto contraste','Couper les sons':'Silenciar sonidos','Réduire les animations':'Reducir animaciones','Langue des menus':'Idioma de los menús','Notifications':'Notificaciones','Activer les notifications (même téléphone fermé)':'Activar notificaciones (incluso con el móvil cerrado)','Notifications activées ✔ — désactiver':'Notificaciones activadas ✔ — desactivar','Merci d\'être venu !':'¡Gracias por venir!','La soirée est terminée':'La fiesta ha terminado','Ton rang':'Tu puesto','Tes points':'Tus puntos','Tes badges':'Tus insignias','Les photos de la soirée':'Fotos de la noche','Quitter':'Salir','Les inscriptions sont closes.':'Las inscripciones están cerradas.','Choisis un pseudo (2 lettres minimum)':'Elige un apodo (mín. 2 letras)'}};
   Object.assign(DICT.en,{'Chasse au trésor':'Treasure hunt','Questions à l\'animateur':'Questions for the host','Ta table':'Your table','Équipes':'Teams','Menu & allergies':'Menu & allergies','Mes allergies':'My allergies','Valider':'Submit','Envoyer':'Send','Bataille navale':'Battleship','Créer mon équipe':'Create my team','Quitter mon équipe':'Leave my team','Je me présente':'I\'m a candidate','Partager mon récap':'Share my recap','Ta réponse':'Your answer','Ton mot':'Your word','Tape le même mot':'Type the same word'});
   Object.assign(DICT.es,{'Chasse au trésor':'Búsqueda del tesoro','Questions à l\'animateur':'Preguntas al animador','Ta table':'Tu mesa','Équipes':'Equipos','Menu & allergies':'Menú y alergias','Mes allergies':'Mis alergias','Valider':'Validar','Envoyer':'Enviar','Bataille navale':'Hundir la flota','Créer mon équipe':'Crear mi equipo','Quitter mon équipe':'Salir de mi equipo','Je me présente':'Me presento','Partager mon récap':'Compartir mi resumen','Ta réponse':'Tu respuesta','Ton mot':'Tu palabra','Tape le même mot':'Escribe la misma palabra'});
+  Object.assign(DICT.en,{'Tu es…':'You are…','Âge':'Age','Ta tranche d\'âge (pour les équipes)':'Your age group (for the teams)','Tu reviens ? Ton code de retour (facultatif)':'Coming back? Your return code (optional)','Ton code de retour':'Your return code','Il te rend ta place et ton score si tu changes de téléphone. Garde-le pour toi.':'It gives you back your spot and score if you switch phones. Keep it to yourself.'});
+  Object.assign(DICT.es,{'Tu es…':'Eres…','Âge':'Edad','Ta tranche d\'âge (pour les équipes)':'Tu grupo de edad (para los equipos)','Tu reviens ? Ton code de retour (facultatif)':'¿Vuelves? Tu código de regreso (opcional)','Ton code de retour':'Tu código de regreso','Il te rend ta place et ton score si tu changes de téléphone. Garde-le pour toi.':'Te devuelve tu sitio y tus puntos si cambias de móvil. No lo compartas.'});
+  Object.assign(DICT.en,{'Un pseudo et c\'est parti !':'Pick a nickname and go!','Choisir mon avatar':'Choose my avatar','J\'étais déjà inscrit':'I was already in','Âge (pour la buvette)':'Age (for the bar)'});
+  Object.assign(DICT.es,{'Un pseudo et c\'est parti !':'¡Un apodo y listo!','Choisir mon avatar':'Elegir mi avatar','J\'étais déjà inscrit':'Ya estaba inscrito','Âge (pour la buvette)':'Edad (para la barra)'});
   let LANG=LS('lang')||'fr'; if(!DICT[LANG]&&LANG!=='fr')LANG='fr';
   const tr=s=>(DICT[LANG]&&DICT[LANG][s])||s;
   function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('cb',LS('cb')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
-    const m=[['#jt+div+div label.f','Ton pseudo'],['#jav',null]]; const ls=document.querySelectorAll('#join label.f'); if(ls[0])ls[0].textContent=tr('Ton pseudo'); if(ls[1])ls[1].textContent=tr('Ton avatar'); $('#jgo').textContent=tr('Rejoindre la soirée'); }
+    document.querySelectorAll('#join label.f,#join summary').forEach(l=>{ const k=l.dataset.l||(l.dataset.l=l.textContent); l.textContent=tr(k) }); $('#jgo').textContent=tr('Rejoindre la soirée'); }
   let sess=null; try{sess=JSON.parse(A.store.get(K)||'null')}catch(e){}
   if(A.q('pv')){ sess={pid:A.q('pv'),token:A.q('pt'),name:''}; A.store.set=function(){}; document.documentElement.classList.add('pvmode') }
   let av=window.CATALOG.AVATARS[Math.floor(Math.random()*window.CATALOG.AVATARS.length)], tab='game', snap=null, EMO=['👏','❤️','😂','🔥','🎉','😮','👍','🥳'];
   const ctx={role:'player',send:(a,d)=>act(a,d),upload:(kind,blob)=>A.upload(blob,{kind,e:code,pid:sess.pid,t:sess.token})};
-  function act(a,d){ const go=()=>fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,d:d||{}})}); return go().then(r=>{ if(r&&r.status>=500) A.queue(go); return r }).catch(()=>{ if(a!=='react') A.queue(go); A.toast&&A.toast('Connexion instable — ton action sera renvoyée') }) }
+  function act(a,d){ const cid=Math.random().toString(36).slice(2)+Date.now().toString(36); const go=()=>fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,cid,d:d||{}})}); return go().then(r=>{ if(r&&r.status>=500) A.queue(go); return r }).catch(()=>{ if(a!=='react') A.queue(go); A.toast&&A.toast('Connexion instable — ton action sera renvoyée') }) }
   /* ---- inscription ---- */
   let JINFO=null;
   function showJoin(info){
     JINFO=info||JINFO; info=JINFO; if(!$('#jl')){ const lb=el('div','center'); lb.id='jl'; lb.style.cssText='display:flex;gap:.5em;justify-content:center'; [['fr','🇫🇷'],['en','🇬🇧'],['es','🇪🇸']].forEach(([c,f])=>{const b=el('button','btn ghost sm',f);b.type='button';b.onclick=()=>{LANG=c;LS('lang',c);applyPrefs();showJoin()};lb.appendChild(b)}); $('#join').insertBefore(lb,$('#join').firstChild) }
-    applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jband',[['-18','-18'],['18-30','18-30'],['30-45','30-45'],['45-60','45-60'],['60+','60+']],v=>{band=v}); $('#jbandw').classList.toggle('hidden',!(info&&info.askBand)); pickRow('#jage',[['major','🍷 Majeur(e) (18 ans ou +)'],['minor','🧒 Mineur(e)']],v=>{age=v});
+    applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jband',[['-18','-18'],['18-30','18-30'],['30-45','30-45'],['45-60','45-60'],['60+','60+']],v=>{band=v}); $('#jbandw').classList.toggle('hidden',!(info&&info.askBand)); $('#jsexw').classList.toggle('hidden',!(info&&info.askSex)); $('#jagew').classList.toggle('hidden',!(info&&info.askAge)); pickRow('#jage',[['major','🍷 Majeur(e) (18 ans ou +)'],['minor','🧒 Mineur(e)']],v=>{age=v});
     $('#app').classList.add('hidden'); $('#join').classList.remove('hidden');
-    if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Choisis ton pseudo et ton avatar'):tr('Les inscriptions sont closes.')}
+    if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Un pseudo et c\'est parti !'):tr('Les inscriptions sont closes.')}
     let acc=''; const ga=$('#jacc'); if(ga&&!ga.children.length){ ['','🎩','👑','🕶️','🎀','🧢','🎧','🌸','🎓'].forEach(a=>{const b=el('button',a===''?'on':'',a||'∅');b.type='button';b.title=a?'Accessoire':'Sans accessoire';b.onclick=()=>{acc=a;window._acc=a;ga.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};ga.appendChild(b)}) }
     const g=$('#jav'); g.textContent=''; window.CATALOG.AVATARS.forEach(a=>{const b=el('button',a===av?'on':'',a);b.type='button';b.onclick=()=>{av=a;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};g.appendChild(b)});
   }
@@ -69,11 +73,11 @@
   function pickRow(id,opts,set){ const g=$(id); if(g.children.length)return; opts.forEach(([v,l])=>{ const b=el('button','btn ghost',l); b.type='button'; b.style.flex='1'; b.onclick=()=>{ set(v); [...g.children].forEach(x=>x.classList.toggle('ghost',x!==b)) }; g.appendChild(b) }) }
   async function join(){
     const err=$('#jerr'); err.classList.add('hidden'); const name=$('#jn').value.trim();
-    if(!sex||!age){err.textContent='Indique si tu es une fille / un garçon et si tu es majeur(e) ou mineur(e)';err.classList.remove('hidden');return}
     if(name.length<2){err.textContent='Choisis un pseudo (2 lettres minimum)';err.classList.remove('hidden');return}
+    if(JINFO&&((JINFO.askSex&&!sex)||(JINFO.askAge&&!age))){err.textContent=JINFO.askAge&&!age?'Indique si tu es majeur(e) ou mineur(e)':'Indique si tu es une fille ou un garçon';err.classList.remove('hidden');return}
     $('#jgo').disabled=true;
     try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av:(window._acc||'')+av,sex,age,band,n:(document.getElementById('jtk')||{}).value||''})}); const j=await r.json();
-      if(!r.ok){err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}
+      if(!r.ok){if(j.askAge||j.askSex){Object.assign(JINFO,{askAge:j.askAge,askSex:j.askSex});showJoin(JINFO)} if(r.status===409)$('#jback').open=true; err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}
       sess={pid:j.pid,token:j.token,name:j.name}; A.store.set(K,JSON.stringify(sess)); start();
     }catch(e){err.textContent='Connexion impossible, réessaie.';err.classList.remove('hidden')} finally{$('#jgo').disabled=false}
   }
@@ -92,6 +96,7 @@
     const box=$('#t-me'), sig=JSON.stringify([s.me&&s.me.av,s.me&&s.me.photo,s.myPhotos,s.ev.photos,av,s.teamInfo,s.wallet,s.mission,s.canName,s.wallOn,s.gbOn,JSON.stringify(s.x6p,(k,v)=>k==='left'?undefined:v)]); if(box._s===sig)return; box._s=sig; box.textContent='';
     const c=el('div','card mine'); c.appendChild(el('h3',null,'Mon avatar')); const g=el('div','avgrid'); window.CATALOG.AVATARS.forEach(a=>{const b=el('button',s.me&&s.me.av===a?'on':'',a);b.onclick=()=>act('profile',{av:a});g.appendChild(b)}); c.appendChild(g);
     if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
+    if(s.me&&s.me.rc){const r=el('div','small muted','🔑 '+tr('Ton code de retour')+' : ');r.style.marginTop='.7em';r.append(el('b',null,s.me.rc),el('div',null,tr('Il te rend ta place et ton score si tu changes de téléphone. Garde-le pour toi.')));c.appendChild(r)}
     box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe6(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.appendChild(wc)}
     if(s.ev.photos){ const pc=el('div','card mine');pc.style.marginTop='.8em';pc.appendChild(el('h3',null,'Mes photos (pour les jeux)'));
       [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}

@@ -25,5 +25,7 @@ services:
         sync: false
       - key: RETENTION_DAYS      # facultatif : supprime les soirées terminées depuis N jours (RGPD)
         sync: false
+      - key: ESCAPE_PACKS_URL    # facultatif : adresse des fichiers escape-*.pack s'ils sont sortis du projet
+        sync: false
       - key: DATA_DIR
         value: /data

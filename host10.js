@@ -60,7 +60,7 @@
   function matchCard() {
     const M = X6().match, n = nTeams(); if (!M || n < 2) return null; const box = el('div');
     const a = select('m6a', teamOpts(), { v: '0' }), b = select('m6b', teamOpts(), { v: '1' }), g = input('m6g', 'Jeu (facultatif)');
-    const warn = el('div', 'small'); const upd = () => { const x = +a.value, y = +b.value, k = Math.min(x, y) + '-' + Math.max(x, y), minP = Math.min(...M.played), w = []; if (x === y) w.push('Choisis deux équipes différentes'); else { [x, y].forEach((t) => { if (M.played[t] > minP) w.push('⚠ ' + tn(t) + ' a déjà joué ' + M.played[t] + ' fois (minimum : ' + minP + ')'); }); if (M.pair[k]) w.push('🔁 ' + tn(x) + ' contre ' + tn(y) + ' déjà vu ' + M.pair[k] + ' fois'); } warn.textContent = w.length ? w.join('\n') : '✅ Bon choix : équilibré'; warn.style.cssText = 'white-space:pre-line;font-weight:700;color:' + (w.length ? '#f59e0b' : '#22c55e'); };
+    const warn = el('div', 'small'); const upd = () => { const x = +a.value, y = +b.value, k = Math.min(x, y) + '-' + Math.max(x, y), minP = Math.min(...M.played), w = []; if (x === y) w.push('Choisis deux équipes différentes'); else { [x, y].forEach((t) => { if (M.played[t] > minP) w.push('⚠ ' + tn(t) + ' a déjà joué ' + M.played[t] + ' fois (minimum : ' + minP + ')'); }); if (M.pair[k]) w.push('🔁 ' + tn(x) + ' contre ' + tn(y) + ' déjà vu ' + M.pair[k] + ' fois'); } warn.textContent = w.length ? w.join('\n') : '✅ Bon choix : équilibré'; warn.style.cssText = 'white-space:pre-line;font-weight:700;color:' + (w.length ? 'var(--ko)' : 'var(--ok)'); };
     a.addEventListener('change', upd); b.addEventListener('change', upd); upd();
     box.appendChild(row(a, el('b', null, 'VS'), b, g));
     box.appendChild(warn);
@@ -258,7 +258,7 @@
     const ph = (lv && lv.phase) || cur.phase; box.appendChild(el('h2', null, cur.emoji + ' ' + cur.title));
     const sub = [PH[ph] || ph]; if (lv && lv.n) sub.push('Manche ' + Math.max(1, lv.r) + ' / ' + lv.n); box.appendChild(el('div', 'small', sub.join(' · ')));
     if (lv && lv.n) { const p = el('div', 'prog'), f = el('div'); f.style.width = Math.min(100, Math.round(Math.max(0, lv.r - (ph === 'play' || ph === 'intro' ? 1 : 0)) * 100 / lv.n)) + '%'; p.appendChild(f); box.appendChild(p); }
-    if (lv && lv.q) { const qb = el('div', 'card'); qb.style.cssText = 'border-left:4px solid #60a5fa'; qb.appendChild(el('small', 'muted', '❓ Question affichée aux joueurs')); const qt = el('div', null, lv.q); qt.style.cssText = 'font-size:1.25em;font-weight:800;margin:.2em 0'; qb.appendChild(qt); (lv.opts || []).forEach((o, i) => { const od = el('div', 'small', (lv.ci != null ? 'ABCDEFGH'[i] + ' · ' : '• ') + o + (lv.ci === i ? '  ✅' : '')); if (lv.ci === i) od.style.cssText = 'font-weight:800;color:#22c55e'; qb.appendChild(od); }); box.appendChild(qb); }
+    if (lv && lv.q) { const qb = el('div', 'card'); qb.style.cssText = 'border-left:4px solid #60a5fa'; qb.appendChild(el('small', 'muted', '❓ Question affichée aux joueurs')); const qt = el('div', null, lv.q); qt.style.cssText = 'font-size:1.25em;font-weight:800;margin:.2em 0'; qb.appendChild(qt); (lv.opts || []).forEach((o, i) => { const od = el('div', 'small', (lv.ci != null ? 'ABCDEFGH'[i] + ' · ' : '• ') + o + (lv.ci === i ? '  ✅' : '')); if (lv.ci === i) od.style.cssText = 'font-weight:800;color:var(--ok)'; qb.appendChild(od); }); box.appendChild(qb); }
     if (lv && lv.answer) { const a = el('div', 'ans'); a.appendChild(el('small', null, '✅ Bonne réponse (visible seulement par toi)')); a.appendChild(document.createTextNode(lv.answer)); box.appendChild(a); }
     const key = cur.itemId + '|' + (lv ? lv.r : 0), okN = lv && lv.correct ? lv.correct.length : 0;
     if (seenOk[key] == null) seenOk[key] = okN; else if (okN > seenOk[key]) { const nw = lv.correct.slice(seenOk[key]); seenOk[key] = okN; try { A.sound('ding'); } catch (e) { /* */ } A.toast('✅ ' + nw.join(', ') + (nw.length > 1 ? ' ont' : ' a') + ' la bonne réponse !'); }
@@ -354,6 +354,9 @@
   const tileTitle = (k) => (k.querySelector && k.querySelector('h3, h2') ? k.querySelector('h3, h2').textContent.replace(/^[⠀-⣿\s]+/, '').replace(/[▾▴▸]\s*$/, '').replace(/\s*\(\d+\)\s*$/, '').trim() : '');
   /* Mise en page LIBRE : chaque tuile se place où on veut (x et largeur en % de la page, y et hauteur en px). */
   function tileGrid(root, tiles, tab) {
+    window._H.tilesOpen = () => tilesOpen;
+    if (root._tob) { root._tob.disconnect(); root._tob = null; } if (root._ro) { root._ro.disconnect(); root._ro = null; }
+    if (window._ONE && window._ONE(root, tiles, tab, tilesOpen)) { window._H.toggleTiles = () => { window._ONE_FREE(true); tilesOpen = true; window._H.paint(true); }; return; }
     if (root._tob) { root._tob.disconnect(); root._tob = null; }
     const scs = []; { let p = root; while (p) { if (p.scrollTop > 0) scs.push([p, p.scrollTop]); p = p.parentElement; } const se = document.scrollingElement; if (se && se.scrollTop > 0 && !scs.some((x) => x[0] === se)) scs.push([se, se.scrollTop]); }
     const keepScroll = () => { scs.forEach(([p, y]) => { if (Math.abs(p.scrollTop - y) > 2) p.scrollTop = y; }); };
@@ -364,6 +367,7 @@
     window._H.toggleTiles = toggleTiles; window._H.tilesOpen = () => tilesOpen;
     bar.classList.toggle('tlocked', !tilesOpen);
     if (tilesOpen) bar.append(el('span', 'small muted', ' Glisse ⠿ pour placer une tuile, tire le coin ◢ pour la redimensionner (double-clic sur ◢ = taille automatique). Une fois fini, verrouille : plus rien ne bouge.'), btn('↺ Disposition par défaut de cet onglet', () => { saveT(tab, {}); window._H.paint(true); }, 'ghost sm'));
+    if (window._ONE_FREE) bar.append(btn('Revenir à la régie sur un seul écran', () => { tilesOpen = false; window._ONE_FREE(false); window._H.paint(true); }, 'sm'));
     bar.appendChild(warn);
     root.textContent = ''; root.append(bar, cv);
     tiles = tiles.filter((t) => !(t.node.tagName === 'BUTTON' && /Disposition par défaut/.test(t.node.textContent)));
@@ -498,7 +502,9 @@
     return sect('🖥 Mise en page de l\'écran projeté (QR code, bandeaux, horloge…)', box);
   }
   const live0 = V.live, liveRaw = (root) => { live0(root); if (!isHost()) return; [tempoCard(), alertsCard()].concat((window._liveCards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); }; (window._Vraw = window._Vraw || {}).live = liveRaw; V.live = (root) => { liveRaw(root); relayout(root); };
-  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), explainCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), navyCard(), voteCard(), qnaCard(), fundCard(), midCard(), huntCard(), tablesCard(), menuCard(), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
+  /* fonctions rares : masquées tant qu'elles ne servent pas (Avant › Réglages › Fonctions avancées) */
+  const rare = (f, used) => (ST().adv || used() ? f() : null);
+  const setup0 = V.setup; V.setup = (root) => { setup0(root); if (!isHost()) return; [backupCard(), explainCard(), kidsCard(), screenLayoutCard(), teamsCard(), npCard(), matchCard(), mgCard(), rare(navyCard, () => !!X6().navy), voteCard(), qnaCard(), rare(fundCard, () => !!(X6().fund && (X6().fund.on || X6().fund.sum))), midCard(), huntCard(), rare(tablesCard, () => !!(X6().tables || []).length), rare(menuCard, () => !!((X6().menu || {}).dishes || []).length), tixCard(), scriptsCard()].concat((window._cards || []).map((f) => f())).forEach((c) => c && root.appendChild(c)); };
   const bar0 = window._V.bar; if (bar0) window._V.bar = (root) => { bar0(root); if (isHost()) { root.appendChild(rewardCard()); (window._barCards || []).forEach((f) => { const c = f(); c && root.appendChild(c); }); } };
   ['jj', 'prog', 'sport', 'bar', 'setup', 'res'].forEach((tab) => { const o = window._V[tab]; if (!o) return; (window._Vraw = window._Vraw || {})[tab] = o; window._V[tab] = (root) => { o(root); if ((tab === 'setup' || tab === 'bar') && window._CAT) catFilter(root, window._CAT, tab); try { gridify(root, tab + ((tab === 'setup' || tab === 'bar') ? (window._CAT || '') : '')); } catch (e) { /* mise en page par défaut */ } }; });
   Object.assign(window._H, { tileGrid, tileTitle, regieCard });

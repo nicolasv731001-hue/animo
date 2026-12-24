@@ -47,9 +47,21 @@
     img.onerror = () => ko(new Error('Image illisible')); img.src = u;
   });
 
+  /* ---------- lecture d'un QR code avec la caméra (Android, iPhone, ordinateur) ---------- */
+  A.scan = async (box, onCode) => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('caméra non accessible');
+    let bd = null; try { if ('BarcodeDetector' in window && (await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) bd = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { bd = null; }
+    if (!bd && !window.jsQR) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/jsqr.js'; s.onload = ok; s.onerror = () => ko(new Error('lecteur de QR non chargé')); document.head.appendChild(s); });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), v = el('video'); v.id = 'vid'; v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.srcObject = stream; box.appendChild(v);
+    let end = false, busy = false; const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    const stop = () => { if (end) return; end = true; clearInterval(timer); stream.getTracks().forEach((t) => t.stop()); v.remove(); };
+    const timer = setInterval(async () => { if (busy || end || !v.videoWidth) return; busy = true; try { let t = ''; if (bd) { const r = await bd.detect(v); t = r.length ? r[0].rawValue : ''; } else { const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight)); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); g.drawImage(v, 0, 0, c.width, c.height); const d = g.getImageData(0, 0, c.width, c.height), r = window.jsQR(d.data, d.width, d.height); t = r ? r.data : ''; } if (t && !end) { stop(); onCode(t); } } catch (e) { /* image suivante */ } busy = false; }, 250);
+    await v.play(); return stop;
+  };
+
   /* ---------- flux temps réel ---------- */
   A.connect = (o) => {
-    const qs = new URLSearchParams({ e: o.e, role: o.role }); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok());
+    const qs = new URLSearchParams({ e: o.e, role: o.role }); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok()); if (/[?&](preview=1|pv=)/.test(location.search)) qs.set('pv', '1');
     let es, dead = 0, stopped = 0, lost = 0;
     const nb = () => { let b = document.getElementById('netbar'); if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); } return b; };
     const netLost = () => { if (stopped) return; lost = 1; const b = nb(); b.className = 'bad'; b.textContent = '📡 Connexion perdue — reconnexion automatique… ne ferme pas la page, ton score est gardé.'; };
@@ -77,19 +89,57 @@
   /* ---------- thèmes ---------- */
   A.themeEv = (ev) => {
     const b = ev && ev.brand; const key = ev ? ev.theme + '|' + (b && b.on ? b.color + b.logo + (b.bg || '') : '') : ''; if (A._tk === key) return; A._tk = key; A._theme = null;
-    if (b && b.on) { A.theme('entreprise'); const r = document.documentElement.style; const hex = b.color || '#0b5ed7'; r.setProperty('--ac', hex); r.setProperty('--ac2', hex); const m = [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))), L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2], on = (1.05) / (L + 0.05) >= (L + 0.05) / 0.05 ? '#ffffff' : '#111111'; ['--on', '--on2', '--on3'].forEach((k) => r.setProperty(k, on)); const d = $('.deco'); if (d) d.textContent = ''; let lg = $('#brandlogo'); if (!lg) { lg = el('img'); lg.id = 'brandlogo'; lg.style.cssText = 'position:fixed;top:.5em;right:.7em;height:3.2em;max-width:30vw;object-fit:contain;z-index:5;background:#fff;border-radius:.4em;padding:.2em'; document.body.appendChild(lg); } lg.style.display = b.logo ? '' : 'none'; if (b.logo) lg.src = '/m/' + b.logo; document.body.style.background = b.bg ? 'linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)), url(/m/' + b.bg + ') center/cover fixed' : ''; }
+    if (b && b.on) { A.theme('entreprise'); const r = document.documentElement.style, hex = /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : '#0b5ed7', cr = C.contrast, dk = (bg) => { let c = hex, k = 0; while (cr(c, bg) < 4.6 && k++ < 24) c = '#' + [1, 3, 5].map((n) => Math.max(0, Math.round(parseInt(c.substr(n, 2), 16) * 0.92)).toString(16).padStart(2, '0')).join(''); return c; }; const on = cr('#ffffff', hex) >= 4.5 ? '#ffffff' : '#111111'; r.setProperty('--ac', hex); r.setProperty('--a', hex); r.setProperty('--b', dk('#EEF2F7')); r.setProperty('--ac2', dk('#EEF2F7')); r.setProperty('--ab', dk('#EFF1F5')); ['--on', '--on2', '--on3'].forEach((k) => r.setProperty(k, on)); const d = $('.deco'); if (d) d.textContent = ''; let lg = $('#brandlogo'); if (!lg) { lg = el('img'); lg.id = 'brandlogo'; lg.style.cssText = 'position:fixed;top:.5em;right:.7em;height:3.2em;max-width:30vw;object-fit:contain;z-index:5;background:#fff;border-radius:.4em;padding:.2em'; document.body.appendChild(lg); } lg.style.display = b.logo ? '' : 'none'; if (b.logo) lg.src = '/m/' + b.logo; document.body.style.background = b.bg ? 'linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)), url(/m/' + b.bg + ') center/cover fixed' : ''; }
     else { const lg = $('#brandlogo'); if (lg) lg.style.display = 'none'; document.body.style.background = ''; A.theme(ev.theme); }
   };
+/* motifs dessinés (24 × 24), un par occasion : posés en fond, très discrets */
+  const MOTIFS = {
+    confetti: '<path d="M3 4h5v2.4H3zM15 3l4 2-1 2-4-2zM5 14l2-4 2 1-2 4zM14 13h5v2.4h-5zM9 20l4-1.6.8 2L9.8 22z"/><circle cx="12" cy="9" r="1.5"/><circle cx="20" cy="20" r="1.5"/>',
+    ballon: '<path d="M12 2c3.9 0 6.5 2.9 6.5 6.6 0 3.6-2.7 7-5.5 7.7l.9 1.7h-3.8l.9-1.7C8.200 15.600 5.500 12.200 5.500 8.600 5.500 4.900 8.100 2 12 2z"/><path d="M12 18c-1.500 1.600 1.500 2.600 0 4.600" fill="none" stroke="C" stroke-width="1.200"/>',
+    etoile: '<path d="M12 2l3 6.600 7.200.700-5.400 4.800 1.600 7L12 17.400 5.600 21.100l1.600-7L1.800 9.300 9 8.600z"/>',
+    coeur: '<path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z"/>',
+    flocon: '<path d="M12 2v20M3.300 7l17.400 10M20.700 7L3.300 17M12 6L9.500 3.800M12 6l2.500-2.200M12 18l-2.500 2.200M12 18l2.500 2.200M6.800 9L3.600 8.900M6.800 9l.5-3.200M17.200 15l3.200.1M17.200 15l-.5 3.200M17.200 9l3.200-.1M17.200 9l-.5-3.200M6.800 15l-3.200.1M6.800 15l.5 3.200" fill="none" stroke="C" stroke-width="1.500" stroke-linecap="round"/>',
+    etincelle: '<path d="M12 1c1 7 4 10 11 11-7 1-10 4-11 11-1-7-4-10-11-11 7-1 10-4 11-11z"/>',
+    bulle: '<g fill="none" stroke="C" stroke-width="1.500"><circle cx="8" cy="16" r="5"/><circle cx="17" cy="8" r="3.500"/><circle cx="18" cy="18" r="1.800"/><circle cx="7" cy="5" r="1.800"/></g>',
+    feuille: '<path d="M4 21C3 10 10 3 21 3c0 11-6 17-14 16l-1.500 2.500zM7 17L16 8" /><path d="M7 17l9-9" stroke="C" stroke-width="1" fill="none"/>',
+    fleur: '<circle cx="12" cy="5.500" r="3.700"/><circle cx="18.200" cy="10" r="3.700"/><circle cx="15.800" cy="17.200" r="3.700"/><circle cx="8.200" cy="17.200" r="3.700"/><circle cx="5.800" cy="10" r="3.700"/>',
+    note: '<path d="M9 4l11-2v13.500a3 3 0 1 1-2-2.800V6.600l-7 1.300v10a3 3 0 1 1-2-2.800z"/>',
+    eclair: '<path d="M14 1L4 14h6l-2 9 11-14h-7z"/>',
+    vague: '<path d="M1 9c3.500-4 7.500-4 11 0s7.500 4 11 0M1 16c3.500-4 7.500-4 11 0s7.500 4 11 0" fill="none" stroke="C" stroke-width="2" stroke-linecap="round"/>',
+    pique: '<path d="M12 2c4 5 9 7.500 9 12a4.500 4.500 0 0 1-8 2.800c.200 2.200 1 3.700 2.500 5.200h-7c1.500-1.500 2.300-3 2.500-5.200A4.500 4.500 0 0 1 3 14c0-4.500 5-7 9-12z"/>',
+    ballonfoot: '<circle cx="12" cy="12" r="10" fill="none" stroke="C" stroke-width="1.600"/><path d="M12 7.500l4.300 3.100-1.600 5h-5.400l-1.600-5z"/><path d="M12 7.500V2.500M16.300 10.600l4.800-1.500M14.700 15.600l3 4M9.300 15.600l-3 4M7.700 10.600L2.900 9.100" stroke="C" stroke-width="1.500"/>',
+    boule: '<circle cx="12" cy="12" r="10" fill="none" stroke="C" stroke-width="1.600"/><circle cx="12" cy="12" r="5.500"/>',
+    losange: '<path d="M12 1l8 11-8 11L4 12z"/>',
+    chauvesouris: '<path d="M12 8l1.500-2.500L15 8c2-3 5-4 8-4-1 2-1 4-.5 6-2-.5-3.500 0-4.500 2-1.500-1-3 0-3.500 2L12 18l-2.500-4c-.5-2-2-3-3.500-2-1-2-2.500-2.500-4.500-2C2 8 2 6 1 4c3 0 6 1 8 4l1.500-2.500z"/>',
+    ancre: '<path d="M12 8v13M7 11h10M3 14c1 5 5 7 9 7s8-2 9-7" fill="none" stroke="C" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="5" r="2.600" fill="none" stroke="C" stroke-width="2"/>',
+    nuage: '<path d="M7 19a5 5 0 0 1-.5-10A6.500 6.500 0 0 1 19 10.200 4.500 4.500 0 0 1 18.500 19z"/>',
+    plume: '<path d="M4 21C6 10 12 4 21 2c0 8-4 14-12 15z"/>'
+  };
+  A.motif = (name, col) => { const m = MOTIFS[name]; if (!m) return 'none'; const P = [[18, 22, 58, -14], [196, 12, 38, 18], [116, 104, 50, 8], [250, 128, 62, -10], [30, 190, 40, 20], [168, 214, 56, -18]], b = m.replace(/"C"/g, '"' + col + '"'); return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="290" fill="' + col + '">' + P.map(([x, y, s, r]) => '<g transform="translate(' + x + ' ' + y + ') rotate(' + r + ') scale(' + (s / 24) + ')">' + b + '</g>').join('') + '</svg>') + '")'; };
+  A.style = (id) => { const L = C.THEMES || []; return L.find((x) => x.id === id) || L[0]; };
+  /* applique un style à la page (ou à un élément, pour les vignettes de choix) */
+  A.applyStyle = (t, node) => { const r = node || document.documentElement; Object.entries(t.v).forEach(([k, v]) => r.style.setProperty('--' + k, v)); r.style.setProperty('--motif', A.motif(t.m, t.v.g2 === t.v.g ? t.v.gl : t.v.gl)); r.dataset.fam = t.fam; r.dataset.lum = t.dark ? 'dark' : 'light'; r.dataset.pan = C.contrast(t.p, '#FFFFFF') > 7 ? 'dark' : 'light'; };
   A.theme = (id) => {
-    const t = (C.THEMES || []).find((x) => x.id === id) || (C.THEMES || [])[0]; if (!t) return;
-    if (A._theme === t.id) return; A._theme = t.id;
-    const r = document.documentElement.style; r.removeProperty('--hfont'); Object.entries(t.v).forEach(([k, v]) => r.setProperty('--' + k, v));
-    const hx = (s) => { const m = /#([0-9a-f]{6})/i.exec(s || ''); return m ? m[1] : '808080'; }, lu = (h) => { const q = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; }, crr = (a, b) => (Math.max(lu(a), lu(b)) + 0.05) / (Math.min(lu(a), lu(b)) + 0.05);
-    const pickOn = (list) => (Math.min(...list.map((h) => crr('ffffff', h))) >= Math.min(...list.map((h) => crr('000000', h))) ? '#ffffff' : '#111111'); const A1 = hx(t.v.ac), A2 = hx(t.v.ac2);
-    r.setProperty('--on', pickOn([A1])); r.setProperty('--on2', pickOn([A1, A2])); r.setProperty('--on3', pickOn([A2]));
-    const m = /#[0-9a-f]{6}/i.exec(t.v.bg); r.setProperty('--bgs', m ? m[0] : t.dark ? '#111' : '#eee'); r.colorScheme = t.dark ? 'dark' : 'light';
-    let d = $('.deco'); if (!d) { d = el('div', 'deco'); document.body.prepend(d); } d.textContent = '';
-    for (let i = 0; i < 14; i++) { const s = el('span', null, t.deco[i % t.deco.length]); s.style.left = (i * 7.3 + Math.random() * 5) % 100 + '%'; s.style.animationDuration = 18 + Math.random() * 22 + 's'; s.style.animationDelay = -Math.random() * 30 + 's'; s.style.fontSize = 1.8 + Math.random() * 2.4 + 'rem'; d.appendChild(s); }
+    const t = A.style(id); if (!t || A._theme === t.id) return; A._theme = t.id; A.applyStyle(t); try { A.store.set('th', t.id); } catch (e) { /* */ } document.documentElement.style.colorScheme = document.documentElement.dataset.pan;
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = t.g; const d = $('.deco'); if (d) d.textContent = ''; else document.body.prepend(el('div', 'deco'));
+  };
+
+  /* avant de connaître la soirée : dernier style vu sur cet appareil, sinon Kermesse */
+  A.themeFirst = () => { if (!A._theme && document.querySelector('link[href="common.css"]')) A.theme(A.store.get('th') || 'kermesse'); };
+  if (document.body) A.themeFirst(); else document.addEventListener('DOMContentLoaded', () => A.themeFirst());
+  /* vignettes de choix du style, rangées par occasion ; onPick(id) */
+  A.stylePicker = (cur, onPick) => {
+    const w = el('div', 'stpick'), tabs = el('div', 'sttabs'), g = el('div', 'stgrid'); let id = cur, cat = (A._stcur === cur && A._stcat) || (C.THEMES.find((t) => t.id === cur) || C.THEMES[0]).cat; A._stcur = cur; A._stcat = cat; /* l'onglet ouvert survit aux rafraîchissements */ w.append(tabs, g);
+    const draw = () => {
+      tabs.textContent = ''; g.textContent = '';
+      C.THEME_CATS.forEach(([k, l]) => { const b = el('button', k === cat ? 'on' : '', l); b.type = 'button'; b.onclick = () => { cat = A._stcat = k; draw(); }; tabs.appendChild(b); });
+      C.THEMES.filter((t) => t.cat === cat).forEach((t) => {
+        const b = el('button', 'stv' + (t.id === id ? ' on' : '')), pv = el('div', 'pv'), r = el('div', 'pr'); b.type = 'button'; b.dataset.id = t.id; b.setAttribute('aria-pressed', t.id === id); A.applyStyle(t, pv);
+        [0, 1, 2, 3].forEach((k) => { const i = el('i'); i.style.setProperty('--c', t.v['r' + k]); r.appendChild(i); }); pv.append(el('div', 'pt', t.name.split(/[,(]/)[0]), r); b.append(pv, el('div', 'nm', t.name + (t.id === id ? ' ✔' : '')));
+        b.onclick = () => { id = t.id; draw(); onPick(t.id, t); }; g.appendChild(b);
+      });
+    };
+    w.set = (x) => { const t = C.THEMES.find((y) => y.id === x); if (t) { id = x; cat = t.cat; draw(); } }; w.val = () => id; draw(); return w;
   };
 
   /* ---------- sons ---------- */
@@ -172,7 +222,7 @@
   /* ---------- rendu des blocs ---------- */
   const keepVals = {}, localSt = {};
   let ROOT, CTX;
-  const use = (key, make) => { ROOT._used.add(key); let n = ROOT._p[key]; if (!n) { n = ROOT._p[key] = make(); } return n; };
+  const use = (key, make, upd) => { ROOT._used.add(key); let n = ROOT._p[key]; if (!n) { n = ROOT._p[key] = make(); } if (upd) setTimeout(() => upd(n), 0); return n; };
   const send = (a, d) => CTX.send && CTX.send(a, d || {});
 
   function img(src) { const i = el('img'); i.src = src; i.alt = ''; i.loading = 'lazy'; return i; }
@@ -187,10 +237,10 @@
   };
   const iconEl = (k, cls) => { const s = el('span', 'ico ' + (cls || '')); s.innerHTML = ICONS[k] || ''; return s; };
   const B = {
-    head(b) { const d = el('div', 'head'); d.append(el('span', null, (b.emoji || '') + ' ' + (b.name || '')), el('span', null, b.sub || '')); return d; },
+    head(b) { const d = el('div', 'head'); d.append(el('span', null, b.name || ''), el('span', null, b.sub || '')); return d; },
     big(b) { return el('div', 'big', b.text); },
     lotoboard(b) {
-      const d = el('div', 'lotoboard'), top = el('div', 'lbtop'); const ball = el('div', 'lball' + (b.last ? ' pop' : ''), b.last ? String(b.last) : '🎱'); top.appendChild(ball);
+      const d = el('div', 'lotoboard'), top = el('div', 'lbtop'); const ball = el('div', 'lball' + (b.last ? ' pop' : ''), b.last ? String(b.last) : '?'); top.appendChild(ball);
       const rec = el('div', 'lrec'); (b.balls || []).slice(-8, -1).reverse().forEach((n) => rec.appendChild(el('span', 'lmini', String(n)))); top.appendChild(rec); d.appendChild(top);
       if (b.compact) d.classList.add('cpt'); const g = el('div', 'lgrid'), ds = new Set(b.balls || []); for (let n = 1; n <= 90; n++) g.appendChild(el('span', ds.has(n) ? (n === b.last ? 'on last' : 'on') : '', String(n))); if (!b.compact) d.appendChild(g);
       if (b.voice && b.last && A._lb !== b.seq && 'speechSynthesis' in window) { A._lb = b.seq; try { const u = new SpeechSynthesisUtterance((b.last < 10 ? 'Le ' : 'Le ') + b.last + (b.last > 9 ? ', ' + String(b.last).split('').join(' ') : '')); u.lang = 'fr-FR'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } }
@@ -205,7 +255,7 @@
     prize(b) { const d = el('div', 'prizecard'); if (b.img) { const im = el('img'); im.src = '/m/' + b.img; d.appendChild(im); } const t = el('div', 'pz'); t.append(el('div', 'pzl', b.label || '🎁 Le lot'), el('h2', 'title', b.name)); if (b.donor) t.append(el('div', 'thx', '🙏 Merci à ' + b.donor + ' pour ce lot')); if (b.text) t.append(el('div', 'small', b.text)); d.appendChild(t); return d; },
     title(b) { const d = el('div'); d.append(el('h2', 'title', b.text)); if (b.sub) d.append(el('div', 'sub', b.sub)); return d; },
     text(b) { return el('div', 'text', b.text); },
-    howto(b) { const w = el('div', 'howto'); w.style.cssText = 'margin:.6em auto;max-width:60em;padding:.8em 1em;border-radius:1em;background:rgba(255,255,255,.08);text-align:left;font-size:clamp(1.05rem,3.8vmin,3.4rem);line-height:1.35'; const h = el('div', null, b.title); h.style.cssText = 'font-weight:800;margin-bottom:.35em;text-align:center'; w.appendChild(h); (b.lines || []).forEach((t) => { const d = el('div', null, t); d.style.margin = '.3em 0'; w.appendChild(d); }); return w; },
+    howto(b) { const w = el('div', 'howto');  const h = el('div', null, b.title); h.style.cssText = 'font-weight:800;margin-bottom:.35em;text-align:center'; w.appendChild(h); (b.lines || []).forEach((t) => { const d = el('div', null, t); d.style.margin = '.3em 0'; w.appendChild(d); }); return w; },
     note(b) { return el('div', 'note', b.text); },
     wait(b) { return el('div', 'wait', b.text); },
     q(b) { return el('div', 'q' + (b.big ? ' big' : ''), b.text); },
@@ -219,7 +269,7 @@
     list(b) { const d = el('div', 'list'); if (b.title) d.append(el('h3', null, b.title)); const l = el(b.num ? 'ol' : 'ul'); (b.items || []).forEach((i) => l.appendChild(el('li', null, i))); d.appendChild(l); return d; },
     timer(b) {
       const d = el('div', 'timer' + (b.big ? ' big' : '')), bar = el('i'), t = el('b'); d.append(bar, t);
-      A.tick(d, () => { const left = Math.max(0, b.endsAt - A.now()), tot = Math.max(1, (b.total || 1) * 1000); bar.style.width = Math.min(100, left / tot * 100) + '%'; t.textContent = b.big ? Math.ceil(left / 1000) : A.fmt(left); d.classList.toggle('low', left < 6000 && left > 0); });
+      A.tick(d, () => { const left = Math.max(0, b.endsAt - A.now()), tot = Math.max(1, (b.total || 1) * 1000); bar.style.width = Math.min(100, left / tot * 100) + '%'; t.textContent = b.big && left < 100000 ? Math.ceil(left / 1000) : A.fmt(left); d.classList.toggle('low', left < 6000 && left > 0); });
       return d;
     },
     img(b) {
@@ -235,14 +285,14 @@
       });
     },
     options(b, role) {
-      const d = el('div', 'opts kh n' + Math.min((b.items || []).length, 6)), local = b.key && localSt[b.key], SH = ['▲', '◆', '●', '■', '★', '⬣'];
+      const d = el('div', 'opts kh n' + Math.min((b.items || []).length, 6)), local = b.key && localSt[b.key], SH = document.documentElement.dataset.fam === 's' ? '123456' : 'ABCDEF', LN = Math.max(0, ...(b.items || []).map((x) => String(x.label || '').length)); d.classList.add(LN > 34 ? 'long' : LN > 15 ? 'mid' : 'short');
       const tfm = (b.items || []).length === 2 && (b.items || []).every((x) => /^(vrai|faux|oui|non)$/i.test(String(x.label || '').trim())), tfIdx = (it, ix) => (tfm ? (/^(vrai|oui)$/i.test(String(it.label).trim()) ? 1 : 0) : ix);
       if (tfm) d.classList.add('tf');
       (b.items || []).forEach((it, ix0) => {
         const ix = tfIdx(it, ix0);
-        const o = el('div', 'opt k' + (ix % 6) + (b.pick && b.sel == null ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.state ? ' ' + it.state : '') + (b.sel != null && b.sel !== it.k && !it.state ? ' dim' : ''));
+        const o = el(b.pick ? 'button' : 'div', 'opt k' + (ix % 6) + (b.pick && b.sel == null ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.state ? ' ' + it.state : '') + (b.sel != null && b.sel !== it.k && !it.state ? ' dim' : ''));
         if (b.bars && it.pct != null) { const bar = el('div', 'bar'); bar.style.width = it.pct + '%'; o.appendChild(bar); }
-        o.append(el('span', 'l', SH[ix % 6]), it.av ? el('span', null, it.av) : '', el('span', null, it.label));
+        if (b.pick) o.type = 'button'; o.append(el('span', 'l', tfm ? '' : SH[ix0 % 6]), it.av ? el('span', null, it.av) : '', el('span', 'tx', it.label));
         if (it.count != null) o.appendChild(el('span', 'cnt', it.count + (it.pct != null ? ' · ' + it.pct + '%' : '')));
         if (b.pick && b.sel == null && !b.locked) o.onclick = () => { d.querySelectorAll('.opt').forEach((x) => { x.classList.remove('pick'); x.onclick = null; }); o.classList.add('sel'); send(b.send, Object.assign({ i: it.k }, b.ctx)); };
         d.appendChild(o);
@@ -362,7 +412,16 @@
       A.tick(d, () => { const i = Math.max(-1, Math.floor((A.now() - b.startedAt) / 1000 / (b.secs || 3))); ps.forEach((p, k) => p.classList.toggle('cur', k === i)); const cur = ps[Math.max(0, Math.min(ps.length - 1, i))]; if (cur) inn.style.top = (d.clientHeight / 2 - cur.offsetTop - cur.offsetHeight / 2) + 'px'; }); return d;
     },
     slides(b) { const it = (b.items || [])[0]; if (!it) return null; const d = el('div', 'slides'); if (it.src) d.appendChild(img(it.src)); if (it.title) d.append(el('div', 't', it.title)); if (it.sub) d.append(el('div', 's', it.sub)); return d; },
-    slot(b) { return el('div', 'slot', b.text); },
+    /* tombola : les billets défilent, ralentissent, puis le gagnant s'arrête */
+    slot(b) {
+      if (!b.names) return el('div', 'slot', b.text);
+      return use('slot', () => { const x = el('div', 'slot reel'); x.append(el('span', 'rl', ''), el('b', 'rn', ''), el('span', 'rl', '')); return x; }, (x) => {
+        const N = b.names.length ? b.names.map((n) => n.replace('🎟️ ', 'N° ')) : ['Aucun billet'], sp = b.spin, set = (i, w) => { const m = N.length; x.children[0].textContent = m > 2 ? N[(i + m - 1) % m] : ''; x.children[1].textContent = w || N[i % m]; x.children[2].textContent = m > 2 ? N[(i + 1) % m] : ''; };
+        clearInterval(x._iv); if (!sp) { x.classList.remove('won'); let i = 0; set(0); x._iv = setInterval(() => { if (!x.isConnected) return clearInterval(x._iv); set(++i); }, 1400); return; }
+        const dur = sp.dur > 100 ? sp.dur : (sp.dur || 4) * 1000, step = () => { const p = Math.min(1, Math.max(0, (A.now() - sp.startedAt) / dur)); if (p >= 1) { set(0, sp.win.replace('🎟️ ', 'N° ')); x.classList.add('won'); return clearInterval(x._iv); } x.classList.remove('won'); set(Math.floor((1 - Math.pow(1 - p, 3)) * 60)); };
+        step(); x._iv = setInterval(() => { if (!x.isConnected) return clearInterval(x._iv); step(); }, 60);
+      });
+    },
     wheel(b) {
       return use('wheel', () => {
         const segs = b.segs, n = segs.length, w = el('div', 'wheelbox'), NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '-105 -105 210 210'); const g = document.createElementNS(NS, 'g'); svg.appendChild(g);

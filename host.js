@@ -7,7 +7,7 @@
   const D = {}; // brouillons de formulaires (survivent aux rafraîchissements)
 
   /* ---------- petits constructeurs de formulaire ---------- */
-  const btn = (label, fn, cls) => { const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { A.toast(e.message); } b.disabled = false; }; return b; };
+  const btn = (label, fn, cls) => { if (typeof label === 'string' && /\p{L}{2}/u.test(label)) label = label.replace(/^[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}➕✔✖↺\s]+/u, '') || label; /* un seul code visuel : le texte ; l'icône reste quand elle est seule */ const b = el('button', 'btn ' + (cls || ''), label); b.type = 'button'; b.onclick = async () => { b.disabled = true; try { await fn(b); } catch (e) { A.toast(e.message); } b.disabled = false; }; return b; };
   const field = (label, node) => { const w = el('div'); w.append(el('label', 'f', label), node); return w; };
   function input(key, ph, o) { o = o || {}; const i = el('input'); i.type = o.type || 'text'; i.placeholder = ph || ''; if (o.min != null) i.min = o.min; if (o.max != null) i.max = o.max; if (o.step) i.step = o.step; if (D[key] != null) i.value = D[key]; else if (o.v != null) { i.value = o.v; D[key] = o.v; } i.oninput = () => { D[key] = i.value; o.on && o.on(i.value); }; return i; }
   function select(key, opts, o) { o = o || {}; const s = el('select'); opts.forEach(([v, l]) => { const x = el('option', null, l); x.value = v; s.appendChild(x); }); if (D[key] == null) D[key] = o.v != null ? o.v : opts[0][0]; s.value = D[key]; s.onchange = () => { D[key] = s.value; o.on && o.on(s.value); }; return s; }
@@ -21,13 +21,13 @@
 
   /* ---------- connexion ---------- */
   async function showInvite() {
-    app.textContent = ''; A.theme('disco'); const c = el('div', 'card login'), nm = input('ivn', 'Ton prénom');
+    app.textContent = ''; A.theme('kermesse'); const c = el('div', 'card login'), nm = input('ivn', 'Ton prénom');
     c.append(el('h1', 'center', '🤝 Invitation co-animateur'), el('p', 'muted center', 'Tu as été invité(e) à aider à animer cette soirée.'), nm, btn('Rejoindre', async () => { try { const r = await A.api('/api/invite/accept', { token: A.q('invite'), name: nm.value }); A.store.set('tok', r.token); location.href = '/host.html' + (A.q('e') ? '?e=' + A.q('e') : ''); } catch (e) { /* toast */ } }));
     app.appendChild(c);
   }
   async function showLogin() {
     if (A.q('invite')) return showInvite();
-    app.textContent = ''; A.theme('disco'); let st = {}; try { st = await A.api('/api/setup'); } catch (e) { /* */ }
+    app.textContent = ''; A.theme('kermesse'); let st = {}; try { st = await A.api('/api/setup'); } catch (e) { /* */ }
     const c = el('div', 'card login'); c.append(el('h1', 'center', '🎤 Espace animateur'));
     const l = input('lg', 'Identifiant'), k = input('cd', 'Code', { type: 'password' }), key = st.needsSetup && st.needsKey ? input('sk', 'Clé d\'installation', { type: 'password' }) : null;
     c.append(el('p', 'center muted', st.needsSetup ? 'Première utilisation : crée ton compte animateur.' : 'Connecte-toi avec ton identifiant et ton code.'), field('Identifiant', l), field('Code', k)); if (key) c.append(field('Clé d\'installation (SETUP_KEY)', key));
@@ -47,16 +47,23 @@
 
   /* ---------- liste des soirées ---------- */
   async function showEvents() {
-    if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('disco'); const list = await A.api('/api/events');
-    app.appendChild(bar('🎉 Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), btn('🆘 Aide', help, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : el('span', 'row', [btn('🆘 Aide', help, 'ghost sm')])));
-    if (ME.role === 'host') { const n = el('div', 'card'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)'), th = select('nth', C.THEMES.map((t) => [t.id, t.emoji + ' ' + t.name]));
+    if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('kermesse'); document.body.classList.add('homeh'); const list = await A.api('/api/events');
+    app.appendChild(bar('Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), btn('🆘 Aide', help, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : el('span', 'row', [btn('🆘 Aide', help, 'ghost sm')])));
+    if (ME.role === 'host') { const n = el('div', 'card newev'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)');
       let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
-      const tp = select('ntp', [['', '✨ Soirée vide']].concat(tpls.map((t) => [t.id, t.emoji + ' ' + t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' });
-      const f = el('div', 'row'); nm.style.flex = 1; const dt = input('ndt', 'Date prévue', { type: 'date' }); f.append(nm, tp, th, dt, btn('➕ Créer', async () => { const r = await A.api('/api/events', { name: nm.value || 'Ma soirée', theme: th.value, tpl: tp.value || undefined, date: D.ndt || '' }); location.href = '/host.html?e=' + r.code; })); n.append(el('h3', null, 'Nouvelle soirée'), f); app.appendChild(n); }
+      const tp = select('ntp', [['', 'Soirée vide']].concat(tpls.map((t) => [t.id, t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' }), dt = input('ndt', 'Date prévue', { type: 'date' });
+      /* le style suit l'occasion (modèle ou nom de la soirée) tant que l'animateur n'a pas choisi lui-même */
+      let mine = !!D.nst; const chosen = el('b'), say = () => { chosen.textContent = (C.THEMES.find((t) => t.id === pick.val()) || {}).name; };
+      const pick = A.stylePicker(D.nst || 'kermesse', (id) => { mine = true; D.nst = id; say(); }); say();
+      const GUESS = [[/enfant|kids|\b([3-9]|1[0-2]) ans/i, 'kids'], [/anniv|\bans\b/i, 'anniv'], [/mariage|noces|\bpacs\b/i, 'mariage'], [/baby|bébé|naissance|bapt[eê]me/i, 'bebe'], [/retraite|départ|pot de/i, 'depart'], [/no[eë]l/i, 'noel'], [/réveillon|nouvel an|jour de l.an|31 d/i, 'nouvelan'], [/valentin/i, 'valentin'], [/hallow/i, 'halloween'], [/pâques|paques/i, 'paques'], [/carnaval/i, 'carnaval'], [/14 juillet|bal pop/i, 'tricolore'], [/karaok/i, 'karaoke'], [/loto|bingo/i, 'loto'], [/casino|poker/i, 'casino'], [/foot|match|tournoi|sport|judo/i, 'foot'], [/bière|biere|oktober/i, 'oktober'], [/entreprise|séminaire|seminaire|team/i, 'entreprise'], [/disco/i, 'disco'], [/80/, 'annees80'], [/plage|été|camping/i, 'plage']];
+      const guess = () => { if (mine) return; const t = tpls.find((x) => x.id === tp.value), k = (GUESS.find(([re]) => re.test(nm.value)) || [])[1]; pick.set(k || (t && t.theme) || 'kermesse'); say(); };
+      nm.addEventListener('input', guess); tp.addEventListener('change', guess); guess();
+      const f = el('div', 'nform'); f.append(field('Nom', nm), field('Programme de départ', tp), field('Date', dt)); const st = el('div', 'stcat'); st.append('Style de la soirée : ', chosen);
+      n.append(el('h3', null, 'Nouvelle soirée'), f, st, pick, el('p', 'small muted', 'Le style habille l\'écran projeté, les téléphones et ta régie. Il se change à tout moment dans Avant › Réglages, même pendant la soirée.'), btn('Créer la soirée', async () => { const r = await A.api('/api/events', { name: nm.value || 'Ma soirée', theme: pick.val(), tpl: tp.value || undefined, date: D.ndt || '' }); D.nst = ''; location.href = '/host.html?e=' + r.code; }, 'big1')); app.appendChild(n); }
     const grp = { live: '🔴 En direct', prep: '📅 À venir (en préparation)', ended: '✅ Terminées' }; const g = el('div'); g.style.cssText = 'display:grid;gap:.7em;margin-top:.8em;grid-template-columns:repeat(auto-fill,minmax(18em,1fr))';
     if (list.length > 1) { const sm = el('div', 'card small muted'); sm.textContent = '📊 ' + list.length + ' soirée(s) · ' + list.filter((e) => e.status === 'live').length + ' en direct · ' + list.filter((e) => e.status === 'prep').length + ' à venir · ' + list.filter((e) => e.status === 'ended').length + ' terminée(s) · ' + list.reduce((a, e) => a + e.players, 0) + ' invités au total · ' + list.reduce((a, e) => a + (e.drinks || 0), 0) + ' boissons servies'; app.appendChild(sm); }
     list.sort((a, b) => ['live', 'prep', 'ended'].indexOf(a.status) - ['live', 'prep', 'ended'].indexOf(b.status) || (a.status === 'prep' ? ((a.date || 'z') < (b.date || 'z') ? -1 : 1) : b.created - a.created));
-    let lastSt = ''; list.forEach((e) => { if (e.status !== lastSt) { lastSt = e.status; const h = el('h3', null, grp[e.status] || e.status); h.style.gridColumn = '1/-1'; g.appendChild(h); } const c = el('div', 'card'), th = C.THEMES.find((t) => t.id === e.theme) || {}; c.append(el('h3', null, (th.emoji || '🎉') + ' ' + e.name), el('div', 'muted small', (e.date ? '📅 ' + new Date(e.date).toLocaleDateString('fr-FR') + ' · ' : '') + 'Code ' + e.code + ' · ' + ({ prep: 'en préparation', live: 'en direct', ended: 'terminée' }[e.status] || e.status) + ' · ' + e.players + ' joueurs · ' + e.items + ' jeux'));
+    let lastSt = ''; list.forEach((e) => { if (e.status !== lastSt) { lastSt = e.status; const h = el('h3', null, grp[e.status] || e.status); h.style.gridColumn = '1/-1'; g.appendChild(h); } const th = C.THEMES.find((t) => t.id === e.theme) || C.THEMES[0], c = el('div', 'card evc'); A.applyStyle(th, c.appendChild(el('div', 'evb'))); c.style.setProperty('--ec', th.g); c.append(el('div', 'evs', th.name || ''), el('h3', null, e.name), el('div', 'muted small', (e.date ? '📅 ' + new Date(e.date).toLocaleDateString('fr-FR') + ' · ' : '') + 'Code ' + e.code + ' · ' + ({ prep: 'en préparation', live: 'en direct', ended: 'terminée' }[e.status] || e.status) + ' · ' + e.players + ' joueurs · ' + e.items + ' jeux'));
       const r = el('div', 'row'); r.style.marginTop = '.6em'; r.append(btn('Ouvrir', () => { location.href = '/host.html?e=' + e.code; }));
       if (ME.role === 'host') { r.append(btn('Dupliquer', async () => { const x = await A.api('/api/events', { name: e.name + ' (copie)', copyFrom: e.code }); location.href = '/host.html?e=' + x.code; }, 'ghost sm'), btn('🗑', async () => { if (confirm('Supprimer définitivement « ' + e.name + ' » ?')) { await A.api('/api/event/delete', { e: e.code }); showEvents(); } }, 'danger sm')); }
       c.append(r); g.appendChild(c); });

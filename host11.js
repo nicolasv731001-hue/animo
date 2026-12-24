@@ -293,7 +293,7 @@
 
   /* ----- 👁 Aperçu en direct : l'écran géant + l'écran d'un téléphone (panneau flottant, sans clignotement) ----- */
   const PV = { box: null, ph: null, ifr: null, last: '', code: '', auto: true, sel: [], sig: '' };
-  const pvOpen = () => { try { return A.store.get('hpv') !== '0'; } catch (e) { return false; } };
+  const pvOpen = () => { try { return A.store.get('hpv') === '1'; } catch (e) { return false; } };
   function pvBuild() {
     if (PV.box) return; const b = el('div'); b.id = 'pvbox';
     b.style.cssText = 'position:fixed;right:10px;bottom:10px;z-index:120;background:#0b0f2aee;border:2px solid var(--line,#667);border-radius:1em;padding:.4em;box-shadow:0 8px 30px #0008;backdrop-filter:blur(8px);max-width:96vw';
@@ -345,16 +345,12 @@
 
   /* ----- prévision de la soirée (onglet Programme) ----- */
   function forecastCard() {
-    const f = HS().forecast; if (!f) return null; const box = el('div'), col = f.score >= 80 ? '#22c55e' : f.score >= 62 ? '#eab308' : '#f97316';
-    const top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:1em;flex-wrap:wrap';
-    const big = el('div', null, f.score + ' %'); big.style.cssText = 'font-size:2.4em;font-weight:900;color:' + col; const tx = el('div'); tx.append(el('div', null, f.label), el('div', 'small muted', f.ambiance.label + ' prévue · ' + f.total + ' min de programme')); top.append(big, tx); box.appendChild(top);
-    const bar = el('div'); bar.style.cssText = 'height:10px;border-radius:6px;background:rgba(255,255,255,.12);margin:.6em 0;overflow:hidden'; const fill = el('div'); fill.style.cssText = 'height:100%;width:' + f.score + '%;background:' + col; bar.appendChild(fill); box.appendChild(bar);
-    const cv = el('div'); cv.style.cssText = 'display:flex;align-items:flex-end;gap:3px;height:70px;margin:.5em 0'; f.curve.forEach((c) => { const b = el('div'); b.title = c.emoji + ' ' + c.title + ' · énergie ~' + c.en + ' · ' + c.mins + ' min'; b.style.cssText = 'flex:1;min-width:6px;border-radius:4px 4px 0 0;height:' + Math.max(8, c.en * 0.7) + 'px;background:' + (c.en >= 68 ? '#f97316' : c.en >= 50 ? '#eab308' : '#60a5fa'); cv.appendChild(b); }); box.append(el('div', 'small muted', 'Ambiance prévue au fil de la soirée (bleu = calme, orange = chaud) :'), cv);
-    { const lg = el('div', 'small muted', '🟦 bleu = calme (énergie < 50) · 🟨 jaune = moyen (50 à 67) · 🟧 orange = chaud (68 et plus). Survole une barre pour voir le jeu.'); box.appendChild(lg); }
+    const f = HS().forecast; if (!f) return null; const box = el('div');
+    box.appendChild(el('div', null, f.total + ' min de programme'));
     f.good.forEach((g) => box.appendChild(el('div', 'small', '✅ ' + g))); f.tips.forEach((g) => box.appendChild(el('div', 'small', g)));
     if ((f.adj || []).length) { const ad = el('div', 'card'); ad.append(el('b', null, '🛠 Ajustements proposés'), el('div', 'small muted', 'Un clic applique le changement à ton programme (tu peux annuler avec « Annuler » en haut).')); f.adj.forEach((a) => ad.appendChild(row(el('span', 'small', a.text), btn('✔ Appliquer', async () => { const r = await window._H.H('adjust', { key: a.key }); if (r && r.err) A.toast(r.err); else { A.toast('Appliqué ✔ — ajouté à ton programme'); await reloadProg(); } }, 'ok sm')))); if (f.adj.length > 1) ad.appendChild(row(btn('✔ Tout appliquer (' + f.adj.length + ')', async () => { await window._H.H('adjust', { all: true }); A.toast('Tout appliqué ✔'); await reloadProg(); }, 'ok'))); box.appendChild(ad); }
-    box.appendChild(el('div', 'small muted', 'Estimation automatique d\'après l\'ordre, la variété, les pauses, la durée et le nombre de joueurs. Ce n\'est pas une garantie : à toi de juger.'));
-    return sect('🔮 Prévision de la soirée', box);
+    if (!f.good.length && !f.tips.length && !(f.adj || []).length) box.appendChild(el('div', 'small muted', 'Rien à signaler.'));
+    return sect('💡 Conseils pour ton programme', box);
   }
   window._H.forecastCard = forecastCard;
   const prog9 = V.prog; V.prog = (root) => { prog9(root); if (!isHost()) return; const c = forecastCard(); if (c) root.insertBefore(c, root.firstChild); };

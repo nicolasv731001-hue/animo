@@ -153,7 +153,7 @@ const T = [
       ['anim', 'finale', 'Classement final', 5]] }
 ];
 
-module.exports = { T, list: () => T.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[3], 0), rich: true })),
+module.exports = { T, list: () => T.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, theme: t.theme, n: t.items.length, mins: t.items.reduce((a, i) => a + i[3], 0), rich: true })),
   build(X, id, name) {
     const t = T.find((x) => x.id === id); if (!t) return null; const ev = X.newEvent(name || t.name, t.theme);
     ev.program = t.items.map(([kind, key, title, mins, cfg, rounds]) => { const it = X.mkItem(kind, key); if (!it) return null; it.title = title; it.mins = mins; if (cfg) Object.assign(it.cfg, cfg); if (rounds) it.rounds = JSON.parse(JSON.stringify(rounds)); return it; }).filter(Boolean);

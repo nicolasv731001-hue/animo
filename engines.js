@@ -649,7 +649,7 @@ E.perform = makeRounds({
     return c;
   },
   play(ev, st, rd, role, pid) {
-    const k = st.kind, bl = [], me = pid === st.perf || pid === st.perf2, who = st.perf ? pname(ev, st.perf) : '?';
+    const k = st.kind, bl = [], me = !!pid && (pid === st.perf || pid === st.perf2), who = st.perf ? pname(ev, st.perf) : '?';
     const tm = st.team != null ? C.TEAMS[st.team] : null, teamTxt = tm ? tm.e + ' équipe ' + tm.n : '';
     if (k === 'race') { bl.push({ t: 'big', text: '🏃' }, { t: 'q', text: rd.q }, { t: 'note', text: 'L\'animateur désigne l\'équipe gagnante' }); return bl; }
     if (!st.perf) { bl.push({ t: 'wait', text: 'Aucun joueur connecté pour jouer…' }); return bl; }

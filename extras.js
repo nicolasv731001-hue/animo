@@ -161,7 +161,7 @@ const TPL = [
   { id: 'soiree-jeux', name: 'Grande soirée jeux', emoji: '🎲', theme: 'neon', teams: 3, desc: 'Un mélange de tout : votes, musique, défis et duels.', items: [['game', 'quiz', 10], ['game', 'bluff', 8], ['game', 'blindtest', 10], ['game', 'imposteur', 8], ['game', 'dessine', 10], ['anim', 'break', 15], ['game', 'loup', 15], ['game', 'bombe', 6], ['anim', 'daily', 2], ['anim', 'finale', 5]] }
 ];
 const RICH = require('./soirees');
-function templates() { return RICH.list().concat(TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) }))); }
+function templates() { return RICH.list().concat(TPL.map((t) => ({ id: t.id, name: t.name, emoji: t.emoji, desc: t.desc, theme: t.theme, n: t.items.length, mins: t.items.reduce((a, i) => a + i[2], 0) }))); }
 function fromTemplate(id, name) {
   if (/^rich-/.test(String(id))) return RICH.build(X, id, name);
   const t = TPL.find((x) => x.id === id); if (!t) return null;

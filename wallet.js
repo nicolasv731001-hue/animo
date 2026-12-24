@@ -13,7 +13,7 @@ const CLOSED = 'Portefeuille non créé : il doit être créé par l\'animateur 
 function openW(ev, p, by, staff) { ensure(ev, p); if (p.wOpen !== false) return { ok: true, bal: p.jt, msg: 'Portefeuille déjà créé' }; const w = cfg(ev); p.wOpen = true; const g = w.start || 0; if (g) { p.jt += g; } addLog(ev, p, g, 'Portefeuille créé' + (g ? ' · jetons offerts' : ''), by || '', '', staff || ''); return { ok: true, bal: p.jt, msg: 'Portefeuille créé' + (g ? ' (+' + g + ' jeton(s))' : '') }; }
 function addLog(ev, p, d, why, by, item, staff) { const w = cfg(ev); const id = rs(4); w.log.push({ id, t: now(), pid: p.id, d, why, by: by || '', item: item || '', staff: staff || '' }); if (w.log.length > 4000) w.log.shift(); return id; }
 function credit(ev, p, n, why, by) { ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; n = Math.round(+n || 0); if (!n) return { err: 'Nombre de jetons invalide' }; if (p.jt + n < 0) return { err: 'Solde insuffisant (' + p.jt + ')' }; p.jt += n; addLog(ev, p, n, why || (n > 0 ? 'Crédit' : 'Retrait'), by); return { ok: true, bal: p.jt }; }
-const info = (p) => ({ id: p.id, walkin: !!p.walkin, open: p.wOpen !== false, pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor });
+const info = (p) => ({ id: p.id, walkin: !!p.walkin, open: p.wOpen !== false, pid: p.id, name: p.name, av: p.av, n: p.n, bal: p.jt || 0, wid: p.wid, minor: !!p.minor, ageU: !!p.ageU });
 function newPerson(ev, name, minor, by, staff, bal) {
   const nm = String(name || '').replace(/[<>]/g, '').trim().slice(0, 24); if (nm.length < 2) return { err: 'Indique un prénom (2 lettres minimum)' };
   if (allPlayers(ev).some((x) => x.name.toLowerCase() === nm.toLowerCase())) return { err: 'Le nom « ' + nm + ' » existe déjà : choisis-en un autre (ex. avec une initiale)' };
@@ -51,7 +51,7 @@ function roster(ev) { return allPlayers(ev).filter((p) => !p.kicked).slice(0, 80
 function sync(ev, sf, ops) {
   const w = cfg(ev), seen = w.seen || (w.seen = {}), out = []; w.conflicts = w.conflicts || [];
   (Array.isArray(ops) ? ops : []).slice(0, 300).forEach((o) => { const cid = String(o.cid || ''); if (!cid) return; if (seen[cid]) { out.push({ cid, ok: true, dup: true }); return; }
-    const r = barAct(ev, sf.key, o.a, o.d); seen[cid] = 1; out.push({ cid, ok: !r.err, err: r.err || '', msg: r.msg || '' });
+    const r = barAct(ev, sf.key, o.a, o.d); seen[cid] = r.err ? 1 : { ok: true, bal: r.bal, msg: r.msg || '' }; out.push({ cid, ok: !r.err, err: r.err || '', msg: r.msg || '' });
     if (r.err) { w.conflicts.push({ t: now(), by: sf.name, at: o.at || 0, name: ((ev.players[(o.d || {}).pid] || {}).name) || '?', op: o.a + ' ' + JSON.stringify({ id: (o.d || {}).id, qty: (o.d || {}).qty, n: (o.d || {}).n }), err: r.err }); if (w.conflicts.length > 200) w.conflicts.shift(); } });
   const ks = Object.keys(seen); if (ks.length > 3000) ks.slice(0, ks.length - 3000).forEach((k) => delete seen[k]);
   return { ok: true, results: out };
@@ -70,7 +70,7 @@ function orderAdd(ev, p, d) {
   const w = cfg(ev); if (!w.on) return { err: 'Portefeuille désactivé' }; ensure(ev, p); if (!isOpen(ev, p)) return { err: CLOSED }; if (ev.bar && ev.bar.closed) return { err: '🔒 Le bar est fermé' };
   const mine = ords(ev).filter((o) => o.pid === p.id && ACTIVE.includes(o.state)); if (mine.length >= 3) return { err: '3 commandes en cours maximum' };
   const b = ev.bar || { items: [] }, lines = []; let total = 0;
-  (Array.isArray(d.items) ? d.items : []).slice(0, 10).forEach((x) => { const it = b.items.find((y) => y.id === x.id), qty = Math.max(1, Math.min(10, Math.round(+x.qty || 1))); if (!it) return; if (it.noMinor && (p.minor || ev.settings.kids)) return; if (it.stock != null && it.stock < qty) return; const jt = itemJt(it, ev); lines.push({ id: it.id, name: it.name, emoji: it.emoji || '🍹', qty, jt }); total += jt * qty; });
+  (Array.isArray(d.items) ? d.items : []).slice(0, 10).forEach((x) => { const it = b.items.find((y) => y.id === x.id), qty = Math.max(1, Math.min(10, Math.round(+x.qty || 1))); if (!it) return; if (it.noMinor && (p.minor || p.ageU || ev.settings.kids)) return; if (it.stock != null && it.stock < qty) return; const jt = itemJt(it, ev); lines.push({ id: it.id, name: it.name, emoji: it.emoji || '🍹', qty, jt }); total += jt * qty; });
   if (!lines.length) return { err: 'Aucun article disponible dans ta commande' };
   const reserved = mine.reduce((a, o) => a + o.total, 0); if ((p.jt || 0) - reserved < total) return { err: 'Solde insuffisant : ' + (p.jt || 0) + ' jeton(s)' + (reserved ? ' (dont ' + reserved + ' déjà réservés)' : '') + ', il en faut ' + total };
   ords(ev).push({ id: rs(3), pid: p.id, name: p.name, n: p.n, lines, total, state: 'new', t: now() }); if (ords(ev).length > 400) ords(ev).shift(); return { ok: true, msg: 'Commande envoyée au bar 🍹' };
@@ -87,6 +87,12 @@ function orderState(ev, sf, d) {
   }
   o.state = st; o.by = sf.name; o.at = now(); return { ok: true };
 }
+/* une vente ou une recharge porte un numéro unique (cid) : reçue deux fois, elle n'est comptée qu'une fois */
+function barDo(ev, key, a, d) {
+  const cid = d && String(d.cid || '').slice(0, 60); if (!cid || !auth(ev, key) || !['sell', 'topup'].includes(a)) return barAct(ev, key, a, d);
+  const w = cfg(ev), seen = w.seen || (w.seen = {}); if (seen[cid] && seen[cid].ok) return Object.assign({}, seen[cid], { bal: (ev.players[d.pid] || {}).jt || 0, dup: true });
+  const r = barAct(ev, key, a, d); if (r.ok) { seen[cid] = { ok: true, bal: r.bal, msg: r.msg || '' }; const ks = Object.keys(seen); if (ks.length > 3000) delete seen[ks[0]]; } return r;
+}
 function barAct(ev, key, a, d) {
   const w = cfg(ev), sf = auth(ev, key); if (!sf) return { err: 'Accès invalide ou désactivé' }; d = d || {};
   if (a === 'find') return { ok: true, matches: find(ev, d.q) };
@@ -101,6 +107,7 @@ function barAct(ev, key, a, d) {
   if (a === 'sell') {
     const b = ev.bar || (ev.bar = { items: [], sales: [], vouchers: [] }), it = b.items.find((x) => x.id === d.id); if (!it) return { err: 'Article inconnu' };
     if (it.noMinor && (p.minor || ev.settings.kids)) return { err: '🔞 Interdit aux mineurs : ' + it.name };
+    if (it.noMinor && p.ageU) { if (d.adult !== true) return { err: 'Âge inconnu : vérifie que cette personne est majeure avant de servir ' + it.name + '.', askAge: true }; p.ageU = false; }
     const qty = Math.max(1, Math.min(20, Math.round(+d.qty || 1))), cost = itemJt(it, ev) * qty; if (it.stock != null && it.stock < qty) return { err: it.stock <= 0 ? '❌ ' + it.name + ' : épuisé' : 'Plus que ' + it.stock + ' ' + it.name, stock: it.stock }; if (p.jt < cost) return { err: 'Solde insuffisant : ' + p.jt + ' jeton(s), il en faut ' + cost, bal: p.jt };
     if (it.stock != null) it.stock -= qty; p.jt -= cost; const tx = addLog(ev, p, -cost, qty + ' × ' + it.name, 'buvette', it.id, sf.name); b.sales.push({ id: rs(3), tx, t: now(), item: it.id, name: it.name, price: it.price, qty, pay: 'jetons', pid: p.id, jt: cost, by: sf.name }); if (b.sales.length > 5000) b.sales.shift();
     return { ok: true, bal: p.jt, msg: qty + ' × ' + it.name + ' (−' + cost + ')' };
@@ -145,6 +152,6 @@ function hostData(ev) {
   const sales = (ev.bar && ev.bar.sales) || []; return { on: w.on, start: w.start, manual: !!w.manual, staff: w.staff.map((s) => ({ id: s.id, name: s.name, key: s.key, topup: !!s.topup, create: s.create === undefined ? !!s.topup : !!s.create, manager: !!s.manager, on: s.on !== false, n: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.qty, 0), jt: sales.filter((x) => x.by === s.name && x.pay === 'jetons').reduce((a, x) => a + x.jt, 0) })), closing: closing(ev), conflicts: (w.conflicts || []).slice(-20).reverse(), alerts: stockAlerts(ev), reqs: w.req.filter((r) => r.state === 'pending').map((r) => reqView(ev, r)), spent, given, left: ps.reduce((a, p) => a + (p.jt || 0), 0), players: ps.map(info), log: w.log.slice(-40).reverse().map((x) => ({ t: x.t, name: (ev.players[x.pid] || {}).name || '?', d: x.d, why: x.why })) };
 }
 function playerView(ev, p) {
-  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); const bi = (ev.bar && ev.bar.items) || []; return { open: isOpen(ev, p), bal: p.jt || 0, wid: p.wid, happy: happyPct(ev), barClosed: !!(ev.bar && ev.bar.closed), menu: bi.filter((x) => !(x.noMinor && p.minor)).map((x) => ({ id: x.id, name: x.name, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })), orders: ords(ev).filter((o) => o.pid === p.id).slice(-4).reverse().map((o) => ({ id: o.id, lines: o.lines, total: o.total, state: o.state })), hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
+  const w = cfg(ev); if (!w.on) return null; ensure(ev, p); const bi = (ev.bar && ev.bar.items) || []; return { open: isOpen(ev, p), bal: p.jt || 0, wid: p.wid, happy: happyPct(ev), barClosed: !!(ev.bar && ev.bar.closed), menu: bi.filter((x) => !(x.noMinor && (p.minor || p.ageU))).map((x) => ({ id: x.id, name: x.name, emoji: x.emoji || '🍹', jt: itemJt(x, ev), base: baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })), orders: ords(ev).filter((o) => o.pid === p.id).slice(-4).reverse().map((o) => ({ id: o.id, lines: o.lines, total: o.total, state: o.state })), hist: w.log.filter((x) => x.pid === p.id).slice(-8).reverse().map((x) => ({ t: x.t, d: x.d, why: x.why })) };
 }
-module.exports = { open: openW, ensure, credit, find, barSnap, barAct, host, hostData, playerView, cfg, orderAdd, orderCancel, happyPct, itemJt, baseJt };
+module.exports = { open: openW, ensure, credit, find, barSnap, barAct: barDo, host, hostData, playerView, cfg, orderAdd, orderCancel, happyPct, itemJt, baseJt };

@@ -16,7 +16,7 @@
     ['jeux', /Quiz express|Mini-jeux|Bataille|Qui joue|Objectifs|Script du micro|Rattraper|Pronostics|Explication des jeux|Mode enfants|Pauses? des jeux/],
     ['ecr', /Mise en page|Médiathèque|Ambiance|Écran & ambiance|Photos|Livre d|Photo|Image de fond|Aperçu de l/],
     ['com', /^(💬|🖼 Envoyer|🔊 Envoyer|😀|📜|🔔|📱 Écran QR|🧰 Plus d'outils|⚡|Emojis)/],
-    ['prog', /^📋 Programme de la soirée|Sponsors|Planning|Pauses intelligentes|Lots|Prévision|Ambiance prévue|Tombola/],
+    ['prog', /^📋 Programme de la soirée|Sponsors|Planning|Pauses intelligentes|Lots|Cartons de loto|Conseils pour ton programme|Ambiance prévue|Tombola/],
     ['eq', /Équipes|Chasse|Plan de table|Menu, allerg|Billetterie|Vote du public|Questions des invités|Cagnotte|Compte à rebours|Badges|Envois des invités|Check-in/]
   ];
   const FALLBACK = { live: 'com', jj: 'now', prog: 'prog', setup: 'reg' };
@@ -24,7 +24,7 @@
   const RIGHT = /^(📋 Programme|📺 Écran|🎁 Animations|👥 Joueurs|🧰 Plus d'outils|💬|🖼|🔊|😀|📜|⚙|🔔 Notification|📱)/;
   const flat = (root) => { const out = []; Array.from(root.children).forEach((k) => { if (k.classList && k.classList.contains('livegrid')) Array.from(k.children).forEach((col) => out.push(...Array.from(col.children))); else out.push(k); }); return out; };
   V.th = (root) => {
-    const cat = window._CAT || 'now', seen = {}, tiles = [];
+    const cat = window._CAT || 'now', seen = {}, tiles = []; if (window._ONE_ST) window._ONE_ST.cards = {};
     if (cat === 'now') tiles.push({ key: 'regie', node: H.regieCard(), dw: 8 });
     ['live', 'jj', 'prog', 'setup'].forEach((tab) => {
       const raw = (window._Vraw || {})[tab]; if (!raw) return;
@@ -32,7 +32,7 @@
       const box = document.createElement('div'); try { raw(box); } catch (e) { console.error(e); }
       flat(box).forEach((k, i) => {
         const t = H.tileTitle(k) || ''; if (/^🎮 Contrôles/.test(t) || (!t && tab === 'live') || k.querySelector(':scope > .card > .big')) return; /* les commandes du jeu en cours = la carte « régie » de Soirée */
-        const key = t || (tab + i); if (seen[key]) return; seen[key] = 1;
+        const key = t || (tab + i); if (seen[key]) return; seen[key] = 1; if (window._ONE_ST) window._ONE_ST.cards[key] = k;
         if (themeOf(t, tab) === cat) tiles.push({ key, node: k, dw: RIGHT.test(t) ? 4 : 6 });
       });
     });

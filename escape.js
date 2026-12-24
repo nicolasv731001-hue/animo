@@ -181,9 +181,18 @@ const page = (res, f, type, G) => {
 const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 20000) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); req.on('error', () => ok({})); });
 
-function asset(req, res, G, name) {
+/* Les images et sons sont lus à la demande. Si un paquet n'est pas dans le projet, il est téléchargé une seule fois
+   depuis ESCAPE_PACKS_URL (ex. https://raw.githubusercontent.com/toi/animo-escape/main) la première fois qu'on joue. */
+const PACK_URL = String(process.env.ESCAPE_PACKS_URL || '').replace(/\/+$/, ''), PACK_DIR = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'packs'), dl = {};
+function packFile(f) {
+  const here = path.join(__dirname, f), there = path.join(PACK_DIR, f); if (fs.existsSync(here)) return here; if (fs.existsSync(there)) return there; if (!PACK_URL) return null;
+  if (!dl[f]) dl[f] = (async () => { const r = await fetch(PACK_URL + '/' + f, { signal: AbortSignal.timeout(180000) }); if (!r.ok) throw new Error('HTTP ' + r.status); fs.mkdirSync(PACK_DIR, { recursive: true }); const tmp = there + '.tmp' + process.pid; await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body), fs.createWriteStream(tmp)); fs.renameSync(tmp, there); return there; })().catch((e) => { console.error('Paquet ' + f + ' : ' + e.message); setTimeout(() => { delete dl[f]; }, 15000); return null; });
+  return dl[f];
+}
+const partName = (G, part) => path.basename(part ? G.pack.replace(/\.pack$/, '-' + (part + 1) + '.pack') : G.pack);
+async function asset(req, res, G, name) {
   const ent = (G.assets.files || {})[name]; if (!ent) { res.writeHead(404); return res.end(); }
-  const part = ent[2] || 0; G.fds = G.fds || {}; if (!G.fds[part]) { try { G.fds[part] = fs.openSync(part ? G.pack.replace(/\.pack$/, '-' + (part + 1) + '.pack') : G.pack, 'r'); } catch (e) { res.writeHead(404); return res.end(); } }
+  const part = ent[2] || 0; G.fds = G.fds || {}; if (!G.fds[part]) { const f = await packFile(partName(G, part)); try { if (!G.fds[part]) G.fds[part] = fs.openSync(f, 'r'); } catch (e) { res.writeHead(404); return res.end(); } }
   let [off, len] = ent, start = 0, end = len - 1, code = 200;
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
   if (m && (m[1] || m[2])) { if (m[1]) { start = +m[1]; if (m[2]) end = Math.min(+m[2], len - 1); } else { start = Math.max(0, len - +m[2]); } if (start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + len }); return res.end(); } code = 206; }

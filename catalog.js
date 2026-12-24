@@ -11,36 +11,63 @@
   ];
   const AVATARS = ['😀', '😎', '🥳', '🤩', '😜', '🤠', '👻', '🦄', '🐯', '🦊', '🐼', '🐸', '🐙', '🦁', '🐵', '🐧', '🍕', '🚀', '⚡', '🔥', '🎸', '👑', '🌈', '🍀'];
 
+  /* ---------- Styles de soirée ----------
+     fam : famille de mise en page — k « Kermesse » (tickets), f « Plein feux » (barres), s « Grand soir » (arches)
+     g fond · p panneau · i texte sur panneau · a bouton · b accent sur le fond · r six couleurs de réponse · m motif · d police de titre (facultative) */
+  const THEME_CATS = [['base', 'Pour toutes les soirées'], ['anniv', 'Anniversaires et famille'], ['fete', 'Fêtes de l\'année'], ['amb', 'Ambiances'], ['voy', 'Vacances et voyages'], ['jeu', 'Sport et jeux'], ['pro', 'Entreprise']];
+  const TH = (id, name, emoji, cat, fam, g, p, i, a, b, r, m, d) => ({ id, name, emoji, cat, fam, g, p, i, a, b, r: r.split(' ').map((x) => '#' + x), m, d: d || '' });
   const THEMES = [
-    { id: 'disco', name: 'Disco', emoji: '🪩', dark: 1, deco: ['🪩', '✨', '🎶', '💃', '🕺'], v: { bg: 'radial-gradient(circle at 20% 10%,#7b2ff7 0,#2a0b57 45%,#12002e 100%)', ac: '#ff3cac', ac2: '#ffd23f', fg: '#ffffff', card: 'rgba(255,255,255,.10)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
-    { id: 'neon', name: 'Néon', emoji: '💜', dark: 1, deco: ['⚡', '🔷', '💠', '✨'], v: { bg: 'linear-gradient(160deg,#050514,#12123a 60%,#1b0a3a)', ac: '#00f5d4', ac2: '#f15bb5', fg: '#eafffb', card: 'rgba(0,245,212,.08)', font: "'Segoe UI',system-ui,sans-serif" } },
-    { id: 'entreprise', name: 'Entreprise (sobre)', emoji: '🏢', dark: 0, deco: [''], v: { bg: 'linear-gradient(160deg,#ffffff,#eef2f7)', ac: '#0b5ed7', ac2: '#0a3d8f', fg: '#14202e', card: 'rgba(255,255,255,.9)', font: "'Segoe UI',system-ui,sans-serif" } },
-    { id: 'mariage', name: 'Mariage', emoji: '💍', dark: 0, deco: ['💐', '🕊️', '🤍', '💍', '🥂'], v: { bg: 'linear-gradient(160deg,#fff7f2,#f7e1dc 55%,#efd3c4)', ac: '#9a6b3c', ac2: '#8f3f46', fg: '#3b2220', card: 'rgba(255,255,255,.7)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'anniv', name: 'Anniversaire', emoji: '🎂', dark: 0, deco: ['🎈', '🎉', '🎂', '🎁', '🥳'], v: { bg: 'linear-gradient(160deg,#fff3b0,#ffdcae 50%,#ffc6d6)', ac: '#be185d', ac2: '#1e40af', fg: '#2b1240', card: 'rgba(255,255,255,.75)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } },
-    { id: 'noel', name: 'Noël', emoji: '🎄', dark: 1, deco: ['❄️', '🎄', '🎁', '⭐', '🔔'], v: { bg: 'linear-gradient(170deg,#0b3d2e,#14532d 45%,#7f1d1d)', ac: '#fbbf24', ac2: '#fecaca', fg: '#fff9ee', card: 'rgba(255,255,255,.12)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'halloween', name: 'Halloween', emoji: '🎃', dark: 1, deco: ['🎃', '👻', '🦇', '🕸️', '💀'], v: { bg: 'radial-gradient(circle at 50% 0,#3b1a05,#14081f 60%,#050208)', ac: '#ff7a00', ac2: '#d8b4fe', fg: '#fff1e0', card: 'rgba(255,122,0,.14)', font: "Georgia,'Times New Roman',serif", hfont: "Impact,'Arial Black',sans-serif" } },
-    { id: 'casino', name: 'Casino', emoji: '🎰', dark: 1, deco: ['♠️', '♥️', '♦️', '♣️', '🎲', '🪙'], v: { bg: 'radial-gradient(circle at 50% 30%,#0f6b3f,#073b24 70%,#031a10)', ac: '#facc15', ac2: '#fecdd3', fg: '#fffbe6', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'annees80', name: 'Années 80', emoji: '📼', dark: 1, deco: ['🕹️', '🌴', '📼', '🕶️', '💾'], v: { bg: 'linear-gradient(180deg,#1a0536,#4a0f5e 60%,#7a1650)', ac: '#22d3ee', ac2: '#fde047', fg: '#fff0ff', card: 'rgba(0,0,0,.28)', font: "'Courier New',monospace" } },
-    { id: 'plage', name: 'Plage & été', emoji: '🏖️', dark: 0, deco: ['🌴', '🌊', '🍹', '☀️', '🐚'], v: { bg: 'linear-gradient(170deg,#c4f0ff,#93d9f3 50%,#fff0c2)', ac: '#c2410c', ac2: '#0b5f5e', fg: '#042a40', card: 'rgba(255,255,255,.65)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } },
-    { id: 'elegant', name: 'Noir & or', emoji: '🥂', dark: 1, deco: ['✨', '🥂', '⭐', '🖤'], v: { bg: 'linear-gradient(160deg,#0b0b0b,#1c1a14 60%,#2a2414)', ac: '#d4af37', ac2: '#f5e6a8', fg: '#f6efd8', card: 'rgba(212,175,55,.09)', font: "Georgia,'Times New Roman',serif" } },
-    { id: 'foot', name: 'Foot', emoji: '⚽', dark: 1, deco: ['⚽', '🏆', '🥅', '📣'], v: { bg: 'repeating-linear-gradient(90deg,#177a3c 0 80px,#146f36 80px 160px)', ac: '#fde047', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.45)', font: "'Segoe UI','Trebuchet MS',Arial,sans-serif", hfont: "Impact,'Arial Black',sans-serif" } },
-    { id: 'kids', name: 'Enfants', emoji: '🦄', dark: 0, deco: ['🦄', '🌈', '⭐', '🎈', '🍭'], v: { bg: 'linear-gradient(160deg,#c9f0ff,#ffd6f2 55%,#fff3b0)', ac: '#7c3aed', ac2: '#be185d', fg: '#2d1b4e', card: 'rgba(255,255,255,.78)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
-    ,{ id: 'nouvelan', name: 'Jour de l\'an', emoji: '🎆', dark: 1, deco: ['🎆', '🥂', '🍾', '✨', '🎇', '🕛'], v: { bg: 'radial-gradient(circle at 50% 0,#1e2a6b 0,#0b1033 55%,#04061a 100%)', ac: '#fcd34d', ac2: '#f9e7a5', fg: '#fffdf2', card: 'rgba(255,255,255,.10)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'valentin', name: 'Saint-Valentin', emoji: '💘', dark: 0, deco: ['💘', '❤️', '💌', '🌹', '💋'], v: { bg: 'linear-gradient(160deg,#fff0f3,#ffd0dc 55%,#ffb3c6)', ac: '#be123c', ac2: '#9f1239', fg: '#4a0d1f', card: 'rgba(255,255,255,.72)', font: "Georgia,'Times New Roman',serif" } }
-    ,{ id: 'paques', name: 'Pâques', emoji: '🐣', dark: 0, deco: ['🐣', '🥚', '🐰', '🌷', '🍫'], v: { bg: 'linear-gradient(160deg,#f3ffd9,#dff7e7 50%,#fff4c2)', ac: '#15803d', ac2: '#a21caf', fg: '#27341a', card: 'rgba(255,255,255,.72)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'tricolore', name: 'Bleu blanc rouge', emoji: '🇫🇷', dark: 1, deco: ['🇫🇷', '🎆', '🥖', '⭐', '🎇'], v: { bg: 'linear-gradient(120deg,#0a2a78 0,#12348c 45%,#1a2a5e 55%,#7a1020 100%)', ac: '#ffffff', ac2: '#ffd9de', fg: '#ffffff', card: 'rgba(0,0,0,.30)', font: "'Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'carnaval', name: 'Carnaval', emoji: '🎭', dark: 1, deco: ['🎭', '🎊', '🎺', '🪅', '🤡'], v: { bg: 'linear-gradient(150deg,#3a0ca3,#7209b7 50%,#b5179e)', ac: '#ffd60a', ac2: '#c7f9cc', fg: '#ffffff', card: 'rgba(0,0,0,.25)', font: "'Comic Sans MS','Trebuchet MS',system-ui,sans-serif" } }
-    ,{ id: 'fiesta', name: 'Fiesta', emoji: '🌮', dark: 1, deco: ['🌮', '🪇', '🌶️', '💃', '🎺', '🌵'], v: { bg: 'linear-gradient(160deg,#7c2d12,#b45309 50%,#9d174d)', ac: '#fde047', ac2: '#ecfccb', fg: '#fff8ec', card: 'rgba(0,0,0,.28)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'hawai', name: 'Hawaï', emoji: '🌺', dark: 1, deco: ['🌺', '🍍', '🌴', '🥥', '🌊'], v: { bg: 'linear-gradient(170deg,#0f766e,#0e7490 55%,#155e75)', ac: '#fb923c', ac2: '#fef08a', fg: '#ffffff', card: 'rgba(0,0,0,.25)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'western', name: 'Western', emoji: '🤠', dark: 1, deco: ['🤠', '🌵', '🐎', '⭐', '🏜️'], v: { bg: 'linear-gradient(170deg,#44270f,#7c4a1d 55%,#5a3413)', ac: '#f5c26b', ac2: '#ffe4b0', fg: '#fff4e0', card: 'rgba(0,0,0,.32)', font: "Georgia,'Times New Roman',serif" } }
-    ,{ id: 'pirate', name: 'Pirates', emoji: '🏴‍☠️', dark: 1, deco: ['🏴‍☠️', '⚓', '🦜', '💰', '🗺️'], v: { bg: 'linear-gradient(170deg,#0b2a3b,#103b52 55%,#071a26)', ac: '#f4c542', ac2: '#bfe9ff', fg: '#f4f1e8', card: 'rgba(255,255,255,.09)', font: "Georgia,'Times New Roman',serif" } }
-    ,{ id: 'espace', name: 'Espace', emoji: '🚀', dark: 1, deco: ['🚀', '🪐', '🌙', '⭐', '👽', '☄️'], v: { bg: 'radial-gradient(circle at 70% 20%,#2b1b5e 0,#0c0a24 55%,#03030f 100%)', ac: '#7dd3fc', ac2: '#e9d5ff', fg: '#f2f6ff', card: 'rgba(255,255,255,.08)', font: "'Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'gaming', name: 'Gaming', emoji: '🎮', dark: 1, deco: ['🎮', '🕹️', '👾', '🏆', '⚡'], v: { bg: 'linear-gradient(160deg,#07070d,#14142b 60%,#1d0f3a)', ac: '#39ff88', ac2: '#ff7ad9', fg: '#f0fff6', card: 'rgba(57,255,136,.07)', font: "'Courier New',monospace" } }
-    ,{ id: 'rock', name: 'Rock', emoji: '🎸', dark: 1, deco: ['🎸', '🤘', '🥁', '⚡', '🎤'], v: { bg: 'linear-gradient(160deg,#111,#2a0a0a 60%,#0d0d0d)', ac: '#ef4444', ac2: '#fca5a5', fg: '#f5f5f5', card: 'rgba(255,255,255,.07)', font: "'Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'bebe', name: 'Naissance / Baby shower', emoji: '🍼', dark: 0, deco: ['🍼', '🧸', '👶', '☁️', '⭐'], v: { bg: 'linear-gradient(160deg,#eaf6ff,#fdeff4 55%,#fff7dd)', ac: '#2563a8', ac2: '#a3366a', fg: '#2a3a52', card: 'rgba(255,255,255,.78)', font: "'Trebuchet MS','Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'blanc', name: 'Soirée blanche', emoji: '🤍', dark: 0, deco: ['🤍', '🕊️', '✨', '🥂'], v: { bg: 'linear-gradient(160deg,#ffffff,#f1f3f8 60%,#e7eaf2)', ac: '#334155', ac2: '#6d28d9', fg: '#1e293b', card: 'rgba(255,255,255,.85)', font: "'Segoe UI',system-ui,sans-serif" } }
-    ,{ id: 'oktober', name: 'Fête de la bière', emoji: '🍻', dark: 1, deco: ['🍻', '🥨', '🌭', '🎺', '🪗'], v: { bg: 'linear-gradient(160deg,#1e3a5f,#2c5282 55%,#1a365d)', ac: '#fbbf24', ac2: '#ffffff', fg: '#ffffff', card: 'rgba(0,0,0,.28)', font: "Georgia,'Times New Roman',serif" } }
+    TH('kermesse', 'Kermesse', '🎪', 'base', 'k', '#1B3FB8', '#FFFFFF', '#14204A', '#FFC629', '#FFC629', 'FFC629 FFFFFF FF9A82 9AD7FF C9F0B8 E3C8FF', 'confetti'),
+    TH('pleinfeux', 'Plein feux', '🔦', 'base', 'f', '#0B0E11', '#171D22', '#F2F5F7', '#FFB21A', '#FFB21A', 'FFB21A 7FD1FF FF8F7A F2F5F7 B8E986 D9B8FF', ''),
+    TH('grandsoir', 'Grand soir', '🎭', 'base', 's', '#4B0F28', '#FFFFFF', '#3B0A1E', '#7A1F3D', '#F0C26E', 'F9D3DC F0C26E C6DDD0 E9E2F5 F7C9A9 CFE3F5', ''),
+    TH('anniv', 'Anniversaire', '🎂', 'anniv', 'k', '#C2256A', '#FFFFFF', '#3D0B25', '#FFD23F', '#FFD23F', 'FFD23F FFFFFF 8FE3E0 FFB199 D6C2FF C3F0A8', 'ballon', 'Fredoka'),
+    TH('annivchic', 'Anniversaire chic', '🥂', 'anniv', 's', '#14323A', '#FFFFFF', '#10262C', '#14323A', '#F2C0A2', 'F2C0A2 E3ECEE BFD9D2 F0D37A E6CDE0 C9D8F0', 'bulle'),
+    TH('kids', 'Anniversaire enfants', '🦄', 'anniv', 'k', '#5B3BC4', '#FFFFFF', '#2A1A66', '#FFD84D', '#FFD84D', 'FFD84D 8CE8C8 FF9FC2 9ED4FF FFFFFF FFBE85', 'etoile', 'Fredoka'),
+    TH('bebe', 'Naissance, baby shower', '🍼', 'anniv', 'k', '#2B699F', '#FFFFFF', '#173A5A', '#FFD3E0', '#FFE9A8', 'FFFFFF FFD3E0 BFE6FF FFE9A8 D3F0D0 E3D6FF', 'nuage', 'Fredoka'),
+    TH('mariage', 'Mariage', '💍', 'anniv', 's', '#EFE4E9', '#FFFFFF', '#3F2130', '#8F3F5A', '#8F3F5A', 'F0BFCD E8D49A C5DCCB D3CCEB F3CDB0 C5DCEC', 'feuille'),
+    TH('depart', 'Retraite, départ', '🧳', 'anniv', 's', '#1F4B43', '#FFFFFF', '#12322C', '#1F4B43', '#F4D58D', 'F4D58D DDEBE4 F3BFA8 CFE0F2 E5D3EC C4E0B4', 'feuille'),
+    TH('noel', 'Noël', '🎄', 'fete', 's', '#14463A', '#FFFFFF', '#10322A', '#A3202B', '#F3D27A', 'F3D27A F6C9C4 FFFFFF BFE0CC D5E4F3 E9D4B8', 'flocon'),
+    TH('nouvelan', 'Jour de l\'an', '🎆', 'fete', 's', '#10173F', '#FFFFFF', '#10173F', '#3A2F8F', '#F7D774', 'F7D774 D9DCF5 F4B9CF B9E3E6 FFD0A8 D0EBC0', 'etincelle'),
+    TH('valentin', 'Saint-Valentin', '💘', 'fete', 's', '#8E1237', '#FFFFFF', '#4A0D1F', '#8E1237', '#FFC9D6', 'FFC9D6 FFFFFF FF9DB0 FFE1B8 E8D0F0 D3E8E0', 'coeur'),
+    TH('paques', 'Pâques', '🐣', 'fete', 'k', '#2E6B3A', '#FFFFFF', '#183D20', '#FFE680', '#FFE680', 'FFE680 FFFFFF F5B8DC B7E6FF D9C6FF FFC79A', 'fleur', 'Fredoka'),
+    TH('carnaval', 'Carnaval', '🎊', 'fete', 'k', '#6A1B9A', '#FFFFFF', '#33094D', '#FFD60A', '#FFD60A', 'FFD60A FF9EC9 9BF0D0 FFFFFF 9FD2FF FFB88A', 'confetti'),
+    TH('tricolore', '14 juillet, bal populaire', '🇫🇷', 'fete', 'k', '#12307F', '#FFFFFF', '#0E1F52', '#FFFFFF', '#FFB4B4', 'FFFFFF FFB4B4 BFD2FF FFD97A C8EBD0 E6D2FF', 'etoile'),
+    TH('halloween', 'Halloween', '🎃', 'fete', 'f', '#140B1C', '#23152F', '#F7EEFF', '#FF8A1F', '#FF8A1F', 'FF8A1F C9A2FF 9BE36B F5EBDD FF9DAF 8FD8E8', 'chauvesouris', 'Creepster'),
+    TH('disco', 'Disco', '🪩', 'amb', 'f', '#1A0B3B', '#2B1759', '#FFFFFF', '#FF6FC3', '#FFD23F', 'FF6FC3 FFD23F 6FE3FF FFFFFF B6F28A FFA98A', 'etincelle'),
+    TH('neon', 'Néon', '💜', 'amb', 'f', '#07101A', '#12202E', '#EAFBFF', '#00E0C0', '#00E0C0', '00E0C0 FF7DC8 FFE45C 8FB4FF FF9E7A C6F07A', ''),
+    TH('annees80', 'Années 80', '📼', 'amb', 'f', '#22093F', '#371460', '#FFF3FF', '#3FE0E8', '#FF8AC4', '3FE0E8 FF8AC4 FFE04D FFFFFF B9A2FF 9BF0A8', '', 'Audiowide'),
+    TH('karaoke', 'Karaoké', '🎤', 'amb', 'f', '#2A0A1E', '#431433', '#FFF1F6', '#FF8596', '#FFD166', 'FF8596 FFD166 8FE0FF FFFFFF C8B0FF A8EDB6', 'note'),
+    TH('rock', 'Rock', '🎸', 'amb', 'f', '#121212', '#232323', '#F5F5F5', '#FF6A5E', '#FF6A5E', 'FF6A5E F5F5F5 FFC24B 9FB4C4 D5A6FF A8E08A', 'eclair'),
+    TH('elegant', 'Noir et or', '✨', 'amb', 's', '#14120D', '#FFFFFF', '#2A2414', '#5E4A12', '#E3C15A', 'E3C15A F1EBD8 CDBB8A FFFFFF E8C9B0 CFD8D0', ''),
+    TH('blanc', 'Soirée blanche', '🤍', 'amb', 's', '#EDF0F6', '#FFFFFF', '#1E293B', '#334155', '#334155', 'CBD5E6 F0DDE4 E0D6F5 CBE6E1 F2E2BE D6DEE4', 'plume'),
+    TH('plage', 'Plage et été', '🏖️', 'voy', 'k', '#0A6780', '#FFFFFF', '#063B4A', '#FFE08A', '#FFE08A', 'FFE08A FFFFFF FFAE8F A9F0E1 C9DCFF FFC9E2', 'vague'),
+    TH('hawai', 'Hawaï', '🌺', 'voy', 'k', '#0B6B5E', '#FFFFFF', '#063F37', '#FF9F6B', '#FFF08A', 'FFB083 FFF08A FFC2DA FFFFFF A9E8F5 CDF0A0', 'fleur'),
+    TH('fiesta', 'Fiesta', '🌮', 'voy', 'k', '#A32A12', '#FFFFFF', '#4F1306', '#FFD84D', '#FFD84D', 'FFD84D 8EE6C0 FFB7A0 FFFFFF A8D8FF F0B6E4', 'losange'),
+    TH('western', 'Western', '🤠', 'voy', 's', '#4A2A14', '#FFFFFF', '#3A200E', '#7A3E12', '#F2C474', 'F2C474 F3E3CB E39B6B C9D3B4 D8C2B0 B9D0DA', 'etoile', 'Rye'),
+    TH('pirate', 'Pirates', '🏴‍☠️', 'voy', 'f', '#0B2230', '#143447', '#F1F6F8', '#F4C542', '#F4C542', 'F4C542 9ADCF5 FF9E85 F1F6F8 A9E3BE D7BCF5', 'ancre'),
+    TH('espace', 'Espace', '🚀', 'voy', 'f', '#0A0A26', '#1A1A45', '#F2F6FF', '#8FD6FF', '#8FD6FF', '8FD6FF FFD27A E3B8FF FFFFFF FF9E9E A6F0C6', 'etoile', 'Audiowide'),
+    TH('foot', 'Sport, soirée match', '⚽', 'jeu', 'k', '#14622F', '#FFFFFF', '#0B3A1B', '#FFE04D', '#FFE04D', 'FFFFFF FFE04D BFF0C8 FFC3A0 B9DCFF E6CCFF', 'ballonfoot'),
+    TH('loto', 'Loto associatif', '🎱', 'jeu', 'k', '#A8231C', '#FFFFFF', '#4D0E0A', '#FFD54A', '#FFD54A', 'FFFFFF FFD54A FFB9A8 BDE3FF C9EFC4 E4CFFF', 'boule'),
+    TH('casino', 'Casino', '🎰', 'jeu', 's', '#0B4A2D', '#FFFFFF', '#08301D', '#8C1D2F', '#F2CC5A', 'F2CC5A FFFFFF F4A9A9 BFE3CD D3D6F2 EFC7A0', 'pique'),
+    TH('gaming', 'Gaming', '🎮', 'jeu', 'f', '#0B0F14', '#18202A', '#F0FFF6', '#4BF08A', '#4BF08A', '4BF08A FF8AD8 7FC8FF FFE45C FF9E7A C4A8FF', '', 'Audiowide'),
+    TH('oktober', 'Fête de la bière', '🍻', 'jeu', 'k', '#1D4E89', '#FFFFFF', '#102C4E', '#FFC845', '#FFC845', 'FFC845 FFFFFF F5A98A A9D8FF CDEBB0 E8CDF5', 'losange'),
+    TH('entreprise', 'Entreprise (sobre)', '🏢', 'pro', 'f', '#EEF2F7', '#FFFFFF', '#14202E', '#0B5ED7', '#0B5ED7', 'A9CCFF FFCF8A A8E0C4 D8C4FF FFB9AE C9D3DE', '')
   ];
+  /* calcul des couleurs dérivées (contraste garanti) */
+  const _hx = (h) => [1, 3, 5].map((k) => parseInt(h.substr(k, 2), 16)), _lu = (h) => { const q = _hx(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; };
+  const contrast = (a, b) => (Math.max(_lu(a), _lu(b)) + 0.05) / (Math.min(_lu(a), _lu(b)) + 0.05);
+  const mix = (a, b, t) => '#' + _hx(a).map((v, k) => Math.round(v + (_hx(b)[k] - v) * t).toString(16).padStart(2, '0')).join('');
+  const onOf = (h, ink) => (contrast('#FFFFFF', h) >= 4.5 ? '#FFFFFF' : contrast(ink, h) >= 4.5 ? ink : '#111111');
+  const readable = (h, bg, min) => { const to = _lu(bg) > 0.4 ? '#000000' : '#FFFFFF'; let c = h; for (let k = 0; k < 20 && contrast(c, bg) < min; k++) c = mix(h, to, (k + 1) / 20); return c; };
+  const styleVars = (t) => {
+    const dark = _lu(t.g) < 0.4, ink = _lu(t.i) < 0.4 ? t.i : t.g, fg = dark ? '#FFFFFF' : t.i, pd = _lu(t.p) < 0.4, v = {};
+    const host = t.fam === 'f' ? (dark ? mix(t.g, '#FFFFFF', 0.1) : t.g) : mix(t.g, '#FFFFFF', dark ? 0.86 : 0.25);
+    Object.assign(v, { g: t.g, g2: mix(t.g, dark ? '#FFFFFF' : '#000000', 0.07), g3: mix(t.g, '#000000', dark ? 0.14 : 0.035), gl: mix(t.g, dark ? '#FFFFFF' : '#000000', 0.22), fg, p: t.p, p2: mix(t.p, t.i, pd ? 0.1 : 0.06), pl: mix(t.p, t.i, pd ? 0.2 : 0.15), i: t.i, im: readable(mix(t.i, t.p, 0.3), t.p, 4.6), a: t.a, on: onOf(t.a, ink), ab: readable(t.a, mix(t.p, t.i, pd ? 0.1 : 0.06), 4.6), b: readable(t.b, t.g, 4.6), onb: onOf(readable(t.b, t.g, 4.6), ink), k: ink, hg: host, hf: t.fam === 'f' ? fg : t.i });
+    t.r.forEach((c, k) => { v['r' + k] = c; });
+    /* anciens noms utilisés par toutes les pages */
+    return Object.assign(v, { gf: v.fg, gb: v.b, bg: t.g, bgs: t.g, ac: t.a, ac2: v.b, on2: v.on, on3: v.onb, card: t.p, line: v.gl, dfont: t.d ? '\'' + t.d + '\'' : 'var(--hf0)' });
+  };
+  THEMES.forEach((t) => { t.v = styleVars(t); t.dark = _lu(t.g) < 0.4 ? 1 : 0; });
 
   const EMOJI_CATS = [
     { id: 'fete', name: '🎉 Fête', list: ['🎉','🎊','🥳','🎈','🎁','🎂','🍾','🥂','🎆','🎇','✨','🪩','💃','🕺','🎶','🎵','🎤','🎧','🪅','🎀','👑','💎','🏆','🥇','⭐','🌟','💫','🔥'] },
@@ -687,7 +714,11 @@
     if (!has('times')) a.cfgf.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 90, 60, 45 — la dernière valeur se répète. Vide = pas de limite (tu arrêtes toi-même)', t: 'text', d: '' }); });
 
 
-  const C = { FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  /* les jeux montrés d'abord ; tous les autres sont dans « Tous les jeux » */
+  const TOP = ['quiz', 'vraifaux', 'blindtest', 'loto', 'raffle', 'wheel', 'karaoke', 'mime', 'dessine', 'petitbac', 'tupreferes', 'quidenous', 'emojis', 'top5', 'chaises', 'actionverite', 'duel', 'break', 'finale'];
+  /* thèmes d'un même quiz */
+  const QUIZ = ['quiz', 'quizcine', 'quizgeo', 'quizsport', 'quizanimaux', 'quizhistoire', 'quizgourmand', 'quizscience'];
+  const C = { TOP, QUIZ, FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, THEME_CATS, contrast, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();
 

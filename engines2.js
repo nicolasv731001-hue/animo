@@ -446,7 +446,7 @@ R['anim:raffle'] = anim({
   },
   play(ev, st) {
     const spinning = st.spin && !st.shown, idx = spinning ? st.spin.pi : (st.spin && st.shown ? st.spin.pi : st.drawn.length), pz = prizeOf(ev, st, idx), bl = pz.name ? [Object.assign({ t: 'prize', label: spinning ? '🎁 Le lot en jeu' : st.spin && st.shown ? '🎁 Lot gagné' : '🎁 Prochain lot' }, pz)] : [];
-    bl.push({ t: 'slot', names: shuffle(allPlayers(ev).map((p) => '🎟️ ' + (p.n || '?') + ' · ' + p.name)).slice(0, 30), spin: st.spin ? { id: st.spin.id, startedAt: st.spin.startedAt, dur: st.spin.dur, win: '🎟️ ' + ev.players[st.spin.winner].n + ' · ' + pname(ev, st.spin.winner) } : null });
+    bl.push({ t: 'slot', names: allPlayers(ev).slice().sort((a, b) => ((a.n || 0) * 37) % 101 - ((b.n || 0) * 37) % 101).slice(0, 30).map((p) => '🎟️ ' + (p.n || '?') + ' · ' + p.name), spin: st.spin ? { id: st.spin.id, startedAt: st.spin.startedAt, dur: st.spin.dur, win: '🎟️ ' + ev.players[st.spin.winner].n + ' · ' + pname(ev, st.spin.winner) } : null });
     if (st.spin && st.shown) bl.push({ t: 'title', text: '🏆 ' + pname(ev, st.spin.winner), sub: 'billet n°' + ev.players[st.spin.winner].n + ' — ' + st.spin.prize });
     if (st.drawn.length) bl.push({ t: 'chips', items: st.drawn.map((d) => ({ label: '🎁 ' + pname(ev, d.pid) + ' → ' + d.prize, cls: 'ok' })) });
     return bl;

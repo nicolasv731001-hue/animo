@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Animo — Écran</title>
-<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><style>html,body{height:100%;overflow:hidden}.screen{height:100vh;min-height:0;overflow:hidden}.screen main{min-height:0;overflow:hidden}.screen main .blocks{width:min(100%,64em)}.panelov{overflow:hidden}.panelov .in{max-height:92vh;overflow:hidden}::-webkit-scrollbar{display:none}*{scrollbar-width:none}</style></head>
+<link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><style>html,body{height:100%;overflow:hidden}.screen main{min-height:0;overflow:hidden}.screen main .blocks{width:min(100%,64em)}.panelov{overflow:hidden}.panelov .in{max-height:92vh;overflow:hidden}::-webkit-scrollbar{display:none}*{scrollbar-width:none}</style></head>
 <body>
 <div class="screen wrap" id="app">
   <header><div class="nm" id="nm"></div><div class="joinbox hidden" id="jb"><div id="jqr"></div><div><div>Rejoins sur ton téléphone</div><b id="jcode"></b></div></div></header>
@@ -169,10 +169,16 @@
   }
   // Ajustement automatique : tout tient toujours sur l'écran, sans défilement
   function fit(el,box,pad){ if(!el||!box)return; el.style.zoom=1; const aw=box.clientWidth-pad, ah=box.clientHeight-pad, w=el.scrollWidth, h=el.scrollHeight; const k=Math.min(1,ah/Math.max(h,1),aw/Math.max(w,1)); el.style.zoom=k<1?Math.max(.25,k*.98):1 }
-  let raf=0; function refit(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ fit(stage,stage.parentElement,24); const pi=panel.querySelector('.in'); if(pi&&!panel.classList.contains('hidden')){pi.style.zoom=1; const k=Math.min(1,(innerHeight*.92)/Math.max(pb.scrollHeight+40,1),(innerWidth*.92)/Math.max(pb.scrollWidth+40,1)); pi.style.zoom=k<1?k*.98:1} }) }
+  /* le contenu occupe l'écran : agrandi jusqu'à +60 % s'il reste de la place, réduit s'il dépasse */
+  let fz=1, fkey=''; function fitStage(){ const M=stage.parentElement, cs=getComputedStyle(M), ah=M.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom), aw=M.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight); if(ah<50)return;
+    const fits=()=>{ const r=stage.getBoundingClientRect(); return r.height<=ah+1&&stage.scrollWidth<=stage.clientWidth+2&&![...stage.children].some(c=>c.getBoundingClientRect().right>r.right+2) };
+    const key=[stage.childElementCount,stage.textContent.replace(/[\d:]+/g,'0').length,Math.round(ah),Math.round(aw),document.documentElement.dataset.fam,document.fonts?document.fonts.status:'',stage.querySelectorAll('img').length].join('|');
+    if(key===fkey&&fits())return; const max=stage.querySelector('.qronly,.lobby,canvas,.cv,iframe,video')?1:1.6; fkey=key;
+    for(let z=max;z>=.3;z-=z>1?.1:.05){ stage.style.zoom=fz=Math.round(z*100)/100; if(fits())break } }
+  let raf=0; function refit(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ fitStage(); const pi=panel.querySelector('.in'); if(pi&&!panel.classList.contains('hidden')){pi.style.zoom=1; const k=Math.min(1,(innerHeight*.92)/Math.max(pb.scrollHeight+40,1),(innerWidth*.92)/Math.max(pb.scrollWidth+40,1)); pi.style.zoom=k<1?k*.98:1} }) }
   new MutationObserver(refit).observe(document.body,{childList:true,subtree:true,characterData:true});
   addEventListener('resize',refit); document.addEventListener('load',refit,true); setInterval(refit,1500);
-  function bye(){ document.body.innerHTML='<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5em;text-align:center;font-family:system-ui;color:#fff;background:#1b1035"><div style="font-size:7vw">🎉</div><div style="font-size:4vw;font-weight:900">Merci d\'être venus !</div><div style="font-size:2vw;opacity:.8">La soirée est terminée</div></div>' }
+  function bye(){ document.body.innerHTML='<div class="deco"></div><div class="byes"><b>Merci d\'être venus !</b><span>La soirée est terminée. À la prochaine !</span></div>' }
   A.connect({e:code,role:'screen',onSnap,onStatus(){},onBye:bye});
 })();
 </script></body></html>

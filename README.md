@@ -2,6 +2,23 @@
 
 Serveur Node ≥ 18 **sans aucune dépendance**. Un seul service Render. Tous les fichiers sont dans un dossier à plat (pas de sous-dossier).
 
+## Simplifications (audit de décembre 2026)
+
+- **Inscription** : un pseudo suffit. L'âge n'est demandé que si la buvette est ouverte et vend de l'alcool, fille / garçon que pour des équipes filles / garçons.
+- **Catalogue** : 19 incontournables d'abord, le reste dans « Tous les jeux ». Un seul quiz, avec un choix de thème.
+- **Fonctions avancées** (casino, missions, bataille navale, cagnotte, plan de table, menu) : à activer dans Avant › Réglages.
+- **Loto papier** : Avant › Programme › Cartons de loto papier pour imprimer ; pendant le jeu, « Vérifier un carton ».
+- **Prêt pour ce soir** : sauvegarde, programme, écran, son, téléphone et buvette en vert ou en rouge.
+- **Escape games** : les fichiers `escape-*.pack` peuvent sortir du projet. Mets-les dans un autre dépôt public et donne son adresse dans `ESCAPE_PACKS_URL` sur Render (ex. `https://raw.githubusercontent.com/toi/animo-escape/main`).
+
+## Styles de soirée
+
+- 35 styles, choisis à la création de la soirée (rangés par occasion) et modifiables à tout moment dans Avant › Réglages › Style de la soirée.
+- Le style proposé suit le nom de la soirée ou le modèle choisi (« Anniversaire de Léa » → Anniversaire). Ton choix l'emporte toujours.
+- Les styles sont décrits dans `catalog.js` (une ligne par style) ; les contrastes sont calculés tout seuls.
+- Polices livrées avec l'appli (`font-*.woff2`, licence SIL OFL) : aucun appel à un site extérieur.
+- Régie sur un seul écran : `regie.js`. L'ancienne disposition libre reste disponible dans Menu › Tuiles.
+
 ## Rôles
 - **Animateur** (`/host.html`) : tous les droits, prépare la soirée à l'avance.
 - **Co-animateur** : lance et fait avancer les jeux, points, messages/sons/images/emojis, bandeau, tournoi/tableaux/sondages/classements, buvette, validation des scores proposés. Ne modifie ni programme ni réglages, ne change pas les codes, n'exclut personne.
@@ -57,11 +74,11 @@ node server.js        # http://localhost:3000   (HOST_LOGIN / HOST_CODE pour fix
 
 ## Affichage, thèmes, sons, emojis
 - **Aucune barre de défilement** : la régie s'organise en tuiles réparties en colonnes avec un zoom automatique pour tenir sur l'écran (ordinateur, tablette). L'écran projeté fait pareil.
-- **Réponses façon Kahoot** : grosses tuiles rouge ▲, bleu ◆, jaune ●, vert ■ (écran + téléphones).
+- **Réponses** : une couleur et une lettre (A à F) ou un numéro par réponse, dans le style de la soirée (écran + téléphones).
 - **27 thèmes** (dont Jour de l'an, Saint-Valentin, Pâques, Bleu blanc rouge, Carnaval, Fiesta, Hawaï, Western, Pirates, Espace, Gaming, Rock, Naissance, Soirée blanche, Fête de la bière), contraste vérifié.
 - **40 sons** générés dans le navigateur (champagne, feu d'artifice, cloches de minuit, but, sifflet, etc.) et **13 catégories d'emojis** dans la régie.
 - **📱 Écran QR seul** (Direct / Jour J) : plein écran avec uniquement le QR code et le code de la soirée, sans sponsors, ou avec bandeau de sponsors en haut, en bas, ou les deux (affiché quand aucun jeu n'est en cours).
-- **Vrai / faux** : même style Kahoot, Vrai en bleu ◆ et Faux en rouge ▲.
+- **Vrai / faux** : deux grandes réponses, dans le style de la soirée.
 
 ## Nouveautés (lot 3)
 - **Reprise après coupure** : les téléphones se reconnectent seuls, les actions ratées sont renvoyées ; si le serveur redémarre en plein jeu, l'animateur peut relancer le jeu (scores gardés).
@@ -519,3 +536,11 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **Ronds du programme** : jusqu à 20 manches en ronds, au-delà un compteur « ● 3/25 ».
 - **Action ou vérité** : le nombre de manches affiché dans le programme suit le champ « Nombre de tours » (0 = auto, 12 max).
 - **Missions secrètes** : réglage « Temps pour accomplir (minutes) » ; compte à rebours sur le téléphone de l invité et liste « Missions en cours » (avec chrono) côté animateur ; champ aussi dans l onglet Missions.
+
+## Fiabilité et sécurité (24/12/2026)
+- **Sauvegarde GitHub** : relit les fichiers de plus de 1 Mo ; si la relecture échoue, la sauvegarde existante n'est jamais écrasée (les nouvelles données vont dans `…-secours.json`) ; une copie par jour de semaine (`…-lundi.json`…) ; envoi immédiat quand Render arrête le service ; toutes les 45 s pendant une soirée en direct.
+- **Reprise** : après un redémarrage, tous les jeux reprennent à la même question, avec les réponses, les points et le chrono.
+- **Buvette** : chaque vente ou recharge porte un numéro unique, une coupure ne débite plus deux fois. Scan des QR aussi sur iPhone (`jsqr.js`, licence Apache-2.0), idem à l'entrée.
+- **Code de retour** : pour reprendre sa place sur un autre téléphone, le joueur tape son pseudo et son code à 5 caractères (onglet « Moi »). L'animateur le voit avec le bouton 🔑 de la liste des joueurs. Le n° de ticket ne suffit plus.
+- **Accès** : essais de mot de passe limités par compte, inscriptions limitées à 120 par minute et par soirée, connexion animateur expirée après 30 jours sans activité.
+- Tests : `node test_reprise.js`.
