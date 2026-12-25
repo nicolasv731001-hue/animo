@@ -202,7 +202,7 @@ function evOwner(ev) { return String(ev.owner || (DB.accounts && DB.accounts.hos
 function sanitizeProgram(arr) {
   return (Array.isArray(arr) ? arr : []).slice(0, 120).map((it) => {
     const def = it.kind === 'anim' ? ANIM[it.key] : GAME[it.key]; if (!def) return null;
-    return { id: String(it.id || rid(4)).slice(0, 12), kind: it.kind === 'anim' ? 'anim' : 'game', key: it.key, title: String(it.title || def.name).slice(0, 80), cfg: typeof it.cfg === 'object' && it.cfg ? it.cfg : {}, rounds: Array.isArray(it.rounds) ? it.rounds.slice(0, 2000) : [], mins: it.mins > 0 ? Math.min(240, +it.mins) : undefined, on: it.on !== false, auto: it.auto !== false, done: !!it.done, autoPause: it.autoPause ? true : undefined };
+    return { id: String(it.id || rid(4)).slice(0, 12), kind: it.kind === 'anim' ? 'anim' : 'game', key: it.key, title: String(it.title || def.name).slice(0, 80), cfg: typeof it.cfg === 'object' && it.cfg ? it.cfg : {}, rounds: Array.isArray(it.rounds) ? it.rounds.slice(0, 2000) : [], mins: it.mins > 0 ? Math.min(240, +it.mins) : undefined, on: it.on !== false, auto: it.auto !== false, done: !!it.done, skipped: it.done && it.skipped ? it.skipped : undefined, autoPause: it.autoPause ? true : undefined };
   }).filter(Boolean);
 }
 const BANDS = ['-18', '18-30', '30-45', '45-60', '60+'];
@@ -223,6 +223,7 @@ function startCur(ev, item) {
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
   const mode = item.kind === 'anim' ? 'anim:' + item.key : def.mode, eng = ENG[mode]; if (!eng) return false;
   ev.lastErr = ''; const rr = item.kind === 'anim' ? item.rounds : roundsFor(ev, item, def); if (rr === null) return false;
+  if (item.skipped) delete item.skipped;
   const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: rr, game: def });
   ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
@@ -418,7 +419,7 @@ setInterval(() => { const lim = now() - SESS_MAX; let n = 0; Object.keys(DB.sess
 function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && Object.prototype.hasOwnProperty.call(DB.sessions, tok) ? DB.sessions[tok] : null; if (s && now() - (s.t || 0) > SESS_MAX) { delete DB.sessions[tok]; return null; } if (s && now() - (s.t || 0) > 3600e3) { s.t = now(); saveLater(); } return s ? Object.assign({ token: tok }, s) : null; }
 /* on ne demande que l'utile : l'âge si la buvette est ouverte (un accès vendeur créé) et vend de l'alcool, le sexe pour des équipes filles / garçons (ou tout, si l'animateur le veut) */
 function askOf(ev) { const s = ev.settings || {}; if (s.askProfile === false) return { age: false, sex: false }; const w = ev.wallet || {}, alc = !s.kids && w.on !== false && (w.staff || []).length > 0 && ((ev.bar && ev.bar.items) || []).some((i) => i.noMinor); return { age: !!s.askAll || alc, sex: !!s.askAll || (s.teamMode === 'gender' && +s.teams > 0) }; }
-const COHOST_OK = new Set(['loto.check', 'loto.cmp', 'mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
+const COHOST_OK = new Set(['loto.check', 'loto.cmp', 'mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'skip', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
 const fails = {};
 function throttle(ip) { const f = fails[ip]; return f && f.n >= 6 && f.until > now(); }
 function failed(ip) { const f = fails[ip] = fails[ip] || { n: 0, until: 0 }; f.n++; f.until = now() + 60000; }
@@ -448,7 +449,7 @@ function hostAction(ev, a, d, sess) {
   if (!isHost && !COHOST_OK.has(a) && !/^(board|poll|rank)\./.test(a)) return { err: 'Droit insuffisant (animateur uniquement)' };
   d = d || {};
   if (a === 'undo') { const r = X6.undo(ev); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (['launch', 'launchAdhoc', 'adjust', 'stop', 'next', 'score', 'teamScore', 'kick', 'player.del', 'unkick'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'score' || a === 'teamScore' ? 'points' : a);
+  if (['launch', 'launchAdhoc', 'adjust', 'stop', 'next', 'skip', 'score', 'teamScore', 'kick', 'player.del', 'unkick'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'skip' ? 'jeu passé' : a === 'score' || a === 'teamScore' ? 'points' : a);
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(happy|pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr|rescue)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -477,6 +478,8 @@ function hostAction(ev, a, d, sess) {
     case 'loto.cards': return LOTO.paperSet(ev, d.from, d.to);
     case 'loto.paper': if (!cur || cur.key !== 'loto') return { err: 'Aucun loto en cours' }; { const r = LOTO.paperWin(ev, cur.st, d); if (r.err) return r; break; }
     case 'g': if (!cur) return { err: 'Aucun jeu en cours' }; if (d.a === 'close') endCur(ev, true); else ENG[cur.mode].host(ev, cur.st, d.a, d.d); break;
+    /* skip : passer un jeu sans le jouer (il reste au programme, marqué « Passé », et peut être lancé plus tard) */
+    case 'skip': { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Jeu introuvable' }; if (cur && cur.itemId === it.id) return { err: 'Ce jeu est en cours : arrête-le d\'abord' }; it.done = true; it.skipped = true; break; }
     case 'next': { const it = nextItem(ev); if (!it) return { err: 'Plus de jeu dans le programme' }; startCur(ev, it); break; }
     case 'score': { const p = ev.players[d.pid]; if (p) L.award(ev, null, d.pid, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break; }
     case 'teamScore': L.awardTeam(ev, null, +d.team, Math.max(-1000, Math.min(1000, +d.delta || 0)), 'animateur'); break;
@@ -798,7 +801,7 @@ const server = http.createServer(async (req, res) => {
         if (typeof p.name === 'string') ev.name = p.name.trim().slice(0, 60) || ev.name;
         if (p.program) ev.program = sanitizeProgram(p.program);
         if (p.brand && typeof p.brand === 'object') ev.brand = { on: !!p.brand.on, color: /^#[0-9a-f]{6}$/i.test(String(p.brand.color || '')) ? p.brand.color : '#0b5ed7', logo: /^[a-z0-9]+$/i.test(String(p.brand.logo || '')) ? p.brand.logo : '', bg: /^[a-z0-9]+$/i.test(String(p.brand.bg || '')) ? p.brand.bg : '' };
-        if (Array.isArray(p.prizes)) ev.prizes = p.prizes.slice(0, 100).map((x) => ({ id: String(x.id || rid(3)).slice(0, 8), name: String(x.name || '').slice(0, 80), donor: String(x.donor || '').slice(0, 60), text: String(x.text || '').slice(0, 160), img: /^[a-z0-9]+$/i.test(String(x.img || '')) ? x.img : '', kind: x.kind === 'loto' ? 'loto' : '' })).filter((x) => x.name);
+        if (Array.isArray(p.prizes)) ev.prizes = p.prizes.slice(0, 300).map((x) => ({ id: String(x.id || rid(3)).slice(0, 8), name: String(x.name || '').slice(0, 80), donor: String(x.donor || '').slice(0, 60), text: String(x.text || '').slice(0, 160), img: /^[a-z0-9]+$/i.test(String(x.img || '')) ? x.img : '', kind: x.kind === 'loto' ? 'loto' : '' })).filter((x) => x.name);
         if (p.sponsors) ev.sponsors = (Array.isArray(p.sponsors) ? p.sponsors : []).slice(0, 30).map((s) => ({ id: String(s.id || rid(3)), name: String(s.name || '').slice(0, 60), text: String(s.text || '').slice(0, 120), img: /^[a-z0-9]+$/i.test(String(s.img || '')) ? s.img : '' }));
         dirty(ev); doSave(); return json(res, 200, { ok: true });
       }

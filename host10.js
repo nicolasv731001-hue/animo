@@ -251,7 +251,7 @@
     const prog = h.program || [], nxt = prog.find((p) => p.on !== false && !p.done && !p.cur);
     if (!cur) {
       box.appendChild(el('h2', null, '🎬 Aucun jeu en cours'));
-      if (nxt) { box.appendChild(el('div', 'small muted', 'Prochain au programme :')); const c = el('div', 'ctrls'); c.appendChild(btn('▶ Lancer « ' + nxt.title + ' »', () => act('launch', { id: nxt.id }), 'ok')); c.appendChild(btn('⏭ Suivant', () => act('next'), 'ghost')); box.appendChild(c); }
+      if (nxt) { box.appendChild(el('div', 'small muted', 'Prochain au programme :')); const c = el('div', 'ctrls'); c.appendChild(btn('▶ Lancer « ' + nxt.title + ' »', () => act('launch', { id: nxt.id }), 'ok')); c.appendChild(btn('Passer ce jeu', () => window._H.skipItem(nxt.id, nxt.title), 'ghost')); box.appendChild(c); }
       else box.appendChild(el('div', 'muted', 'Le programme est terminé ou vide. Ajoute des jeux dans « Programme » ou lance un jeu libre.'));
       return box;
     }

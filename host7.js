@@ -113,14 +113,51 @@
   V.prog = (root) => { prog0(root); if (window._H.ME && window._H.ME.role !== 'host') return; root.appendChild(pauseBox()); };
 
   /* ---------- Lots (tombola & loto) ---------- */
+  /* rang d'un lot : la tombola et le loto ont chacun leur numérotation */
+  const lotName = (n, kind) => 'Lot ' + n + (kind === 'loto' ? ' (partie ' + (Math.floor((n - 1) / 3) + 1) + ', ' + ['quine', 'double quine', 'carton plein'][(n - 1) % 3] + ')' : '');
+  const lotRank = (P, i) => P.slice(0, i + 1).filter((x) => (x.kind || '') === (P[i].kind || '')).length;
+  const plain = (t) => String(t == null ? '' : t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  /* import d'un fichier Excel ou CSV : on coche les lignes, la 1re cochée devient le lot 1, etc. */
+  function importLots(P, save) {
+    window._H.modal('Importer mes lots', (box, close) => {
+      const KEY = 'lots:' + window._H.CODE, body = el('div', 'limp'), fi = el('input'); fi.type = 'file'; fi.accept = '.xlsx,.csv,.txt,text/csv'; fi.hidden = true; let L = null, order = [], kind = '', flt = '';
+      const load = (rows, name) => {
+        const w = Math.min(12, Math.max(...rows.map((x) => x.length))), h = Array.from({ length: w }, (_, i) => plain(rows[0][i])), find = (re) => h.findIndex((x) => re.test(x)), nm = find(/^(nom|nom du lot|lots?|designation|article|libelle|cadeaux?|intitule|produit)\b(?!.*(n°|numero))/), dn = find(/offert|donat|partenaire|sponsor|fournisseur|magasin|commerc|entreprise/), tx = find(/descri|detail|texte|remarque|commentaire|precision/), head = nm >= 0 || dn >= 0 || tx >= 0;
+        const data = head ? rows.slice(1) : rows, firstText = Array.from({ length: w }, (_, i) => i).find((i) => data.filter((x) => String(x[i] || '').trim() && !/^[\d\s.,€]+$/.test(String(x[i]))).length > data.length / 2);
+        L = { name, w, head, rows: rows.slice(0, 1001).map((x) => Array.from({ length: w }, (_, i) => String(x[i] == null ? '' : x[i]).trim().slice(0, 160))), c: [nm >= 0 ? nm : firstText == null ? 0 : firstText, dn, tx] }; order = []; flt = ''; A.store.set(KEY, JSON.stringify(L)); draw();
+      };
+      fi.onchange = async () => { const f = fi.files[0]; fi.value = ''; if (!f) return; try { if (/\.xls$/i.test(f.name)) throw new Error('ancien format .xls : dans Excel, fais « Enregistrer sous » et choisis .xlsx'); const rows = await window._H.fileRows(f); if (!rows.length) throw new Error('le fichier est vide'); load(rows, f.name); } catch (e) { A.toast('Fichier illisible : ' + e.message); } };
+      const cell = (i, k) => (L.c[k] >= 0 ? L.rows[i][L.c[k]] : '');
+      const colSel = (label, k, none) => { const w = el('label', 'lcol'), s = el('select'); if (none) { const o = el('option', null, 'Aucune colonne'); o.value = -1; s.appendChild(o); } for (let i = 0; i < L.w; i++) { const o = el('option', null, L.head && L.rows[0][i] ? L.rows[0][i] : 'Colonne ' + (i < 26 ? String.fromCharCode(65 + i) : i + 1)); o.value = i; s.appendChild(o); } s.value = L.c[k]; s.onchange = () => { L.c[k] = +s.value; A.store.set(KEY, JSON.stringify(L)); draw(); }; w.append(el('span', null, label), s); return w; };
+      const draw = () => {
+        const old = body.querySelector('.llist'), top = old ? old.scrollTop : 0; body.textContent = '';
+        if (!L) { body.append(el('p', null, 'Choisis ton fichier Excel ou CSV, avec un lot par ligne. Tu cocheras ensuite les lots dans l\'ordre : le premier coché devient le lot 1, le deuxième le lot 2.'), btn('Choisir mon fichier', () => fi.click(), 'block')); let sv = null; try { sv = JSON.parse(A.store.get(KEY)); } catch (e) { /* */ } if (sv && sv.rows) body.appendChild(btn('Reprendre ma dernière liste (' + sv.name + ')', () => { L = sv; draw(); }, 'ghost block')); return; }
+        const base = P.filter((x) => (x.kind || '') === kind).length, have = new Set(P.map((x) => plain(x.name))), idx = L.rows.map((_, i) => i).filter((i) => (i || !L.head) && cell(i, 0)), shown = idx.filter((i) => !flt || L.rows[i].some((v) => plain(v).includes(plain(flt)))); order = order.filter((i) => idx.includes(i));
+        const dest = el('div', 'btnrow'); [['', 'Pour la tombola'], ['loto', 'Pour le loto']].forEach(([v, l]) => { const b = btn(l, () => { kind = v; draw(); }, kind === v ? 'sm' : 'ghost sm'); b.setAttribute('aria-pressed', kind === v); dest.appendChild(b); });
+        const cols = el('div', 'lcols'); cols.append(colSel('Nom du lot', 0), colSel('Offert par', 1, 1), colSel('Description', 2, 1)); const hd = el('label', 'lhdr'), hc = el('input'); hc.type = 'checkbox'; hc.checked = L.head; hc.onchange = () => { L.head = hc.checked; draw(); }; hd.append(hc, el('span', null, 'La première ligne contient les titres'));
+        const q = el('input'); q.placeholder = 'Chercher un lot'; q.value = flt; q.oninput = () => { flt = q.value; draw(); const n = body.querySelector('.lq'); n.focus(); n.setSelectionRange(flt.length, flt.length); }; q.className = 'lq';
+        const list = el('div', 'llist'); shown.forEach((i) => {
+          const k = order.indexOf(i), r = el('div', 'lrow' + (k >= 0 ? ' on' : '')), t = el('button', 'lchk'); t.type = 'button'; t.setAttribute('role', 'checkbox'); t.setAttribute('aria-checked', k >= 0); t.onclick = () => { if (k >= 0) order.splice(k, 1); else order.push(i); draw(); };
+          t.append(el('i', null, k >= 0 ? '✔' : ''), el('span', null, [el('b', null, cell(i, 0)), el('small', null, [cell(i, 1) ? 'Offert par ' + cell(i, 1) : '', cell(i, 2), have.has(plain(cell(i, 0))) ? 'déjà dans tes lots' : ''].filter(Boolean).join(' · '))])); r.appendChild(t);
+          if (k >= 0) { const s = el('select', 'lnum'); s.setAttribute('aria-label', 'Numéro du lot ' + cell(i, 0)); order.forEach((_, n) => { const o = el('option', null, lotName(base + n + 1, kind)); o.value = n; s.appendChild(o); }); s.value = k; s.onchange = () => { order.splice(k, 1); order.splice(+s.value, 0, i); draw(); }; r.appendChild(s); } list.appendChild(r);
+        }); if (!shown.length) list.appendChild(el('div', 'muted', 'Aucun lot trouvé. Vérifie la colonne « Nom du lot ».'));
+        const tools = el('div', 'btnrow'); tools.append(btn('Tout cocher dans l\'ordre', () => { shown.forEach((i) => { if (!order.includes(i)) order.push(i); }); draw(); }, 'ghost sm'), btn('Tout décocher', () => { order = []; draw(); }, 'ghost sm'), btn('Autre fichier', () => fi.click(), 'ghost sm'));
+        const add = async (rep) => { const N = order.map((i) => ({ id: Math.random().toString(36).slice(2, 7), name: cell(i, 0).slice(0, 80), donor: cell(i, 1).slice(0, 60), text: cell(i, 2), img: '', kind })); if (rep) for (let i = P.length - 1; i >= 0; i--) if ((P[i].kind || '') === kind) P.splice(i, 1); if (P.length + N.length > 300) return A.toast('300 lots au maximum'); P.push(...N); await save(); close(); window._H.paint(true); A.toast(N.length + (N.length > 1 ? ' lots ajoutés' : ' lot ajouté')); };
+        const n = order.length, ok = btn(n ? 'Ajouter ' + (n > 1 ? 'ces ' + n + ' lots' : 'ce lot') : 'Coche au moins un lot', () => add(false), 'block'); ok.disabled = !n; const ft = el('div', 'lfoot'); ft.appendChild(ok); if (n && base) ft.appendChild(btn('Remplacer mes ' + base + ' lots actuels ' + (kind ? 'du loto' : 'de la tombola'), () => { if (confirm('Remplacer les ' + base + ' lots actuels par ces ' + n + ' ?')) add(true); }, 'ghost block'));
+        body.append(dest, cols, hd, el('div', 'small', 'Touche les lots dans l\'ordre. Tu peux changer le numéro à droite.'), q, tools, list, ft); list.scrollTop = top;
+      };
+      box.append(fi, body); draw();
+    });
+  }
   function prizesCard() {
     const E = EVD(); E.prizes = E.prizes || []; const P = E.prizes, box = el('div');
     const save = async () => { await A.api('/api/event', { e: CODE(), patch: { prizes: P } }); };
     P.forEach((p, i) => { const r = el('div', 'edit'), nm = input('pzn' + p.id, 'Nom du lot', { v: p.name }), dn = input('pzd' + p.id, 'Offert par (ex : Boulangerie Dupont)', { v: p.donor }), tx = input('pzt' + p.id, 'Petit texte (facultatif)', { v: p.text });
       nm.oninput = () => { p.name = nm.value; }; dn.oninput = () => { p.donor = dn.value; }; tx.oninput = () => { p.text = tx.value; };
       const lg = el('span'), shw = () => { lg.textContent = ''; if (p.img) { const im = el('img'); im.src = '/m/' + p.img; im.style.cssText = 'height:3em;border-radius:.4em;background:#fff'; lg.appendChild(im); } }; shw();
-      r.append(row(el('b', null, '#' + (i + 1)), nm, (() => { const k = el('select'); [['', '🎟️ Tombola'], ['loto', '🎱 Loto']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; k.appendChild(o); }); k.value = p.kind || ''; k.onchange = () => { p.kind = k.value; }; return k; })(), lg, filePick(p.img ? 'Changer la photo' : '📷 Photo', 'image/*', async (f) => { const x = await uploadImg(f, 'prize'); p.img = x.id; shw(); })), row(dn), row(tx),
+      r.append(row(el('b', null, lotName(lotRank(P, i), p.kind)), nm, (() => { const k = el('select'); [['', '🎟️ Tombola'], ['loto', '🎱 Loto']].forEach(([v, l]) => { const o = el('option', null, l); o.value = v; k.appendChild(o); }); k.value = p.kind || ''; k.onchange = () => { p.kind = k.value; save().then(() => window._H.paint(true)); }; return k; })(), lg, filePick(p.img ? 'Changer la photo' : '📷 Photo', 'image/*', async (f) => { const x = await uploadImg(f, 'prize'); p.img = x.id; shw(); })), row(dn), row(tx),
         row(btn('↑', () => { if (i) { [P[i - 1], P[i]] = [P[i], P[i - 1]]; save().then(() => window._H.paint(true)); } }, 'ghost sm'), btn('↓', () => { if (i < P.length - 1) { [P[i + 1], P[i]] = [P[i], P[i + 1]]; save().then(() => window._H.paint(true)); } }, 'ghost sm'), btn('🗑', () => { P.splice(i, 1); save().then(() => window._H.paint(true)); }, 'danger sm'))); box.appendChild(r); });
+    const imp = btn('Importer mes lots (Excel)', () => importLots(P, save)); box.insertBefore(imp, box.firstChild);
     if (!P.length) box.appendChild(el('div', 'muted', 'Aucun lot : la tombola utilise sa liste de texte simple.'));
     box.append(row(btn('➕ Ajouter un lot', () => { P.push({ id: Math.random().toString(36).slice(2, 5), name: 'Nouveau lot', donor: '', text: '', img: '' }); window._H.paint(true); }), btn('💾 Enregistrer les lots', async () => { await save(); A.toast('Lots enregistrés ✔'); }, 'ok')),
       el('div', 'small muted', 'La tombola tire ses lots dans cet ordre ; le loto prend les siens dans l\'ordre (quine, double quine, carton plein, puis partie suivante). Sur l\'écran : la photo, le nom du lot et « Merci à … pour ce lot ».'));

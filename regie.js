@@ -77,7 +77,7 @@
       box.appendChild(el('h2', null, 'Aucun jeu en cours'));
       box.appendChild(el('div', 'rq', nxt ? clean(nxt.title) : prog.length ? 'Le programme est terminé' : 'Le programme est vide'));
       box.appendChild(el('div', 'rline', nxt ? 'C\'est le prochain jeu au programme. L\'écran projeté affiche le QR code en attendant.' : 'Ajoute un jeu dans Avant › Programme, ou lance un jeu libre avec « Jeux ».'));
-      if (nxt) c.append(btn('Lancer', () => act('launch', { id: nxt.id }), 'ok'), btn('Passer ce jeu', () => act('next'), 'ghost'));
+      if (nxt) c.append(btn('Lancer', () => act('launch', { id: nxt.id }), 'ok'), btn('Passer ce jeu', () => H.skipItem(nxt.id, clean(nxt.title)), 'ghost'));
       c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.append(ambLine(), c); return box;
     }
     const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
@@ -240,7 +240,7 @@
   function progRows(live) {
     const p = H.EVD.program || [];
     return p.map((it, i) => {
-      const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? 'Déjà joué' : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer') + ' · ' + (it.key === 'break' ? 'Pause' : H.ambTxt(H.ambOf(it))))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
+      const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? (it.skipped ? 'Passé' : 'Déjà joué') : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer') + ' · ' + (it.key === 'break' ? 'Pause' : H.ambTxt(H.ambOf(it))))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
       const nm = clean(it.title), up = btn('↑', () => H.moveItem(it.id, -1), 'ghost sm'), dn = btn('↓', () => H.moveItem(it.id, 1), 'ghost sm');
       up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), up, dn); return r;
     });
@@ -254,7 +254,7 @@
     if (k === 'style') { c.append(A.stylePicker(S().ev.theme, (id) => act('theme', { id }))); return [c]; }
     if (k === 'jeux') return progRows();
     if (k === 'equipes') return card(/^👥 Équipes|Équipes : composition/);
-    if (k === 'lots') return card(/Lots \(|^🎁 Lots|Lots|^🤝 Sponsors|Cartons de loto/);
+    if (k === 'lots') return card(/^🎁 Lots/).concat(card(/^🤝 Sponsors|Cartons de loto/));
     if (k === 'buvette') { const n = (((HS().x || {}).bar || {}).items || []).length; c.append(el('p', null, n ? 'Ta carte contient ' + n + ' articles. Règle les prix, le personnel et les jetons dans la buvette.' : 'Si tu vends à boire ou à manger, crée ta carte et un accès pour chaque vendeur. Sinon, passe cette étape.'), btn('Régler la carte', () => H.go('bar', 'carte')), btn('Créer un vendeur', () => H.go('bar', 'equipe'), 'ghost')); return [c]; }
     if (k === 'invites') return card(/Liens & QR code/);
     return [readyCard()];
