@@ -455,6 +455,10 @@ function hostAction(ev, a, d, sess) {
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(wall|gb|env|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (a === 'after.suggest') return X2.afterSuggest(ev, d.id);
+  if (a === 'after.put') { /* mettre un jeu juste après celui en cours : déplacé s'il est déjà au programme, sinon ajouté */
+    const P = ev.program, from = d.id ? P.findIndex((x) => x.id === d.id) : -1; let it; if (d.id) { if (from < 0) return { err: 'Élément introuvable' }; [it] = P.splice(from, 1); } else it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' };
+    const cid = ev.live.cur && ev.live.cur.itemId, c = cid ? P.findIndex((x) => x.id === cid) : -1, u = P.findIndex((x) => x.on && !x.done); P.splice(c >= 0 ? c + 1 : u >= 0 ? u : P.length, 0, it); dirty(ev); saveLater(); return { ok: true, id: it.id };
+  }
   if (a === 'after.add') { const i = ev.program.findIndex((x) => x.id === d.id); if (i < 0) return { err: 'Élément introuvable' }; const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; ev.program.splice(i + 1, 0, it); dirty(ev); saveLater(); return { ok: true, id: it.id }; }
   if (/^goal\./.test(a)) { const r = X2.goalHost(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(acc|reg|prop|tz|ref)\./.test(a)) { const r = AC.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }

@@ -8,8 +8,9 @@
   const lvlTxt = (n) => '●'.repeat(n || 1) + '○'.repeat(4 - (n || 1));
   /* ambiance d'un jeu (même logique que les prévisions d'ambiance) et nombre de fois où il est déjà au programme */
   const ACT = ['reflex', 'chairs', 'perform', 'bomb', 'duel', 'draw', 'bid', 'werewolf', 'imposter'], CALM = ['choice', 'vote', 'text', 'order', 'number', 'submitvote', 'top5', 'match', 'hangman', 'wordsearch', 'memory', 'petitbac', 'chain'];
-  const enOf = (d, kind) => { const m = d.mode || ''; if (kind === 'anim') return 50; if (ACT.includes(m)) return 85; if (d.cat === 'musique' || m === 'bingo') return 75; if (d.cat === 'duels') return 72; if (CALM.includes(m)) return 42; return 55; };
+  const enOf = (d, kind) => { const m = d.mode || ''; if (kind === 'anim') return 50; if (ACT.includes(m)) return 85; if (d.cat === 'music' || m === 'bingo') return 75; if (CALM.includes(m)) return 42; if (d.cat === 'duels') return 72; return 55; };
   const AMB = (e) => e >= 80 ? ['🔥🔥🔥', 'Très animé', '#ef4444'] : e >= 65 ? ['🔥🔥', 'Animé', '#f59e0b'] : e >= 50 ? ['🔥', 'Ambiance moyenne', '#eab308'] : ['😌', 'Calme', '#38bdf8'];
+  const ambTxt = (e) => AMB(e)[1], ambOf = (it) => (it.key === 'break' ? 20 : it.key === 'finale' ? 92 : enOf(defOf(it) || {}, it.kind));
   const chipS = (t) => { const x = el('span', 'bdg', t); return x; };
   const planned = () => { const m = {}; try { (G().SNAP.host.program || []).forEach((it) => { m[it.key] = (m[it.key] || 0) + 1; }); } catch (e) { /* */ } return m; };
   const gBadges = (g, kind, cnt) => { const a = AMB(enOf(g, kind)), n = cnt[g.key] || 0, w = el('div'); w.append(chipS(a[0] + ' ' + a[1], a[2]), n ? chipS('✔ Déjà au programme : ' + n + ' fois', '#22c55e') : ''); if (kind === 'game' && g.lvl) w.append(chipS(g.lvl <= 1 ? 'Règles simples' : g.lvl === 2 ? 'Règles moyennes' : 'Règles à expliquer', '#8b5cf6')); return w; };
@@ -284,7 +285,7 @@
   const replaceItem = (id, title) => { if (notHost()) return; if (isCur(id)) return A.toast('Ce jeu est en cours : arrête-le d\'abord'); pickGame(async (kind, key) => { const p = await freshProg(), i = p.findIndex((x) => x.id === id); if (i < 0) return; const it = mkProg(kind, key); p[i] = it; await saveProg(); A.toast('« ' + title + ' » remplacé par « ' + it.title + ' »'); itemEditor(it, saveProg); }); return true; };
   const moveItem = async (id, d) => { if (notHost()) return; const p = await freshProg(), i = p.findIndex((x) => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; await saveProg(); };
   /* le crayon : tout ce qu'on peut faire d'un jeu du programme */
-  const itemMenu = (id, title) => { if (notHost()) return; modal(title, (box, close) => { const g = el('div', 'gmenu'); g.append(btn('Modifier le jeu et ses questions', () => { close(); editItem(id); }), btn('Remplacer par un autre jeu', () => { close(); replaceItem(id, title); }, 'ghost'), btn('Monter dans la liste', () => moveItem(id, -1), 'ghost'), btn('Descendre dans la liste', () => moveItem(id, 1), 'ghost'), btn('Supprimer du programme', async () => { if (await removeItem(id, title)) close(); }, 'danger')); box.appendChild(g); }); };
+  const itemMenu = (id, title) => { if (notHost()) return; modal(title, (box, close) => { const g = el('div', 'gmenu'); g.append(btn('Modifier le jeu et ses questions', () => { close(); editItem(id); }), btn('Remplacer par un autre jeu', () => { close(); replaceItem(id, title); }, 'ghost'), btn('Que mettre après ?', () => { close(); afterBox({ id }); }, 'ghost'), btn('Monter dans la liste', () => moveItem(id, -1), 'ghost'), btn('Descendre dans la liste', () => moveItem(id, 1), 'ghost'), btn('Supprimer du programme', async () => { if (await removeItem(id, title)) close(); }, 'danger')); box.appendChild(g); }); };
   /* choisir un invité : en ligne d'abord, recherche, et une personne sans téléphone si besoin */
   const pickPlayer = (title, o, cb) => modal(title, (box, close) => {
     const h = (window._H.SNAP || {}).host || {}, all = (h.players || []).filter((p) => p.id !== o.not).sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.name.localeCompare(b.name, 'fr')), q = el('input'), g = el('div', 'plgrid'), nT = +((h.settings || {}).teams) || 0;
@@ -297,7 +298,7 @@
   const ctl = (x) => { if (!x) return; if (!x.players) return H('g', { a: x.a, d: x.d }); if (document.querySelector('.plgrid')) return; const t = String(x.l).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '').trim(); pickPlayer(t, { not: x.not, help: x.help, free: true }, (r) => H('g', { a: x.a, d: r })); };
   /* donner des points à la main, dans n'importe quel jeu */
   const givePts = () => { const n = el('input'), top = el('div', 'plpts'); n.type = 'number'; n.value = 10; n.min = -1000; n.max = 1000; const chips = [5, 10, 20, 50].map((v) => btn('+' + v, () => { n.value = v; sel(); }, 'ghost sm')), sel = () => chips.forEach((c, i) => c.classList.toggle('sel', [5, 10, 20, 50][i] === +n.value)); n.oninput = sel; sel(); top.append(el('span', null, 'Points :'), ...chips, n); pickPlayer('Donner des points à', { top, keep: true, help: 'Clique sur chaque gagnant. « Annuler » en haut de la régie corrige une erreur.' }, async (r) => { const v = Math.round(+n.value); if (!v) return A.toast('Indique le nombre de points'); const x = await H('score', { pid: r.pid, delta: v }); if (!x || !x.err) A.toast((v > 0 ? '+' : '') + v + ' pour ' + r.name); }); };
-  Object.assign(window._H, { pickPlayer, ctl, givePts, removeItem, replaceItem, moveItem, itemMenu }); window._H.freshProg = freshProg; window._H.saveProg = saveProg; window._H.addGame = addGame; window._H.editItem = editItem;
+  Object.assign(window._H, { pickPlayer, ctl, givePts, removeItem, replaceItem, moveItem, itemMenu }); Object.assign(window._H, { afterBox, ambTxt, ambOf }); window._H.freshProg = freshProg; window._H.saveProg = saveProg; window._H.addGame = addGame; window._H.editItem = editItem;
   function pauseAfter(it) {
     const old = document.getElementById('afterbox'); if (old) old.remove(); const box = el('div', 'card'); box.id = 'afterbox'; box.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9999;max-width:30em;width:92%;max-height:80vh;overflow:auto;box-shadow:0 10px 40px #000a';
     const tracks = (((window._H.SNAP || {}).host || {}).x || {}).tracks || [];
@@ -318,10 +319,10 @@
   }
   async function afterBox(it) {
     let r; try { r = await window._H.H('after.suggest', { id: it.id }); } catch (e) { return; } if (!r || r.err) { A.toast((r && r.err) || 'Impossible'); return; }
-    const old = document.getElementById('afterbox'); if (old) old.remove(); const box = el('div', 'card'); box.id = 'afterbox'; box.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:9999;max-width:30em;width:92%;max-height:75vh;overflow:auto;box-shadow:0 10px 40px #000a';
-    box.appendChild(el('h3', null, '💡 Que mettre après ' + (r.after.emoji || '') + ' ' + r.after.title + ' ?'));
-    r.list.forEach((s) => { const c = el('div', 'pi'); c.style.cssText = 'display:flex;align-items:center;gap:.5em;flex-wrap:wrap'; const tt = el('div'); tt.style.cssText = 'flex:1;min-width:9em'; tt.append(el('b', null, s.title), el('div', 'small muted', s.why)); c.append(el('span', null, s.emoji), tt, btn('➕ Ajouter après', async () => { const o = await window._H.H('after.add', { id: it.id, key: s.key, kind: s.kind }); if (o && !o.err) { const fr = await A.api('/api/event?e=' + CODE()); const pg = EVD().program; pg.splice(0, pg.length, ...(fr.program || [])); box.remove(); window._H.paint(true); } else A.toast((o && o.err) || 'Erreur'); }, 'sm')); box.appendChild(c); });
-    box.appendChild(btn('Fermer', () => box.remove(), 'ghost')); document.body.appendChild(box);
+    modal('Que mettre après ' + r.after.title + ' ?', (box, close) => {
+      r.list.forEach((s) => { const c = el('div', 'sugg'); c.append(el('div', 'grow', [el('b', null, s.title), el('div', 'small', ambTxt(s.en) + ' · ' + s.why)]), btn('Ajouter après', async () => { const o = await window._H.H('after.add', { id: it.id, key: s.key, kind: s.kind }); if (o && !o.err) { await freshProg(); close(); window._H.paint(true); A.toast(s.title + ' ajouté'); } }, 'sm')); box.appendChild(c); });
+      box.appendChild(btn('Choisir moi-même', () => { close(); addGame(); }, 'ghost block'));
+    });
   }
   async function saveProg() { await A.api('/api/event', { e: CODE(), patch: { program: EVD().program } }); window._H.paint(true); }
   async function saveSponsors() { await A.api('/api/event', { e: CODE(), patch: { sponsors: EVD().sponsors } }); A.toast('Sponsors enregistrés'); }

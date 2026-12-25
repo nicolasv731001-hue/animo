@@ -47,6 +47,29 @@
   const seen = {};
   function timerOf() { const t = ((S() || {}).view || []).find((b) => b && b.t === 'timer' && b.endsAt); return t ? t.endsAt : 0; }
   setInterval(() => { document.querySelectorAll('.rtime[data-end]').forEach((x) => { const s = Math.ceil((+x.dataset.end - A.now()) / 1000); const t = s > 0 ? (s >= 90 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + ' s') : ''; if (x.textContent !== t) x.textContent = t; }); }, 250);
+  /* ---------- niveau d'ambiance et proposition du jeu suivant ---------- */
+  const lvlOf = (n) => (n < 35 ? ['Salle calme', 'low'] : n < 65 ? ['Ambiance correcte', 'mid'] : ['Salle chaude', 'high']);
+  const bars = (n, cls) => { const g = el('span', 'gau ' + cls), k = Math.max(1, Math.ceil(n / 20)); for (let i = 0; i < 5; i++) g.appendChild(el('i', i < k ? 'on' : '')); g.setAttribute('aria-hidden', 'true'); return g; };
+  function ambLine() {
+    const a = HS().assist; if (!a || !isHost()) return ''; const w = el('div', 'amb'), L = lvlOf(a.score), b = el('button', 'ambb', a.fresh ? [el('b', null, 'Ambiance'), el('span', null, 'pas encore mesurée')] : [bars(a.score, L[1]), el('b', null, L[0])]); b.type = 'button'; b.onclick = () => popup('ambi'); w.appendChild(b);
+    const nx = (HS().program || []).find((p) => p.on !== false && !p.done && !p.cur), s = (a.suggestions || []).find((x) => S().curInfo || !nx || x.id !== nx.id); if (s) { const p = el('button', 'ambp', [el('span', 'small', 'Je te propose ensuite'), el('b', null, clean(s.title))]); p.type = 'button'; p.title = s.why || ''; p.onclick = () => popup('ambi'); w.appendChild(p); }
+    w.appendChild(btn('Que mettre après ?', () => popup('ambi'), 'ghost sm')); return w;
+  }
+  const putNext = async (s) => { const r = await act('after.put', s.id ? { id: s.id } : { key: s.key, kind: s.kind }); if (!r || r.err) return; await H.freshProg(); popup(null); A.toast(clean(s.title) + ' est le prochain jeu'); };
+  function ambCards() {
+    const a = HS().assist; if (!a) return []; const L = lvlOf(a.score), d = el('div', 'card'), cur = S().curInfo;
+    if (a.fresh) d.appendChild(el('div', null, 'L\'ambiance se mesure dès le premier jeu.')); else { const h = el('div', 'ambh ' + L[1], [bars(a.score, L[1]), el('b', null, L[0]), el('span', null, a.score + ' sur 100')]); h.title = 'Calculé avec le nombre de joueurs qui répondent, les réactions envoyées et le temps depuis la dernière pause'; d.append(h, el('div', 'small', a.why.charAt(0).toUpperCase() + a.why.slice(1))); }
+    d.appendChild(el('h3', null, cur ? 'Que mettre après ' + clean(cur.title) + ' ?' : 'Quel jeu lancer maintenant ?'));
+    (a.suggestions || []).forEach((s) => { const r = el('div', 'sugg'); r.append(el('div', 'grow', [el('b', null, clean(s.title)), el('div', 'small', [H.ambTxt(s.en), s.fromProg ? 'au programme' : '', s.why === 'prévu dans ton programme' ? '' : s.why].filter(Boolean).join(' · '))]), btn('Mettre après', () => putNext(s), 'sm'), btn('Lancer', () => { if (cur && !confirm('Arrêter « ' + clean(cur.title) + ' » et lancer « ' + clean(s.title) + ' » maintenant ?')) return; popup(null); act(s.id ? 'launch' : 'launchAdhoc', s.id ? { id: s.id } : { kind: s.kind, key: s.key }); }, 'ghost sm')); d.appendChild(r); });
+    d.appendChild(btn('Choisir moi-même', () => { popup(null); H.addGame(); }, 'ghost sm')); return [d];
+  }
+  /* Préparer : ambiance prévue, une barre par jeu */
+  function planLine() {
+    const f = HS().forecast; if (!f || !f.curve.length) return null; const w = el('div', 'pamb'), g = el('div', 'curve'), t = f.ambiance.avg >= 68 ? 'Salle chaude' : f.ambiance.avg >= 50 ? 'Ambiance correcte' : 'Salle plutôt calme';
+    f.curve.slice(0, 40).forEach((x) => { const i = el('i', x.en >= 65 ? 'high' : x.en >= 40 ? 'mid' : 'low'); i.style.height = Math.max(15, x.en) + '%'; i.title = clean(x.title) + ' : ' + H.ambTxt(x.en).toLowerCase(); g.appendChild(i); });
+    const n = f.tips.length + (f.adj || []).length; w.append(el('div', 'pat', [el('span', 'small', 'Ambiance prévue'), el('b', null, t)]), g, btn(n ? 'Conseils (' + n + ')' : 'Conseils', () => H.modal('Conseils pour ton programme', (box) => { const c = H.forecastCard && H.forecastCard(); if (c) box.appendChild(c); }), 'ghost sm')); return w;
+  }
+
   function regie() {
     const s = S(), h = HS(), cur = s.curInfo, lv = h.live || {}, box = el('div', 'regie'), prog = h.program || [], nxt = prog.find((p) => p.on !== false && !p.done && !p.cur);
     const c = el('div', 'ctrls');
@@ -55,7 +78,7 @@
       box.appendChild(el('div', 'rq', nxt ? clean(nxt.title) : prog.length ? 'Le programme est terminé' : 'Le programme est vide'));
       box.appendChild(el('div', 'rline', nxt ? 'C\'est le prochain jeu au programme. L\'écran projeté affiche le QR code en attendant.' : 'Ajoute un jeu dans Avant › Programme, ou lance un jeu libre avec « Jeux ».'));
       if (nxt) c.append(btn('Lancer', () => act('launch', { id: nxt.id }), 'ok'), btn('Passer ce jeu', () => act('next'), 'ghost'));
-      c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.appendChild(c); return box;
+      c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.append(ambLine(), c); return box;
     }
     const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
     top.append(el('h2', null, clean(cur.title)), el('span', 'rst', (PH[ph] || ph || '') + (lv.n ? ' · Manche ' + Math.max(1, lv.r) + ' / ' + lv.n : '')), el('span', 'grow'), tm); box.appendChild(top);
@@ -77,7 +100,7 @@
     const L = (h.controls || []).slice(), main = L.filter((x) => x.primary), oth = L.filter((x) => !x.primary), room = 5 - Math.min(2, main.length);
     main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.primary ? 'ok' : 'ghost')));
     if (oth.length > room) c.appendChild(btn('Plus (' + (oth.length - room + 1) + ')', () => popup('cmds'), 'ghost'));
-    if (!main.length && c.firstChild) c.firstChild.classList.add('solo'); box.appendChild(c);
+    if (!main.length && c.firstChild) c.firstChild.classList.add('solo'); box.append(ambLine(), c);
     const nx = el('div', 'next'); nx.append(btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', btn('Donner des points', () => H.givePts(), 'ghost sm'), el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
     return box;
   }
@@ -158,6 +181,7 @@
     programme: ['Tout le programme', () => (isHost() ? progRows(true) : card(/^📋 Programme$/))],
     valid: ['À valider', () => card(/à valider|Karaoké, demandes|Envois des invités/)],
     pret: ['Prêt pour ce soir', () => [readyCard()]],
+    ambi: ['Ambiance et jeu suivant', () => ambCards()],
     carton: ['Contrôle du loto', () => [lotoCard()]],
     cmds: ['Toutes les commandes du jeu', () => { const d = el('div', 'card'), r = el('div', 'row'); (HS().controls || []).forEach((x) => r.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.primary ? 'ok' : 'ghost'))); d.append(el('h3', null, 'Commandes'), r); return [d]; }],
     rep: ['Réponses et temps', () => {
@@ -216,9 +240,9 @@
   function progRows(live) {
     const p = H.EVD.program || [];
     return p.map((it, i) => {
-      const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? 'Déjà joué' : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer'))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
+      const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? 'Déjà joué' : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer') + ' · ' + (it.key === 'break' ? 'Pause' : H.ambTxt(H.ambOf(it))))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
       const nm = clean(it.title), up = btn('↑', () => H.moveItem(it.id, -1), 'ghost sm'), dn = btn('↓', () => H.moveItem(it.id, 1), 'ghost sm');
-      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), up, dn); return r;
+      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), up, dn); return r;
     });
   }
   function stepNodes(k) {
@@ -243,7 +267,7 @@
     else pager(bd, nodes, 'prep', cur[0] === 'jeux' ? 5000 : cur[0] === 'equipes' || cur[0] === 'lots' ? 400 : 5000);
     if (i) ft.appendChild(btn('Étape précédente', () => goStep(PREP[i - 1][0]), 'ghost')); ft.appendChild(el('span', 'grow'));
     if (i < PREP.length - 1) ft.appendChild(btn('Étape suivante : ' + PREP[i + 1][1].toLowerCase(), () => goStep(PREP[i + 1][0]))); else ft.appendChild(btn(HS().status === 'live' ? 'Aller à la soirée' : 'Démarrer la soirée', async () => { if (HS().status !== 'live') await act('status', { s: 'live' }); H.go('pendant', 'now'); }));
-    main.append(hd, bd, ft); w.append(nav, main); root.textContent = ''; root.appendChild(w);
+    const pl = cur[0] === 'jeux' ? planLine() : null; if (pl) main.append(hd, pl, bd, ft); else main.append(hd, bd, ft); w.append(nav, main); root.textContent = ''; root.appendChild(w);
   }
 
   /* appelé par tileGrid (host10) : renvoie true quand la régie « un écran » s'occupe de l'affichage */
