@@ -399,7 +399,7 @@ R.escape = makeFree({
 });
 
 // ============ DUEL (jeu principal) ============
-R.duel = D.engine; R.navy = require('./navale').engine;
+R.duel = D.engine; R.navy = require('./navale').engine; Object.assign(R, require('./salle').R);
 
 // ============ KARAOKÉ BATTLE & co : via perform (engines.js) ============
 

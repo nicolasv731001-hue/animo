@@ -439,6 +439,22 @@
   });
 
   // ===== ⚔️ Duels et équipes (12)
+  g('corde', 'Tir à la corde', '🪢', 'duels', 2, 'rope', 'Deux camps tapent sur leur téléphone : la corde bouge en direct sur l\'écran. Marche avec ou sans équipes.', {
+    schema: 'none', cfgf: [{ k: 'manches', l: 'Nombre de manches (3 = deux manches gagnantes)', t: 'num', d: 3 }, { k: 'secs', l: 'Durée maximale d\'une manche (s)', t: 'num', d: 25 }, PTS(15)], cfg: { manches: 3, secs: 25, pts: 15 }
+  });
+  g('chevaux', 'Course de chevaux', '🐎', 'fun', 2, 'horses', 'Chacun choisit son cheval, puis le fait avancer en tapant ou en répondant juste. La course se voit sur l\'écran.', {
+    schema: 'choice', cfgf: [{ k: 'how', l: 'Comment avancer', t: 'sel', o: ['En tapant sur le téléphone', 'En répondant juste aux questions'], v: ['tap', 'quiz'] }, { k: 'nb', l: 'Nombre de chevaux (2 à 8)', t: 'num', d: 5 }, { k: 'secs', l: 'En tapant : durée environ de la course (s)', t: 'num', d: 25 }, { k: 'quizN', l: 'Avec questions : nombre de questions environ', t: 'num', d: 5 }, { k: 'time', l: 'Avec questions : temps par question (s)', t: 'num', d: 12 }, { k: 'pts', l: 'Points du cheval gagnant (la moitié pour le 2e)', t: 'num', d: 15 }], cfg: { how: 'tap', nb: 5, secs: 25, quizN: 5, time: 12, pts: 15 },
+    sample: [Q('Combien de pattes ont deux chevaux ?', lines('4|6|8|10'), 2), Q('Quel fruit est jaune ?', lines('La cerise|La banane|La myrtille|La mûre'), 1), Q('Combien font 7 × 6 ?', lines('36|42|48|49'), 1), Q('Quel mois vient après avril ?', lines('Mars|Juin|Mai|Juillet'), 2), Q('Combien d\'heures dans deux jours ?', lines('24|36|48|72'), 2), Q('Quel animal dit « cocorico » ?', lines('Le canard|Le coq|Le dindon|L\'oie'), 1), Q('Combien de lettres dans l\'alphabet français ?', lines('24|25|26|28'), 2), Q('Quelle saison vient après l\'été ?', lines('L\'hiver|Le printemps|L\'automne'), 2)]
+  });
+  g('aligne4', 'Aligne 4', '🟡', 'duels', 2, 'four', 'Fais une ligne de 4 jetons avant l\'autre camp. En équipes, à tour de rôle, ou en duel un contre un.', {
+    schema: 'none', cfgf: [{ k: 'how', l: 'Façon de jouer', t: 'sel', o: ['En équipes : tout le camp vote', 'En équipes : un joueur à la fois, chacun son tour', 'Duel un contre un : deux joueurs tirés au sort'], v: ['camps', 'relais', 'duel'] }, { k: 'parties', l: 'Nombre de parties (en duel : nouveaux joueurs à chaque partie)', t: 'num', d: 1 }, { k: 'secs', l: 'Temps pour jouer un jeton (s)', t: 'num', d: 20 }, PTS(15)], cfg: { how: 'camps', parties: 1, secs: 20, pts: 15 }
+  });
+  g('disparu', 'Qu\'est-ce qui a disparu ?', '🫥', 'fun', 1, 'gone', 'Des images s\'affichent, l\'une d\'elles s\'efface : le premier qui trouve gagne le plus de points.', {
+    schema: 'none', cfgf: [{ k: 'manches', l: 'Nombre de manches', t: 'num', d: 5 }, { k: 'nbImg', l: 'Images à la 1re manche (une de plus à chaque manche)', t: 'num', d: 6 }, { k: 'look', l: 'Temps pour regarder (s)', t: 'num', d: 8 }, { k: 'time', l: 'Temps pour répondre (s)', t: 'num', d: 15 }, PTS(10)], cfg: { manches: 5, nbImg: 6, look: 8, time: 15, pts: 10 }
+  });
+  g('commune', 'L\'image en commun', '👀', 'fun', 1, 'common', 'Une seule image est à la fois sur ton téléphone et sur l\'écran. Trouve-la avant les autres !', {
+    schema: 'none', cfgf: [{ k: 'manches', l: 'Nombre de manches', t: 'num', d: 5 }, { k: 'nbImg', l: 'Images à la 1re manche (une de plus à chaque manche)', t: 'num', d: 6 }, { k: 'time', l: 'Temps par manche (s)', t: 'num', d: 25 }, PTS(10)], cfg: { manches: 5, nbImg: 6, time: 25, pts: 10 }
+  });
   g('navale', 'Bataille navale', '⚓', 'duels', 4, 'navy', 'Deux camps placent leurs bateaux, puis votent chaque tir sur les téléphones. Marche avec ou sans équipes.', {
     schema: 'none', cfgf: [{ k: 'fleet', l: 'Taille de la partie', t: 'sel', o: ['Courte : grille 6 × 6, 3 bateaux', 'Moyenne : grille 7 × 7, 4 bateaux', 'Longue : grille 8 × 8, 5 bateaux'], v: ['petite', 'moyenne', 'grande'] }, { k: 'secs', l: 'Temps par tir (s)', t: 'num', d: 20 }, { k: 'placeSecs', l: 'Temps pour placer les bateaux (s)', t: 'num', d: 60 }, PTS(30)], cfg: { fleet: 'petite', secs: 20, placeSecs: 60, pts: 30 }
   });
@@ -688,6 +704,11 @@
     dessincollectif: 'Tout le monde dessine le même thème sur son téléphone.\nLa fresque s\'affiche sur l\'écran géant, puis on vote pour le meilleur dessin.',
     defiphoto: 'Un défi photo est annoncé : prends la photo qui correspond avec ton téléphone.\nEnsuite tout le monde vote pour la meilleure.',
     morpion: 'Duel de morpion entre deux invités tirés au sort.\nIls jouent depuis leur téléphone, le plateau est sur l\'écran géant.',
+    corde: 'Deux camps, une corde.\nDès le signal, tape le plus vite possible sur ton téléphone.\nLe premier camp qui tire la corde de son côté gagne la manche.',
+    chevaux: 'Choisis ton cheval sur ton téléphone.\nPuis fais-le avancer : tape vite, ou réponds juste aux questions.\nTous ceux qui ont choisi le cheval gagnant marquent des points.',
+    aligne4: 'Le but : aligner 4 jetons, en ligne, en colonne ou en diagonale.\nQuand c\'est à toi ou à ton camp, touche une colonne sur ton téléphone.\nEn duel, les autres misent sur le gagnant.',
+    disparu: 'Regarde bien les images sur l\'écran.\nL\'une d\'elles disparaît : touche-la sur ton téléphone.\nUn seul essai, et le plus rapide gagne le plus.',
+    commune: 'Des images sont sur l\'écran, d\'autres sur ton téléphone.\nUne seule est aux deux endroits : touche-la.\nSi tu te trompes, attends 2 secondes et recommence.',
     pfc: 'Deux invités sont tirés au sort.\nIls choisissent pierre, feuille ou ciseaux sur leur téléphone : le premier à 2 points gagne.',
     bataillecartes: 'Deux invités sont tirés au sort.\nChacun retourne une carte sur son téléphone : la plus forte marque le point.',
     navale: 'Deux camps s\'affrontent.\n1) Placez vos bateaux sur le téléphone, puis touchez OK.\n2) À votre tour, chacun vote une case : la plus votée est tirée.\nTouché : votre camp rejoue. Le premier qui coule toute la flotte d\'en face gagne.'
@@ -725,7 +746,7 @@
 
 
   /* les jeux montrés d'abord ; tous les autres sont dans « Tous les jeux » */
-  const TOP = ['quiz', 'vraifaux', 'blindtest', 'loto', 'raffle', 'wheel', 'karaoke', 'mime', 'dessine', 'petitbac', 'tupreferes', 'quidenous', 'emojis', 'top5', 'chaises', 'actionverite', 'duel', 'break', 'finale'];
+  const TOP = ['quiz', 'vraifaux', 'blindtest', 'corde', 'chevaux', 'loto', 'raffle', 'wheel', 'karaoke', 'mime', 'dessine', 'petitbac', 'tupreferes', 'quidenous', 'emojis', 'top5', 'chaises', 'actionverite', 'duel', 'break', 'finale'];
   /* thèmes d'un même quiz */
   const QUIZ = ['quiz', 'quizcine', 'quizgeo', 'quizsport', 'quizanimaux', 'quizhistoire', 'quizgourmand', 'quizscience'];
   const C = { TOP, QUIZ, FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, THEME_CATS, contrast, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };

@@ -394,8 +394,8 @@ E.reflex = makeRounds({
   show(ev, st, rd, role, pid) {
     const bl = [], res = st.res || {};
     if (rd.kind === 'tap') bl.push({ t: 'bars', title: 'Nombre de tapes', rows: (res.list || []).slice(0, 8).map((x, i) => ({ label: pname(ev, x.pid), val: x.n, max: res.list[0].n, hot: i === 0 })) });
-    else if (rd.kind === 'react') bl.push({ t: 'bars', title: 'Temps de réaction', rows: (res.list || []).slice(0, 8).map((x, i) => ({ label: pname(ev, x.pid), val: Math.max(5, 100 - i * 10), hot: i === 0, sub: x.ms + ' ms' })) }, res.early && res.early.length ? { t: 'text', text: '🚫 Partis trop tôt : ' + nameList(ev, res.early) } : { t: 'text', text: '' });
-    else bl.push({ t: 'big', text: rd.target + ' s' }, { t: 'bars', title: 'Les plus précis', rows: (res.list || []).slice(0, 8).map((x, i) => ({ label: pname(ev, x.pid), val: Math.max(5, 100 - i * 10), hot: i === 0, sub: (x.ms / 1000).toFixed(2) + ' s (' + (x.diff >= 0 ? '+' : '') + (x.diff / 1000).toFixed(2) + ')' })) });
+    else if (rd.kind === 'react') bl.push({ t: 'bars', title: 'Temps de réaction', hideVal: true, rows: (res.list || []).slice(0, 8).map((x, i) => ({ label: pname(ev, x.pid), val: Math.max(5, 100 - i * 10), hot: i === 0, sub: x.ms + ' ms' })) }, res.early && res.early.length ? { t: 'text', text: '🚫 Partis trop tôt : ' + nameList(ev, res.early) } : { t: 'text', text: '' });
+    else bl.push({ t: 'big', text: rd.target + ' s' }, { t: 'bars', title: 'Les plus précis', hideVal: true, rows: (res.list || []).slice(0, 8).map((x, i) => ({ label: pname(ev, x.pid), val: Math.max(5, 100 - i * 10), hot: i === 0, sub: (x.ms / 1000).toFixed(2) + ' s (' + (x.diff >= 0 ? '+' : '') + (x.diff / 1000).toFixed(2) + ')' })) });
     if (role === 'player') bl.push(mineFb(st, pid));
     return bl;
   },

@@ -7,7 +7,7 @@
   const totR = (it) => { const c = it.cfg || {}, f = String(c.fuses || '').split(/[,;\n]+/).filter((x) => /\d\s*(?:-|–|à|a|\/)\s*\d/.test(x)).length; const nr = ((window._H.SNAP.host.x || {}).nRounds || {})[it.id]; return ((it.rounds || []).length || (it.cfg && it.cfg.draw && it.cfg.draw.length)) && nr > 0 ? nr : (it.rounds || []).length || (it.key === 'bombe' && (f || +c.bombN)) || (it.key === 'wheel' && +c.nSpins) || +c.nbRounds || +c.rounds || +c.manches || 0; };
   const lvlTxt = (n) => '●'.repeat(n || 1) + '○'.repeat(4 - (n || 1));
   /* ambiance d'un jeu (même logique que les prévisions d'ambiance) et nombre de fois où il est déjà au programme */
-  const ACT = ['reflex', 'chairs', 'perform', 'bomb', 'duel', 'draw', 'bid', 'werewolf', 'imposter'], CALM = ['choice', 'vote', 'text', 'order', 'number', 'submitvote', 'top5', 'match', 'hangman', 'wordsearch', 'memory', 'petitbac', 'chain'];
+  const ACT = ['rope', 'horses', 'reflex', 'chairs', 'perform', 'bomb', 'duel', 'draw', 'bid', 'werewolf', 'imposter'], CALM = ['choice', 'vote', 'text', 'order', 'number', 'submitvote', 'top5', 'match', 'hangman', 'wordsearch', 'memory', 'petitbac', 'chain'];
   const enOf = (d, kind) => { const m = d.mode || ''; if (kind === 'anim') return 50; if (ACT.includes(m)) return 85; if (d.cat === 'music' || m === 'bingo') return 75; if (CALM.includes(m)) return 42; if (d.cat === 'duels') return 72; return 55; };
   const AMB = (e) => e >= 80 ? ['🔥🔥🔥', 'Très animé', '#ef4444'] : e >= 65 ? ['🔥🔥', 'Animé', '#f59e0b'] : e >= 50 ? ['🔥', 'Ambiance moyenne', '#eab308'] : ['😌', 'Calme', '#38bdf8'];
   const ambTxt = (e) => AMB(e)[1], ambOf = (it) => (it.key === 'break' ? 20 : it.key === 'finale' ? 92 : enOf(defOf(it) || {}, it.kind));

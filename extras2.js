@@ -61,7 +61,7 @@ function ambient(ev) {
 }
 
 /* ---------- Assistant d'énergie ---------- */
-const ACTIVE = new Set(['reflex', 'chairs', 'perform', 'bomb', 'duel', 'draw', 'bid', 'werewolf', 'imposter']);
+const ACTIVE = new Set(['rope', 'horses', 'reflex', 'chairs', 'perform', 'bomb', 'duel', 'draw', 'bid', 'werewolf', 'imposter']);
 const CALM = new Set(['choice', 'vote', 'text', 'order', 'number', 'submitvote', 'top5', 'match', 'hangman', 'wordsearch', 'memory', 'petitbac', 'chain']);
 const catName = (id) => ((C.CATS.find((c) => c.id === id) || {}).name || 'animation').toLowerCase();
 function energy(ev) {

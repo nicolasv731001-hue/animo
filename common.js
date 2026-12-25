@@ -236,6 +236,8 @@
     ciseaux: '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M38 64 L80 10" stroke="#9ca3af" stroke-width="9" stroke-linecap="round"/><path d="M62 64 L20 10" stroke="#d1d5db" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="48" r="5" fill="#374151"/><circle cx="32" cy="76" r="13" fill="none" stroke="#ef4444" stroke-width="7"/><circle cx="68" cy="76" r="13" fill="none" stroke="#dc2626" stroke-width="7"/></svg>'
   };
   const iconEl = (k, cls) => { const s = el('span', 'ico ' + (cls || '')); s.innerHTML = ICONS[k] || ''; return s; };
+  /* couleurs des deux camps : celles des équipes de la soirée, sinon rouge et jaune */
+  const xcol = (b, n) => { if (b.cols) b.cols.forEach((c, i) => { n.style.setProperty('--c' + i, c); n.style.setProperty('--t' + i, C.contrast(c, '#ffffff') >= 3.6 ? '#fff' : '#111'); }); return n; };
   const B = {
     head(b) { const d = el('div', 'head'); d.append(el('span', null, b.name || ''), el('span', null, b.sub || '')); return d; },
     big(b) { return el('div', 'big', b.text); },
@@ -362,7 +364,7 @@
     tap(b) {
       const w = el('div'), btn = el('button', 'tapbtn'); btn.type = 'button'; btn.textContent = b.label || 'TAPE !'; w.appendChild(btn);
       if (b.mode === 'count' || b.mode === 'clap') {
-        const key = 'tap' + (b.startedAt || b.send), st = localSt[key] = localSt[key] || { n: b.count || 0, sent: 0, tm: null }, cnt = el('div', 'tapcount', st.n); w.appendChild(cnt);
+        const key = 'tap' + (b.startedAt || b.send), st = localSt[key] = localSt[key] || { n: (b.vals && b.vals.n) || b.count || 0, sent: 0, tm: null }, cnt = el('div', 'tapcount', st.n); w.appendChild(cnt);
         const flush = () => { if (b.mode === 'clap') { const n = st.n - st.sent; st.sent = st.n; if (n > 0) send(b.send, { n }); } else send(b.send, { n: st.n }); st.tm = null; };
         btn.onpointerdown = (e) => { e.preventDefault(); st.n++; cnt.textContent = st.n; if (!st.tm) st.tm = setTimeout(flush, 250); };
       } else if (b.mode === 'react') {
@@ -375,6 +377,30 @@
       return w;
     },
     clock(b) { const c = el('div', 'clock'); A.tick(c, () => { const e = (A.now() - b.startedAt) / 1000; c.textContent = e > b.hideAfter ? '⏱ ???' : e.toFixed(1); }); return c; },
+    /* ---------- jeux de salle ---------- */
+    camp(b) { const d = xcol(b, el('div', 'xcamp' + (b.side != null ? ' s' + b.side : ''), b.text)); if (b.color) { d.style.background = b.color; d.style.color = C.contrast(b.color, '#ffffff') >= 4 ? '#fff' : '#111'; } return d; },
+    /* une position qui glisse depuis la précédente, même si le bloc est redessiné */
+    rope(b) {
+      const w = xcol(b, el('div', 'xrope')), hd = el('div', 'xrh'), tr = el('div', 'xrt'), mv = el('div', 'xrm'), v = (p) => 'translateX(' + (p * 0.3) + '%)', old = localSt.rope == null ? 0 : localSt.rope;
+      [0, 1].forEach((i) => { const c = el('div', 'xcamp s' + i + (b.won === i ? ' win' : '')); c.append(el('b', null, b.names[i]), el('span', null, b.n[i] + (b.n[i] > 1 ? ' joueurs' : ' joueur')), el('span', 'xst', '★'.repeat(b.wins[i]) || '–')); hd.appendChild(c); });
+      const pp = (i) => { const g = el('div', 'xpp s' + i); for (let k = 0; k < Math.max(1, Math.min(5, b.n[i])); k++) g.appendChild(el('i')); return g; };
+      mv.append(pp(0), el('div', 'xrl', [el('i')]), pp(1)); mv.style.transform = v(b.pos); if (mv.animate && old !== b.pos) mv.animate([{ transform: v(old) }, { transform: v(b.pos) }], { duration: 520, easing: 'linear' }); localSt.rope = b.pos;
+      tr.append(el('div', 'xrc'), mv); w.append(hd, tr); return w;
+    },
+    race(b) {
+      const w = el('div', 'xrace'), old = localSt.race || {}, nw = {}; b.lanes.forEach((h, i) => {
+        const r = el('div', 'xln' + (h.rank === 1 ? ' win' : '')), nm = el('div', 'xnm'), tk = el('div', 'xtk'), hs = el('div', 'xhs', [el('span', null, '🐎')]), L = (p) => 'calc((100% - 3.2em) * ' + (p / 100) + ')', o = old[i] == null ? 0 : old[i];
+        nm.style.background = h.color; nm.style.color = C.contrast(h.color, '#ffffff') >= 4 ? '#fff' : '#111'; nm.append(el('b', null, h.name), el('small', null, h.n + (h.n > 1 ? ' joueurs' : ' joueur'))); hs.style.left = L(h.pos); hs.style.setProperty('--hc', h.color); if (hs.animate && o !== h.pos) hs.animate([{ left: L(o) }, { left: L(h.pos) }], { duration: b.told ? 1400 : 520, easing: b.told ? 'ease-out' : 'linear' }); nw[i] = h.pos;
+        tk.appendChild(hs); if (h.rank) tk.appendChild(el('b', 'xrk', h.rank === 1 ? '1er' : h.rank + 'e')); r.append(nm, tk); w.appendChild(r);
+      }); localSt.race = nw; return w;
+    },
+    horses(b) { const g = el('div', 'xhp'); b.items.forEach((h) => { const x = el('button', b.sel === h.id ? 'on' : ''); x.type = 'button'; x.setAttribute('aria-pressed', b.sel === h.id); x.style.background = h.color; x.style.color = C.contrast(h.color, '#ffffff') >= 4 ? '#fff' : '#111'; x.append(el('b', null, (b.sel === h.id ? '✔ ' : '') + h.name), el('small', null, h.n + (h.n > 1 ? ' joueurs' : ' joueur'))); x.onclick = () => send(b.send, { id: h.id }); g.appendChild(x); }); return g; },
+    c4(b) {
+      const g = xcol(b, el('div', 'xc4' + (b.act ? ' act' : '') + (b.cols ? ' eq' : ''))), won = new Set(b.win || []), n = b.w; for (let c = 0; c < n; c++) { const free = b.cells[c] == null, col = el(b.act && free ? 'button' : 'div', 'xcol' + (b.mine === c ? ' me' : '')); if (b.act && free) { col.type = 'button'; col.setAttribute('aria-label', 'Colonne ' + (c + 1)); col.onclick = () => send(b.send, { k: c }); }
+        col.appendChild(el('span', 'xv', (b.votes || {})[c] ? String(b.votes[c]) : b.act && free ? '▼' : String(c + 1))); for (let y = 0; y * n < b.cells.length; y++) { const k = y * n + c, v = b.cells[k], hole = el('i'), s = el('u', (v == null ? '' : 'p' + v) + (won.has(k) ? ' win' : '') + (b.last === k ? ' last' : '')); if (v != null) hole.appendChild(s); if (b.last === k && localSt.c4 !== k + '|' + b.cells.filter((x) => x != null).length) { localSt.c4 = k + '|' + b.cells.filter((x) => x != null).length; if (s.animate) s.animate([{ transform: 'translateY(-' + (y + 1) * 108 + '%)' }, { transform: 'none' }], { duration: 160 + y * 60, easing: 'ease-in' }); } col.appendChild(hole); } g.appendChild(col); } return g;
+    },
+    c4wrap(b) { const w = xcol(b, el('div', 'xc4w')), side = (i) => { const d = el('div', 'xcamp s' + i + (b.turn === i ? ' on' : '')); d.append(el('b', null, b.names[i]), el('span', 'xst', b.wins[i] ? '★'.repeat(Math.min(8, b.wins[i])) : '')); return d; }; w.append(side(0), B.c4(b.grid), side(1)); return w; },
+    pics(b) { const n = b.items.length, cols = b.phone ? (n <= 6 ? 2 : 3) : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 6 : n <= 14 ? 7 : 8, g = el('div', 'xpics' + (b.phone ? ' ph' : '') + (Math.ceil(n / cols) > 3 ? ' dense' : '')); g.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)'; b.items.forEach((x) => { const can = b.act && !x.st, c = el(can ? 'button' : 'div', x.st || ''), s = el('span', null, x.e); if (can) { c.type = 'button'; c.onclick = () => send(b.send, { k: x.k }); } s.style.transform = 'rotate(' + (x.r || 0) + 'deg) scale(' + ((x.z || 100) / 100) + ')'; c.appendChild(s); g.appendChild(c); }); return g; },
     /* bataille navale : une mer (téléphone) ou deux (écran projeté) */
     sea(b) {
       const g = el('div', 'sea'); g.style.gridTemplateColumns = '1.1em repeat(' + b.size + ',1fr)'; g.appendChild(el('i')); for (let i = 0; i < b.size; i++) g.appendChild(el('i', null, 'ABCDEFGH'[i]));
@@ -399,7 +425,7 @@
     rank(b, role) { const d = el('div', 'rank'); d.append(el('h3', null, b.title || 'Classement')); (b.rows || []).forEach((r) => d.appendChild(playerLine(r, CTX.pid && r.id === CTX.pid))); return d; },
     teams(b) { const d = el('div', 'teams'); (b.rows || []).forEach((r) => { const x = el('div', 'tm'); x.style.setProperty('--c', r.color); x.append(el('div', null, (r.emoji || '') + ' ' + r.name), el('b', null, r.val + (r.gain ? ' (+' + r.gain + ')' : '')), el('small', null, r.size + ' joueurs')); d.appendChild(x); }); return d; },
     podium(b) { const d = el('div', 'podium'), o = [1, 0, 2]; o.forEach((i) => { const r = b.rows[i]; if (!r) return; const x = el('div', 'pd p' + (i + 1)); x.append(el('div', null, ['🥇', '🥈', '🥉'][i]), el('div', 'av', r.av), el('div', null, r.name), el('b', null, r.val)); d.appendChild(x); }); return d; },
-    bars(b) { const d = el('div', 'bars'); if (b.title) d.append(el('h3', null, b.title)); const mx = Math.max(1, ...(b.rows || []).map((r) => r.max || r.val || 0)); (b.rows || []).forEach((r) => { const x = el('div', 'br' + (r.hot ? ' hot' : '')), i = el('i'); i.style.width = Math.round(100 * (r.val || 0) / (r.max || mx)) + '%'; x.append(i, el('span', null, r.label), el('span', null, [r.sub ? el('small', null, r.sub + ' ') : '', String(r.val)])); d.appendChild(x); }); return d; },
+    bars(b) { const d = el('div', 'bars'); if (b.title) d.append(el('h3', null, b.title)); const mx = Math.max(1, ...(b.rows || []).map((r) => r.max || r.val || 0)); (b.rows || []).forEach((r) => { const x = el('div', 'br' + (r.hot ? ' hot' : '')), i = el('i'); i.style.width = Math.round(100 * (r.val || 0) / (r.max || mx)) + '%'; x.append(i, el('span', null, r.label), el('span', null, [r.sub ? el(b.hideVal ? 'b' : 'small', null, r.sub + ' ') : '', b.hideVal ? '' : String(r.val)])); d.appendChild(x); }); return d; },
     board(b) { const d = el('div', 'board'); (b.rows || []).forEach((r) => { const x = el('div', 'bd' + (r.pts == null ? ' hid' : '')); x.append(el('span', 'r', r.rank), el('span', 'lb', r.label), el('span', 'pt', r.pts == null ? '' : r.pts + (r.n ? ' · ' + r.n : ''))); d.appendChild(x); }); return d; },
     gallery(b) {
       const d = el('div', 'gal'); (b.items || []).forEach((it) => { const x = el('div', 'gi' + (b.pick && !it.own ? ' pick' : '') + (b.sel === it.k ? ' sel' : '') + (it.own ? ' own' : '') + (it.truth ? ' truth' : '') + (it.win ? ' win' : '')); if (it.src) x.appendChild(img(it.src)); if (it.text) x.appendChild(el('div', null, it.text)); if (it.votes != null) x.appendChild(el('div', 'v', it.votes + ' 🗳')); if (it.by) x.appendChild(el('div', 'by', it.by)); if (b.pick && !it.own) x.onclick = () => { d.querySelectorAll('.gi').forEach((y) => y.classList.remove('sel')); x.classList.add('sel'); send(b.send, { k: it.k }); }; d.appendChild(x); }); return d;
