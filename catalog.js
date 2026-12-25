@@ -18,8 +18,8 @@
   const TH = (id, name, emoji, cat, fam, g, p, i, a, b, r, m, d) => ({ id, name, emoji, cat, fam, g, p, i, a, b, r: r.split(' ').map((x) => '#' + x), m, d: d || '' });
   const THEMES = [
     TH('kermesse', 'Kermesse', '🎪', 'base', 'k', '#1B3FB8', '#FFFFFF', '#14204A', '#FFC629', '#FFC629', 'FFC629 FFFFFF FF9A82 9AD7FF C9F0B8 E3C8FF', 'confetti'),
-    TH('pleinfeux', 'Plein feux', '🔦', 'base', 'f', '#0B0E11', '#171D22', '#F2F5F7', '#FFB21A', '#FFB21A', 'FFB21A 7FD1FF FF8F7A F2F5F7 B8E986 D9B8FF', ''),
-    TH('grandsoir', 'Grand soir', '🎭', 'base', 's', '#4B0F28', '#FFFFFF', '#3B0A1E', '#7A1F3D', '#F0C26E', 'F9D3DC F0C26E C6DDD0 E9E2F5 F7C9A9 CFE3F5', ''),
+    TH('pleinfeux', 'Plein feux', '🔦', 'base', 'f', '#0B0E11', '#171D22', '#F2F5F7', '#FFB21A', '#FFB21A', 'FFB21A 7FD1FF FF8F7A F2F5F7 B8E986 D9B8FF', 'etincelle'),
+    TH('grandsoir', 'Grand soir', '🎭', 'base', 's', '#4B0F28', '#FFFFFF', '#3B0A1E', '#7A1F3D', '#F0C26E', 'F9D3DC F0C26E C6DDD0 E9E2F5 F7C9A9 CFE3F5', 'etincelle'),
     TH('anniv', 'Anniversaire', '🎂', 'anniv', 'k', '#C2256A', '#FFFFFF', '#3D0B25', '#FFD23F', '#FFD23F', 'FFD23F FFFFFF 8FE3E0 FFB199 D6C2FF C3F0A8', 'ballon', 'Fredoka'),
     TH('annivchic', 'Anniversaire chic', '🥂', 'anniv', 's', '#14323A', '#FFFFFF', '#10262C', '#14323A', '#F2C0A2', 'F2C0A2 E3ECEE BFD9D2 F0D37A E6CDE0 C9D8F0', 'bulle'),
     TH('kids', 'Anniversaire enfants', '🦄', 'anniv', 'k', '#5B3BC4', '#FFFFFF', '#2A1A66', '#FFD84D', '#FFD84D', 'FFD84D 8CE8C8 FF9FC2 9ED4FF FFFFFF FFBE85', 'etoile', 'Fredoka'),
@@ -31,14 +31,14 @@
     TH('valentin', 'Saint-Valentin', '💘', 'fete', 's', '#8E1237', '#FFFFFF', '#4A0D1F', '#8E1237', '#FFC9D6', 'FFC9D6 FFFFFF FF9DB0 FFE1B8 E8D0F0 D3E8E0', 'coeur'),
     TH('paques', 'Pâques', '🐣', 'fete', 'k', '#2E6B3A', '#FFFFFF', '#183D20', '#FFE680', '#FFE680', 'FFE680 FFFFFF F5B8DC B7E6FF D9C6FF FFC79A', 'fleur', 'Fredoka'),
     TH('carnaval', 'Carnaval', '🎊', 'fete', 'k', '#6A1B9A', '#FFFFFF', '#33094D', '#FFD60A', '#FFD60A', 'FFD60A FF9EC9 9BF0D0 FFFFFF 9FD2FF FFB88A', 'confetti'),
-    TH('tricolore', '14 juillet, bal populaire', '🇫🇷', 'fete', 'k', '#12307F', '#FFFFFF', '#0E1F52', '#FFFFFF', '#FFB4B4', 'FFFFFF FFB4B4 BFD2FF FFD97A C8EBD0 E6D2FF', 'etoile'),
+    TH('tricolore', '14 juillet, bal populaire', '🇫🇷', 'fete', 'k', '#12307F', '#FFFFFF', '#0E1F52', '#D81E34', '#FFB4B4', 'FFFFFF FFB4B4 BFD2FF FFD97A C8EBD0 E6D2FF', 'etoile'),
     TH('halloween', 'Halloween', '🎃', 'fete', 'f', '#140B1C', '#23152F', '#F7EEFF', '#FF8A1F', '#FF8A1F', 'FF8A1F C9A2FF 9BE36B F5EBDD FF9DAF 8FD8E8', 'chauvesouris', 'Creepster'),
     TH('disco', 'Disco', '🪩', 'amb', 'f', '#1A0B3B', '#2B1759', '#FFFFFF', '#FF6FC3', '#FFD23F', 'FF6FC3 FFD23F 6FE3FF FFFFFF B6F28A FFA98A', 'etincelle'),
-    TH('neon', 'Néon', '💜', 'amb', 'f', '#07101A', '#12202E', '#EAFBFF', '#00E0C0', '#00E0C0', '00E0C0 FF7DC8 FFE45C 8FB4FF FF9E7A C6F07A', ''),
-    TH('annees80', 'Années 80', '📼', 'amb', 'f', '#22093F', '#371460', '#FFF3FF', '#3FE0E8', '#FF8AC4', '3FE0E8 FF8AC4 FFE04D FFFFFF B9A2FF 9BF0A8', '', 'Audiowide'),
+    TH('neon', 'Néon', '💜', 'amb', 'f', '#07101A', '#12202E', '#EAFBFF', '#00E0C0', '#00E0C0', '00E0C0 FF7DC8 FFE45C 8FB4FF FF9E7A C6F07A', 'eclair'),
+    TH('annees80', 'Années 80', '📼', 'amb', 'f', '#22093F', '#371460', '#FFF3FF', '#3FE0E8', '#FF8AC4', '3FE0E8 FF8AC4 FFE04D FFFFFF B9A2FF 9BF0A8', 'losange', 'Audiowide'),
     TH('karaoke', 'Karaoké', '🎤', 'amb', 'f', '#2A0A1E', '#431433', '#FFF1F6', '#FF8596', '#FFD166', 'FF8596 FFD166 8FE0FF FFFFFF C8B0FF A8EDB6', 'note'),
     TH('rock', 'Rock', '🎸', 'amb', 'f', '#121212', '#232323', '#F5F5F5', '#FF6A5E', '#FF6A5E', 'FF6A5E F5F5F5 FFC24B 9FB4C4 D5A6FF A8E08A', 'eclair'),
-    TH('elegant', 'Noir et or', '✨', 'amb', 's', '#14120D', '#FFFFFF', '#2A2414', '#5E4A12', '#E3C15A', 'E3C15A F1EBD8 CDBB8A FFFFFF E8C9B0 CFD8D0', ''),
+    TH('elegant', 'Noir et or', '✨', 'amb', 's', '#14120D', '#FFFFFF', '#2A2414', '#5E4A12', '#E3C15A', 'E3C15A F1EBD8 CDBB8A FFFFFF E8C9B0 CFD8D0', 'etincelle'),
     TH('blanc', 'Soirée blanche', '🤍', 'amb', 's', '#EDF0F6', '#FFFFFF', '#1E293B', '#334155', '#334155', 'CBD5E6 F0DDE4 E0D6F5 CBE6E1 F2E2BE D6DEE4', 'plume'),
     TH('plage', 'Plage et été', '🏖️', 'voy', 'k', '#0A6780', '#FFFFFF', '#063B4A', '#FFE08A', '#FFE08A', 'FFE08A FFFFFF FFAE8F A9F0E1 C9DCFF FFC9E2', 'vague'),
     TH('hawai', 'Hawaï', '🌺', 'voy', 'k', '#0B6B5E', '#FFFFFF', '#063F37', '#FF9F6B', '#FFF08A', 'FFB083 FFF08A FFC2DA FFFFFF A9E8F5 CDF0A0', 'fleur'),
@@ -49,10 +49,12 @@
     TH('foot', 'Sport, soirée match', '⚽', 'jeu', 'k', '#14622F', '#FFFFFF', '#0B3A1B', '#FFE04D', '#FFE04D', 'FFFFFF FFE04D BFF0C8 FFC3A0 B9DCFF E6CCFF', 'ballonfoot'),
     TH('loto', 'Loto associatif', '🎱', 'jeu', 'k', '#A8231C', '#FFFFFF', '#4D0E0A', '#FFD54A', '#FFD54A', 'FFFFFF FFD54A FFB9A8 BDE3FF C9EFC4 E4CFFF', 'boule'),
     TH('casino', 'Casino', '🎰', 'jeu', 's', '#0B4A2D', '#FFFFFF', '#08301D', '#8C1D2F', '#F2CC5A', 'F2CC5A FFFFFF F4A9A9 BFE3CD D3D6F2 EFC7A0', 'pique'),
-    TH('gaming', 'Gaming', '🎮', 'jeu', 'f', '#0B0F14', '#18202A', '#F0FFF6', '#4BF08A', '#4BF08A', '4BF08A FF8AD8 7FC8FF FFE45C FF9E7A C4A8FF', '', 'Audiowide'),
+    TH('gaming', 'Gaming', '🎮', 'jeu', 'f', '#0B0F14', '#18202A', '#F0FFF6', '#4BF08A', '#4BF08A', '4BF08A FF8AD8 7FC8FF FFE45C FF9E7A C4A8FF', 'manette', 'Audiowide'),
     TH('oktober', 'Fête de la bière', '🍻', 'jeu', 'k', '#1D4E89', '#FFFFFF', '#102C4E', '#FFC845', '#FFC845', 'FFC845 FFFFFF F5A98A A9D8FF CDEBB0 E8CDF5', 'losange'),
     TH('entreprise', 'Entreprise (sobre)', '🏢', 'pro', 'f', '#EEF2F7', '#FFFFFF', '#14202E', '#0B5ED7', '#0B5ED7', 'A9CCFF FFCF8A A8E0C4 D8C4FF FFB9AE C9D3DE', '')
   ];
+  /* trois couleurs vives par style, pour les fonds animés et les formes : l'écriture reste lisible dessus (contraste vérifié plus bas) */
+  const PEP = { kermesse:'E0246E 7B2FF7 008F8F', pleinfeux:'B4530A 1D4ED8 BE185D', grandsoir:'B3124F 6D28D9 B4530A', anniv:'7C3AED E0500C 0884AC', annivchic:'0F7F76 9D3E66 1E5FA0', kids:'E11D8F 0B8F8A 2563EB', bebe:'D6418A 6D5AE0 148C92', mariage:'F7BCD0 F7E19A D3C3F7', depart:'0F8A5F B4531A 2563B0', noel:'C01F2E 0B7A4B A3660A', nouvelan:'7C2AE8 D61F7A 1D66E0', valentin:'E11D48 B021B0 E04A1A', paques:'0F9560 D0337F 2F6FE8', carnaval:'E11D74 0B8F95 E0500C', tricolore:'D81E34 2457E0 5A6FE0', halloween:'7E22CE C2410C 3F7D20', disco:'C026D3 2563EB E11D74', neon:'0E7C86 A21CAF 4338CA', annees80:'C026D3 0E7490 E0357B', karaoke:'BE123C 7C3AED B4530A', rock:'B91C1C 7A2A12 9A3412', elegant:'8A6410 5A3F10 9A7420', blanc:'CFDCFF F7CDE3 C6EFE2', plage:'0B8FA0 E0601A 2F6FE8', hawai:'D9307A 0F9560 E0560A', fiesta:'E0500C C01F6B 0B8468', western:'B04A12 8A2A1A 7A6A14', pirate:'0E6F8F 9A1F2B 1F4EAA', espace:'6D28D9 1D4ED8 BE185D', foot:'1C9444 0B7A6A 5A8A14', loto:'E0480C B01866 C0650A', casino:'0F8F4E A31D2F 8A6410', gaming:'0E8F5A 6D28D9 0E7490', oktober:'2F72D9 0B7A98 B4600A', entreprise:'C6DBFF E0EAF8 CFE0FF' };
   /* calcul des couleurs dérivées (contraste garanti) */
   const _hx = (h) => [1, 3, 5].map((k) => parseInt(h.substr(k, 2), 16)), _lu = (h) => { const q = _hx(h).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * q[0] + 0.7152 * q[1] + 0.0722 * q[2]; };
   const contrast = (a, b) => (Math.max(_lu(a), _lu(b)) + 0.05) / (Math.min(_lu(a), _lu(b)) + 0.05);
@@ -64,6 +66,8 @@
     const host = t.fam === 'f' ? (dark ? mix(t.g, '#FFFFFF', 0.1) : t.g) : mix(t.g, '#FFFFFF', dark ? 0.86 : 0.25);
     Object.assign(v, { g: t.g, g2: mix(t.g, dark ? '#FFFFFF' : '#000000', 0.07), g3: mix(t.g, '#000000', dark ? 0.14 : 0.035), gl: mix(t.g, dark ? '#FFFFFF' : '#000000', 0.22), fg, p: t.p, p2: mix(t.p, t.i, pd ? 0.1 : 0.06), pl: mix(t.p, t.i, pd ? 0.2 : 0.15), i: t.i, im: readable(mix(t.i, t.p, 0.3), t.p, 4.6), a: t.a, on: onOf(t.a, ink), ab: readable(t.a, mix(t.p, t.i, pd ? 0.1 : 0.06), 4.6), b: readable(t.b, t.g, 4.6), onb: onOf(readable(t.b, t.g, 4.6), ink), k: ink, hg: host, hf: t.fam === 'f' ? fg : t.i });
     t.r.forEach((c, k) => { v['r' + k] = c; });
+    const vb = readable(t.b, t.g, 4.6), safe = (c) => { let q = c; for (let k = 0; k < 40 && (contrast(q, fg) < 5 || contrast(q, vb) < 3); k++) q = mix(c, dark ? '#000000' : '#FFFFFF', (k + 1) / 40); return q; };
+    (PEP[t.id] || PEP.kermesse).split(' ').forEach((c, k) => { v['x' + (k + 1)] = safe('#' + c); });
     /* anciens noms utilisés par toutes les pages */
     return Object.assign(v, { gf: v.fg, gb: v.b, bg: t.g, bgs: t.g, ac: t.a, ac2: v.b, on2: v.on, on3: v.onb, card: t.p, line: v.gl, dfont: t.d ? '\'' + t.d + '\'' : 'var(--hf0)' });
   };
@@ -714,7 +718,7 @@
     navale: 'Deux camps s\'affrontent.\n1) Placez vos bateaux sur le téléphone, puis touchez OK.\n2) À votre tour, chacun vote une case : la plus votée est tirée.\nTouché : votre camp rejoue. Le premier qui coule toute la flotte d\'en face gagne.'
   };
   /* tous les jeux de questions peuvent se jouer au buzzer */
-  G.forEach((g) => { if (!['text', 'choice'].includes(g.mode) || g.key === 'quitteoudouble' || g.key === 'intrus') return; const bz = (c) => !!c && c.rep === 'buzz'; g.cfg = Object.assign({ rep: 'tel' }, g.cfg); g.cfgf = [{ k: 'rep', l: 'Comment répondre', t: 'sel', o: [g.mode === 'text' ? 'Sans buzzer : chacun écrit sa réponse' : 'Sans buzzer : chacun choisit parmi les propositions', g.mode === 'text' ? 'Au buzzer : le premier répond à voix haute, tu valides' : 'Au buzzer, sans propositions : le premier répond à voix haute, tu valides'], v: ['tel', 'buzz'], re: 1 }].concat(g.cfgf, [{ k: 'ansSecs', l: 'Buzzer : temps pour répondre (s)', t: 'num', d: 10, when: bz }, { k: 'lock', l: 'Buzzer : après une erreur', t: 'sel', o: ['Seul le joueur est bloqué', 'Toute son équipe est bloquée'], v: ['player', 'team'], when: bz }, { k: 'malus', l: 'Buzzer : points perdus si c\'est faux', t: 'num', d: 0, when: bz }]); });
+  G.forEach((g) => { if (!['text', 'choice'].includes(g.mode) || g.key === 'quitteoudouble' || g.key === 'intrus') return; const bz = (c) => !!c && c.rep === 'buzz'; g.cfg = Object.assign({ rep: 'tel' }, g.cfg); g.cfgf = [{ k: 'rep', l: 'Comment répondre', t: 'sel', o: [g.mode === 'text' ? 'Sans buzzer : chacun écrit sa réponse' : 'Sans buzzer : chacun choisit parmi les propositions', g.mode === 'text' ? 'Au buzzer : le premier répond à voix haute, tu valides' : 'Au buzzer, sans propositions : le premier répond à voix haute, tu valides'], v: ['tel', 'buzz'], re: 1 }].concat(g.cfgf, [{ k: 'ansSecs', l: 'Buzzer : une fois qu\'il a buzzé, secondes pour dire sa réponse', t: 'num', d: 10, when: bz }, { k: 'lock', l: 'Buzzer : après une erreur', t: 'sel', o: ['Seul le joueur est bloqué', 'Toute son équipe est bloquée'], v: ['player', 'team'], when: bz }, { k: 'malus', l: 'Buzzer : points perdus si c\'est faux', t: 'num', d: 0, when: bz }]); });
   G.forEach((g) => { g.how = GH_KEY[g.key] || GH_MODE[g.mode] || ''; });
   const GHA = {
     wheel: 'La roue va tourner sur l\'écran géant.\nElle s\'arrête sur une case tirée au hasard : un gain, un gage ou un défi !',

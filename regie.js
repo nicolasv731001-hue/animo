@@ -78,6 +78,7 @@
       box.appendChild(el('div', 'rq', nxt ? clean(nxt.title) : prog.length ? 'Le programme est terminé' : 'Le programme est vide'));
       box.appendChild(el('div', 'rline', nxt ? 'C\'est le prochain jeu au programme. L\'écran projeté affiche le QR code en attendant.' : 'Ajoute un jeu dans Avant › Programme, ou lance un jeu libre avec « Jeux ».'));
       if (nxt) c.append(btn('Lancer', () => act('launch', { id: nxt.id }), 'ok'), btn('Passer ce jeu', () => H.skipItem(nxt.id, clean(nxt.title)), 'ghost'));
+      else if (prog.some((p) => p.done) && isHost()) c.append(btn('Recommencer la soirée', () => H.restart(), 'ok'));
       c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.append(ambLine(), c); return box;
     }
     const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
@@ -160,7 +161,7 @@
   /* ---------- suite du programme ---------- */
   function programme() {
     const h = HS(), L = (h.program || []).filter((p) => p.on !== false), box = el('div', 'card nprog'), i0 = L.findIndex((p) => p.cur), todo = L.filter((p) => !p.done && !p.cur), list = el('div', 'plist');
-    const hd = el('div', 'row sb'); hd.append(el('h3', null, 'Programme'), el('span', 'small muted', L.filter((p) => p.done).length + ' / ' + L.length + ' faits')); box.appendChild(hd);
+    const hd = el('div', 'row sb'); hd.append(el('h3', null, 'Programme'), el('span', 'small muted', L.filter((p) => p.done).length + ' / ' + L.length + ' faits')); if (isHost() && L.some((p) => p.done)) { const rs = btn('Recommencer', () => H.restart(), 'ghost sm'); rs.title = 'Recommencer la soirée depuis le début'; hd.appendChild(rs); } box.appendChild(hd);
     if (i0 >= 0) list.appendChild(el('div', 'pcur', [el('small', null, 'En cours'), el('div', null, clean(L[i0].title))]));
     todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); t.type = 'button'; t.title = 'Modifier, remplacer ou supprimer'; t.onclick = () => H.itemMenu(p.id, clean(p.title)); const ed = btn('✏️', () => H.itemMenu(p.id, clean(p.title)), 'ghost sm'); ed.title = t.title; ed.setAttribute('aria-label', 'Modifier, remplacer ou supprimer ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
     if (!todo.length) list.appendChild(el('div', 'muted small', L.length ? 'Plus rien à lancer.' : 'Ajoute des jeux dans Avant › Programme.'));
@@ -294,6 +295,7 @@
     let on = b.querySelector('.onl'); if (!on) { on = el('span', 'chip onl'); b.appendChild(on); } const ot = (HS().online || 0) + ' en ligne'; if (on.textContent !== ot) on.textContent = ot;
     let sc = b.querySelector('.scrb'); if (!sc) { sc = btn('Écran projeté', () => window.open('/screen.html?e=' + H.CODE, '_blank'), 'ghost'); sc.classList.add('scrb', 'sec3'); b.appendChild(sc); }
     let mo = b.querySelector('.morb'); if (!mo) { mo = btn('Menu', () => { b.classList.toggle('more'); mo.textContent = b.classList.contains('more') ? 'Fermer' : 'Menu'; }, 'ghost'); mo.classList.add('morb'); b.appendChild(mo); }
+    if (isHost() && !b.querySelector('.rstb')) { const rs = btn('Recommencer la soirée', () => H.restart(), 'ghost'); rs.classList.add('rstb'); b.appendChild(rs); }
     Array.from(b.children).forEach((x) => { if (x === h1 || x === m || x === on || x === sc || x === mo || x === vb || x.classList.contains('grow') || x.classList.contains('stochip')) return; x.classList.add(x.classList.contains('undobtn') ? 'sec3' : 'sec2'); });
   }
   setInterval(deco, 600);

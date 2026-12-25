@@ -264,7 +264,7 @@
     A.overlays(s,{reacts:$('#reacts'),sound:false}); if(s.fx&&s.fx.name&&snap._fxv!==s.fx.seq){snap._fxv=s.fx.seq}
   }
   function start(){ const hc=A.q('hunt'); if(hc)setTimeout(()=>{act('hunt.scan',{code:hc}); try{history.replaceState(null,'',location.pathname+'?e='+code)}catch(e){}},1500); ctx.pid=sess.pid; $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');
-    A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){},onBye:bye,onKicked(){ A.store.set(K,null); $('#app').classList.add('hidden'); const b=$('#bye'); b.classList.remove('hidden'); b.textContent=''; b.append(el('div','big','🚫'),el('h1',null,'Tu as été retiré(e) de la soirée'),el('div','muted','Vois avec l\'animateur.')) },onFatal(){ fetch('/api/state?e='+code).then(r=>{ if(r.status===404){A.store.set(K,null);location.reload()} }).catch(()=>{}) }}); }
+    A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){},onBye:bye,onKicked(d){ A.store.set(K,null); if(d&&d.again) return location.reload(); $('#app').classList.add('hidden'); const b=$('#bye'); b.classList.remove('hidden'); b.textContent=''; b.append(el('div','big','🚫'),el('h1',null,'Tu as été retiré(e) de la soirée'),el('div','muted','Vois avec l\'animateur.')) },onFatal(){ fetch('/api/state?e='+code).then(r=>{ if(r.status===404){A.store.set(K,null);location.reload()} }).catch(()=>{}) }}); }
   applyPrefs(); refreshPush(); if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   document.addEventListener('pointerdown',()=>A.unlock(),{once:true});
   (async function(){

@@ -72,7 +72,7 @@
       es = new EventSource('/api/stream?' + qs);
       es.onopen = () => { dead = 0; netBack(); o.onStatus && o.onStatus(true); };
       es.onmessage = (m) => { try { o.onSnap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
-      es.addEventListener('kicked', () => { stopped = 1; es.close(); o.onKicked && o.onKicked(); });
+      es.addEventListener('kicked', (e) => { let d = {}; try { d = JSON.parse(e.data) || {}; } catch (er) { /* */ } stopped = 1; es.close(); o.onKicked && o.onKicked(d); });
       es.addEventListener('bye', () => { stopped = 1; es.close(); o.onBye && o.onBye(); });
       es.addEventListener('ping', (m) => { const s = +m.data; if (s) A.off = s - Date.now(); });
       es.addEventListener('stroke', (m) => { const d = JSON.parse(m.data); cvEvent('stroke', d); });
@@ -113,15 +113,24 @@
     chauvesouris: '<path d="M12 8l1.500-2.500L15 8c2-3 5-4 8-4-1 2-1 4-.5 6-2-.5-3.500 0-4.500 2-1.500-1-3 0-3.500 2L12 18l-2.500-4c-.5-2-2-3-3.500-2-1-2-2.500-2.500-4.500-2C2 8 2 6 1 4c3 0 6 1 8 4l1.500-2.500z"/>',
     ancre: '<path d="M12 8v13M7 11h10M3 14c1 5 5 7 9 7s8-2 9-7" fill="none" stroke="C" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="5" r="2.600" fill="none" stroke="C" stroke-width="2"/>',
     nuage: '<path d="M7 19a5 5 0 0 1-.5-10A6.500 6.500 0 0 1 19 10.200 4.500 4.500 0 0 1 18.500 19z"/>',
+    manette: '<path d="M7 7h10c4 0 6 4 6 8.500 0 3.500-3.500 4-5 1.500L16.500 15h-9L6 17c-1.500 2.500-5 2-5-1.500C1 11 3 7 7 7z"/>',
     plume: '<path d="M4 21C6 10 12 4 21 2c0 8-4 14-12 15z"/>'
   };
   A.motif = (name, col) => { const m = MOTIFS[name]; if (!m) return 'none'; const P = [[18, 22, 58, -14], [196, 12, 38, 18], [116, 104, 50, 8], [250, 128, 62, -10], [30, 190, 40, 20], [168, 214, 56, -18]], b = m.replace(/"C"/g, '"' + col + '"'); return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="290" fill="' + col + '">' + P.map(([x, y, s, r]) => '<g transform="translate(' + x + ' ' + y + ') rotate(' + r + ') scale(' + (s / 24) + ')">' + b + '</g>').join('') + '</svg>') + '")'; };
   A.style = (id) => { const L = C.THEMES || []; return L.find((x) => x.id === id) || L[0]; };
   /* applique un style à la page (ou à un élément, pour les vignettes de choix) */
   A.applyStyle = (t, node) => { const r = node || document.documentElement; Object.entries(t.v).forEach(([k, v]) => r.style.setProperty('--' + k, v)); r.style.setProperty('--motif', A.motif(t.m, t.v.g2 === t.v.g ? t.v.gl : t.v.gl)); r.dataset.fam = t.fam; r.dataset.lum = t.dark ? 'dark' : 'light'; r.dataset.pan = C.contrast(t.p, '#FFFFFF') > 7 ? 'dark' : 'light'; };
+  /* fond vivant : halos de couleur, rayons / faisceaux / lumières selon la famille, et formes de l'occasion */
+  A.shape = (name) => { const m = MOTIFS[name]; if (!m) return null; const d = el('div'); d.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor">' + m.replace(/"C"/g, '"currentColor"') + '</svg>'; return d.firstChild; };
+  const SPOTS = [[2, 14, 15, 2], [86, 20, 12, 1], [44, 4, 7, 3], [92, 58, 15, 3], [-3, 60, 17, 3], [22, 84, 10, 1], [66, 82, 13, 2], [30, 38, 7, 2], [72, 44, 8, 2], [52, 68, 6, 1]];
+  A.sky = (d, t) => {
+    d.textContent = ''; if (t.id === 'entreprise') return; const s = el('div', 'sky'); s.append(el('i', 'beam'), el('i', 'beam b2')); d.append(s);
+    if (t.m) SPOTS.forEach(([x, y, z, c], k) => { const v = A.shape(t.m); if (!v) return; const w = el('span', 'shp'); w.style.cssText = 'left:' + x + '%;top:' + y + '%;width:' + z + 'vmax;color:var(--x' + c + ');--d:' + (7 + k % 4 * 2) + 's;--l:-' + k * 1.7 + 's;--ro:' + ((k * 37) % 50 - 25) + 'deg'; w.append(v); d.append(w); });
+    if (t.fam !== 'k') { const g = el('div', 'bulbs'); for (let k = 0; k < 28; k++) { const b = el('i'); b.style.cssText = 'background:var(--r' + (k % 6) + ');--l:-' + (k % 5) * .4 + 's'; g.append(b); } d.append(g); }
+  };
   A.theme = (id) => {
     const t = A.style(id); if (!t || A._theme === t.id) return; A._theme = t.id; A.applyStyle(t); try { A.store.set('th', t.id); } catch (e) { /* */ } document.documentElement.style.colorScheme = document.documentElement.dataset.pan;
-    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = t.g; const d = $('.deco'); if (d) d.textContent = ''; else document.body.prepend(el('div', 'deco'));
+    const mc = document.querySelector('meta[name="theme-color"]'); if (mc) mc.content = t.g; let d = $('.deco'); if (!d) { d = el('div', 'deco'); document.body.prepend(d); } A.sky(d, t);
   };
 
   /* avant de connaître la soirée : dernier style vu sur cet appareil, sinon Kermesse */
@@ -135,6 +144,7 @@
       C.THEME_CATS.forEach(([k, l]) => { const b = el('button', k === cat ? 'on' : '', l); b.type = 'button'; b.onclick = () => { cat = A._stcat = k; draw(); }; tabs.appendChild(b); });
       C.THEMES.filter((t) => t.cat === cat).forEach((t) => {
         const b = el('button', 'stv' + (t.id === id ? ' on' : '')), pv = el('div', 'pv'), r = el('div', 'pr'); b.type = 'button'; b.dataset.id = t.id; b.setAttribute('aria-pressed', t.id === id); A.applyStyle(t, pv);
+        const ic = A.shape(t.m); if (ic) { const q = el('span', 'pi1'); q.append(ic); pv.append(q); } pv.append(el('span', 'pe', t.emoji));
         [0, 1, 2, 3].forEach((k) => { const i = el('i'); i.style.setProperty('--c', t.v['r' + k]); r.appendChild(i); }); pv.append(el('div', 'pt', t.name.split(/[,(]/)[0]), r); b.append(pv, el('div', 'nm', t.name + (t.id === id ? ' ✔' : '')));
         b.onclick = () => { id = t.id; draw(); onPick(t.id, t); }; g.appendChild(b);
       });

@@ -686,3 +686,47 @@ form.fld.fin{display:grid;grid-template-columns:minmax(5.5em,34%) minmax(0,1fr);
 .mrow input{min-width:0;flex:1 1 9em;margin:0}.mrow .lchk{flex:none;padding:.3em .4em}.mrow .lchk i{font-size:.9em}@media(max-width:700px){.mrow{flex-wrap:wrap;padding:.3em .4em}.mrow input{flex:1 1 38%}.mrow .btn{flex:1 1 100%}}
 #stage .clue{font-size:1.9em;font-weight:700;line-height:1.2;text-align:center}#stage .clues{align-self:center}
 .rtime{white-space:nowrap}@media(max-width:700px){.regie:has(.rbz) .amb{display:none}}
+/* =====================================================================
+   DU PEPS : fonds vivants, relief et couleurs (x1, x2, x3 = couleurs vives du style)
+   ===================================================================== */
+.deco{background-image:none;opacity:1;background:var(--g)}
+.sky{position:absolute;inset:0;overflow:hidden;background:radial-gradient(62% 80% at 0 0,var(--x1),transparent 72%),radial-gradient(62% 85% at 100% 100%,var(--x2),transparent 72%),radial-gradient(46% 62% at 100% 0,var(--x3),transparent 72%),radial-gradient(46% 62% at 0 100%,var(--x3),transparent 74%)}
+.sky .beam{position:absolute;display:block}
+:root[data-fam=k] .sky .beam{left:50%;top:50%;width:230vmax;height:230vmax;margin:-115vmax;background:repeating-conic-gradient(var(--x2) 0 9deg,transparent 9deg 18deg);opacity:.42;-webkit-mask:radial-gradient(#0000 6%,#000 40%);mask:radial-gradient(#0000 6%,#000 40%)}
+:root[data-fam=k] .sky .b2{display:none}
+:root[data-fam=f] .sky .beam{left:22%;top:-12%;width:60vmax;height:135vmax;margin-left:-30vmax;background:linear-gradient(var(--x1),transparent 85%);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);opacity:.8;transform-origin:50% 0;transform:rotate(-16deg)}
+:root[data-fam=f] .sky .b2{left:78%;background:linear-gradient(var(--x2),transparent 85%);transform:rotate(16deg)}
+:root[data-fam=s] body:not(.hostpage){background:var(--g)}
+:root[data-fam=s] .sky .beam{inset:0;background:repeating-linear-gradient(90deg,#0000 0 3.4rem,#0002 5rem,#0000 6.6rem)}
+:root[data-fam=s][data-lum=light] .sky .beam{opacity:.25}
+:root[data-fam=s] .sky .b2{background:radial-gradient(circle at 12% 30%,var(--x2) 0 7vmax,transparent 7.1vmax),radial-gradient(circle at 80% 70%,var(--x1) 0 9vmax,transparent 9.1vmax),radial-gradient(circle at 62% 14%,var(--x2) 0 5vmax,transparent 5.1vmax),radial-gradient(circle at 34% 88%,var(--x1) 0 6vmax,transparent 6.1vmax);opacity:.55}
+.shp{position:absolute;display:block;transform:rotate(var(--ro))}.shp svg{display:block;width:100%;height:auto;overflow:visible}
+.phone .shp{width:26vmin!important}.phone .shp:nth-of-type(3n){display:none}
+.bulbs{position:absolute;top:0;left:0;right:0;height:.9rem;display:flex;justify-content:space-around;align-items:center}.bulbs i{width:.62rem;height:.62rem;border-radius:50%;box-shadow:0 0 .7rem .1rem currentColor}
+:root[data-fam=f] .bulbs{height:.45rem}:root[data-fam=f] .bulbs i{flex:1;height:.4rem;border-radius:0;box-shadow:none}.phone .bulbs i:nth-child(n+15){display:none}
+.screen .shp{animation:shp var(--d) ease-in-out var(--l) infinite alternate}@keyframes shp{from{transform:translateY(-1.6vh) rotate(calc(var(--ro) - 7deg))}to{transform:translateY(1.6vh) rotate(calc(var(--ro) + 9deg)) scale(1.07)}}
+:root[data-fam=k] .screen .sky .beam{animation:ray 150s linear infinite}@keyframes ray{to{transform:rotate(360deg)}}
+:root[data-fam=f] .screen .sky .beam{animation:spot1 9s ease-in-out infinite alternate}:root[data-fam=f] .screen .sky .b2{animation:spot2 11s ease-in-out infinite alternate}@keyframes spot1{from{transform:rotate(-26deg)}to{transform:rotate(-2deg)}}@keyframes spot2{from{transform:rotate(26deg)}to{transform:rotate(3deg)}}
+.screen .bulbs i{animation:bulb 1.6s steps(2) var(--l) infinite}@keyframes bulb{50%{opacity:.35}}
+/* relief : réponses, boutons, minuteur */
+.opts.kh .opt{border-bottom:.2em solid color-mix(in srgb,var(--c) 72%,var(--k))!important}
+:root[data-fam=f] .opts.kh .opt{border-bottom:0!important;border-left:0;box-shadow:0 0 0 .1em var(--c) inset}
+.stin .opts.kh .opt{animation:optin .45s cubic-bezier(.2,1.3,.4,1) backwards}.stin .opts.kh .opt:nth-child(2){animation-delay:.07s}.stin .opts.kh .opt:nth-child(3){animation-delay:.14s}.stin .opts.kh .opt:nth-child(4){animation-delay:.21s}.stin .opts.kh .opt:nth-child(n+5){animation-delay:.28s}@keyframes optin{from{transform:translateY(1.2em) scale(.9);opacity:0}}
+.timer i{background:linear-gradient(90deg,var(--b),color-mix(in srgb,var(--b) 70%,var(--fg)))}
+.btn:not(.ghost):not(.sm){box-shadow:0 .2em 0 color-mix(in srgb,var(--a) 62%,#000)}.btn.danger:not(.sm),.btn.bad:not(.sm){box-shadow:0 .2em 0 #6d1510}.btn.warn:not(.sm){box-shadow:0 .2em 0 #4f2b00}
+.btn:active{transform:translateY(.12em)}
+.phone .top,.reactbar{background:none}.phone .top{background:linear-gradient(var(--g),color-mix(in srgb,var(--g) 85%,transparent))}.reactbar{background:color-mix(in srgb,var(--g) 80%,transparent)}
+/* régie : en-tête et raccourcis en couleurs */
+:root[data-fam=s] body.one .host>.hbar,:root[data-fam=k] body.one .host>.hbar,:root[data-fam=f][data-lum=dark] body.one .host>.hbar{background:linear-gradient(100deg,var(--g) 18%,var(--x1) 62%,var(--x2))!important;color:var(--gf);--fg:var(--gf);--i:var(--gf);--b:var(--gb)}
+:root[data-lum=dark] body.one .hbar .btn.ghost{background:none;color:var(--gf);border-color:color-mix(in srgb,var(--gf) 55%,transparent)}
+:root[data-lum=dark] body.one .mtabs button.on{background:var(--b);color:var(--onb)}
+body.hostpage{background:linear-gradient(135deg,var(--hg),color-mix(in srgb,var(--x1) 26%,var(--hg)) 55%,color-mix(in srgb,var(--x2) 26%,var(--hg))) fixed}
+:root .dock button,:root[data-fam] .dock button{--c:var(--r0);background:var(--c);color:var(--k);border-bottom:.28em solid color-mix(in srgb,var(--c) 70%,var(--k))}
+.dock button:nth-child(6n+2){--c:var(--r2)!important}.dock button:nth-child(6n+3){--c:var(--r3)!important}.dock button:nth-child(6n+4){--c:var(--r4)!important}.dock button:nth-child(6n+5){--c:var(--r5)!important}.dock button:nth-child(6n){--c:var(--r1)!important}
+/* vignettes de choix */
+.stgrid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.stv .pv{height:112px;background-color:var(--g);background-image:radial-gradient(90% 110% at 0 0,var(--x1),transparent 75%),radial-gradient(90% 110% at 100% 100%,var(--x2),transparent 75%);background-size:auto}
+.stv .pv>*{position:relative}.stv .pv .pe{position:absolute;right:7px;top:5px;font-size:27px;line-height:1}.stv .pv .pi1{position:absolute;width:74px;right:24px;top:22px;color:var(--x3);transform:rotate(14deg)}.stv .pv .pi1 svg{display:block;width:100%}.stv .pv .pt{padding-right:34px;font-size:17px;overflow:hidden;text-overflow:ellipsis}
+.stv .pv .pr{margin-top:auto;padding-bottom:9px}.stv .pv[data-fam=s] .pr{padding-bottom:0}.stv:hover{transform:translateY(-3px)}.stv{transition:transform .15s}
+.modal .box.stbox{max-width:min(62em,96vw);width:62em}.stbox>.row:last-child{margin-top:1em}.stbox>.row:last-child .btn{min-width:10em}
+@media(max-width:700px){.stgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.stv .pv .pt{font-size:15px}}
