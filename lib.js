@@ -164,7 +164,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
       const cfg = Object.assign({ time: 20 }, game.cfg || {}, item.cfg || {});
       const fixed = game.fixed || {};
       const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: cfg.emoji || game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null, how: game.gh || (game.mode ? game.how : '') || '', exs: (game.sample || []).slice(0, 8), fixedR: fixed };
-      filterRounds(st, ev);
+      filterRounds(st, ev); st.repOk = require('./buzz').canBuzz(game);
       if (h.init) h.init(ev, st, item);
       if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r)); filterRounds(st, ev);
       { const nb = Math.min(200, Math.round(+st.cfg.nbRounds || 0)); if (nb > 0 && st.rs.length) { if (nb <= st.rs.length) st.rs = st.rs.slice(0, nb); else { let out = st.rs.slice(); while (out.length < nb) out = out.concat(shuffle(st.rs.slice())); st.rs = out.slice(0, nb); } } }
@@ -186,9 +186,9 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
     controls(ev, st) {
       const last = st.r + 1 >= st.rs.length, c = [];
       if (!st.rs.length) return [{ a: 'close', l: 'Quitter ce jeu' }];
-      if (st.phase === 'intro') { introHostCtl(ev, st).forEach((x) => c.push(x)); if (!st.nPr && st.rs.length) c.push({ a: 'practice', l: '🧪 Faire un exemple d\'abord' }); c.push({ a: 'start', l: st.nPr ? '▶ Lancer l\'exemple' : '▶ Lancer la manche 1', primary: 1 }); }
+      if (st.phase === 'intro') { introHostCtl(ev, st).forEach((x) => c.push(x)); if (st.repOk) c.push({ a: 'rep', l: st.cfg.rep === 'buzz' ? 'Passer en réponses sur téléphone' : 'Jouer au buzzer' }); if (!st.nPr && st.rs.length) c.push({ a: 'practice', l: '🧪 Faire un exemple d\'abord' }); c.push({ a: 'start', l: st.nPr ? '▶ Lancer l\'exemple' : '▶ Lancer la manche 1', primary: 1 }); }
       else if (st.phase === 'real') c.push({ a: 'next', l: '▶ Lancer pour de vrai', primary: 1 });
-      else if (st.phase === 'play') { (h.controls ? h.controls(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'reveal', l: '✅ Révéler maintenant', primary: !h.controls }); if (st.endsAt) c.push({ a: 'time', d: 10, l: '+10 s' }); }
+      else if (st.phase === 'play') { (h.controls ? h.controls(ev, st) : []).forEach((x) => c.push(x)); { const rl = h.revealLabel ? h.revealLabel(st) : '✅ Révéler maintenant'; if (rl) c.push({ a: 'reveal', l: rl, primary: h.revealLabel ? 1 : !h.controls || h.softCtl }); } if (st.endsAt) c.push({ a: 'time', d: 10, l: '+10 s' }); }
       else if (st.phase === 'reveal') { (h.rcontrols ? h.rcontrols(ev, st) : []).forEach((x) => c.push(x)); c.push({ a: 'next', l: last ? '🏁 Voir le classement' : needBreak(st) ? '📊 Point sur le score' : 'Manche suivante ▶', primary: 1 }); }
       else if (st.phase === 'break') c.push({ a: 'next', l: '▶ Enchaîner sur les questions suivantes', primary: 1 });
       else c.push({ a: 'close', l: '⏹ Terminer le jeu', primary: 1 });
@@ -210,6 +210,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
     },
     tick(ev, st, t) {
       let ch = false;
+      if (h.anyTick && h.anyTick(ev, st, t)) ch = true;
       if (st.phase === 'play') {
         if (h.tick && h.tick(ev, st, t)) ch = true;
         if (st.phase === 'play' && st.endsAt && t >= st.endsAt && !(h.hold && h.hold(ev, st))) { reveal(ev, st); ch = true; }

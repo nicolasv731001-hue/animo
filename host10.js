@@ -314,6 +314,7 @@
       refresh(); const iv = setInterval(() => { if (!document.body.contains(b)) clearInterval(iv); else refresh(); }, 1500);
     });
   }
+  window._H.vdjConnect = vdjConnect;
   function npCard() {
     const box = el('div'), n = (SNAP().ev || {}).np;
     box.appendChild(el('div', 'small', n ? '🎵 Affiché : ' + n.title + (n.artist ? ' — ' + n.artist : '') : 'Aucun morceau affiché pour le moment.'));

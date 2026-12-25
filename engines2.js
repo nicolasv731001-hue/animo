@@ -146,9 +146,10 @@ function lastLetter(w) { const s = norm(w).replace(/ /g, ''); return s[s.length 
 
 // ============ BINGO MUSICAL ============
 R.bingo = makeFree({
-  init(ev, st) { st.songs = st.rs.map((r) => r.t).filter(Boolean); st.played = []; st.cards = {}; st.winners = []; st.cool = {}; },
-  controls(ev, st) { return st.songs.map((s, i) => ({ a: 'play', d: i, l: (st.played.includes(i) ? '✔ ' : '▶ ') + s, done: st.played.includes(i) })); },
-  host(ev, st, a, d) { if (a === 'play') { const i = +d; if (!st.played.includes(i) && st.songs[i] != null) { st.played.push(i); fx(ev, 'ding'); if (st.played.length >= st.songs.length) R.bingo._finish(ev, st); } } },
+  init(ev, st) { { const ok = st.rs.filter((r) => r.t); st.songs = ok.map((r) => r.t); st.files = ok.some((r) => r.file) && st.cfg.src === 'pc' ? ok.map((r) => r.file || '') : null; } st.played = []; st.cards = {}; st.winners = []; st.cool = {}; },
+  controls(ev, st) { return (st.mus ? require('./buzz').musControls(st) : []).concat(st.songs.map((s, i) => ({ a: 'play', d: i, l: (st.played.includes(i) ? '✔ ' : '▶ ') + s, done: st.played.includes(i) }))); },
+  tick: (ev, st, t) => require('./buzz').musTick(ev, st, t), finish: (ev, st) => require('./buzz').musEnd(ev, st),
+  host(ev, st, a, d) { const BZ = require('./buzz'); if (a === 'mus') return BZ.musHost(ev, st, a, d); if (a === 'play' && st.files && st.files[+d]) { st.rd = { file: st.files[+d] }; BZ.mus(ev, st, true, 0, true); } if (a === 'play') { const i = +d; if (!st.played.includes(i) && st.songs[i] != null) { st.played.push(i); fx(ev, 'ding'); if (st.played.length >= st.songs.length) R.bingo._finish(ev, st); } } },
   play(ev, st, role, pid) {
     const bl = []; const last = st.played.length ? st.songs[st.played[st.played.length - 1]] : null;
     if (role === 'player') {

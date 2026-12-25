@@ -1,7 +1,7 @@
 /* Catalogue : thèmes, sons, jeux (60), animations annexes, schémas d'édition. Partagé serveur + navigateur. */
 (function () {
   function emojiImg(e) {
-    return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fff4d6"/><text x="100" y="140" font-size="130" text-anchor="middle">' + e + '</text></svg>');
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 200 200"><rect width="200" height="200" fill="#fff4d6"/><text x="100" y="140" font-size="130" text-anchor="middle">' + e + '</text></svg>');
   }
 
   const TEAMS = [
@@ -139,7 +139,7 @@
     bluff: [T('q', 'Question / mot étrange'), T('truth', 'Vraie réponse')],
     prompt: [T('q', 'Consigne ou thème')],
     top5: [T('q', 'Question de sondage'), { k: 'items', l: 'Réponses « texte = points » (une par ligne)', t: 'list' }],
-    song: [T('q', 'Indice (ex. Années 90)'), { k: 'answers', l: 'Titre / artiste acceptés (un par ligne)', t: 'list' }, { k: 'audio', l: 'Extrait audio (facultatif)', t: 'audio' }],
+    song: [T('q', 'Indice (ex. Années 90)'), { k: 'answers', l: 'Titre sur la 1re ligne, artiste sur la 2e (puis autres réponses acceptées)', t: 'list' }, { k: 'audio', l: 'Extrait audio (facultatif)', t: 'audio' }],
     songs: [T('t', 'Titre – artiste')],
     lyrics: [T('title', 'Titre'), { k: 'lyrics', l: 'Paroles (fournies par toi)', t: 'area' }, { k: 'audio', l: 'Musique (facultatif)', t: 'audio' }, { k: 'secs', l: 'Secondes par ligne', t: 'num' }],
     words: [{ k: 'words', l: 'Mots à trouver (un par ligne)', t: 'list' }],
@@ -342,12 +342,12 @@
   });
 
   // ===== 🎵 Musique (4)
-  g('blindtest', 'Blind test DJ', '🎧', 'music', 1, 'text', 'Le DJ lance le morceau, les invités tapent le titre ou l\'artiste sur leur téléphone.', {
-    schema: 'song', cfgf: [TIME(25), PTS(10)], cfg: { time: 25, pts: 10, early: true },
+  g('blindtest', 'Blind test DJ', '🎧', 'music', 1, 'text', 'Le DJ lance le morceau : au buzzer ou en écrivant, il faut trouver le titre ou l\'artiste.', {
+    schema: 'song', cfgf: [{ k: 'src', l: 'Qui lance la musique ?', t: 'sel', o: ['Moi, à la main', 'VirtualDJ, piloté par Animo', 'Un dossier de musiques de mon PC'], v: ['', 'vdj', 'pc'], re: 1 }, { k: 'suite', l: 'Après la réponse, le morceau continue pendant (s)', t: 'num', d: 30 }, { k: 'from', l: 'Dossier du PC : commencer le morceau', t: 'sel', o: ['Au début', 'À 30 secondes', 'À 1 minute', 'À un endroit au hasard'], v: ['', '30', '60', 'rnd'], when: (c) => c.src === 'pc' }, { k: 'nbVdj', l: 'VirtualDJ : nombre de morceaux', t: 'num', d: 10, when: (c) => c.src === 'vdj' }, { k: 'deck', l: 'VirtualDJ : platine utilisée', t: 'sel', o: ['Platine 1', 'Platine 2', 'Platine principale'], v: ['1', '2', 'master'], when: (c) => c.src === 'vdj' }, { k: 'vdjNext', l: 'VirtualDJ : à chaque manche', t: 'sel', o: ['Je charge le morceau, Animo le lance', 'Animo passe au suivant (Automix)'], v: ['', 'auto'], when: (c) => c.src === 'vdj' }, TIME(25), PTS(10)], cfg: { src: '', suite: 30, time: 25, pts: 10, early: true },
     sample: [{ q: 'Le roi de la pop', answers: ['Billie Jean', 'Michael Jackson'] }, { q: 'Groupe suédois des années 70', answers: ['Dancing Queen', 'ABBA'] }, { q: 'Hymne disco de 1978', answers: ['Stayin\' Alive', 'Bee Gees'] }]
   });
   g('bingomusical', 'Bingo musical', '🎶', 'music', 1, 'bingo', 'Chaque invité a une grille de titres. Le DJ joue, tu coches, et tu cries BINGO !', {
-    schema: 'songs', cfgf: [PTS(30)], cfg: { pts: 30 },
+    schema: 'songs', cfgf: [{ k: 'src', l: 'Qui lance la musique ?', t: 'sel', o: ['Moi, à la main', 'VirtualDJ : le titre joué se coche tout seul', 'Un dossier de musiques de mon PC'], v: ['', 'vdj', 'pc'], re: 1 }, PTS(30)], cfg: { src: '', pts: 30 },
     sample: ['Billie Jean – Michael Jackson', 'Dancing Queen – ABBA', 'Stayin\' Alive – Bee Gees', 'Wonderwall – Oasis', 'Mr. Brightside – The Killers', 'September – Earth, Wind & Fire', 'I Will Survive – Gloria Gaynor', 'Sweet Dreams – Eurythmics', 'Don\'t Stop Me Now – Queen', 'Africa – Toto', 'Single Ladies – Beyoncé', 'Uptown Funk – Bruno Mars'].map(t => ({ t }))
   });
   g('loto', 'Loto (boules et cartons)', '🎱', 'fun', 1, 'loto', 'Chacun choisit ses 15 numéros sur un vrai carton de 3 lignes. Boules de 1 à 90 : quine, double quine, carton plein.', {
@@ -689,7 +689,7 @@
     reflexe: 'Attends que l\'écran devienne VERT… puis tape le plus vite possible !\nSi tu tapes trop tôt, tu es éliminé.',
     chrono: 'Arrête le chrono pile sur le temps demandé, sans voir les secondes défiler.\nLe plus proche gagne.',
     emojis: 'Des émojis s\'affichent : ils cachent un film, une chanson ou une expression.\nTape ta réponse sur ton téléphone, le plus vite possible.',
-    blindtest: 'Le DJ lance un morceau.\nTape le titre ou l\'artiste sur ton téléphone dès que tu le reconnais.\nLe premier à trouver marque le plus de points.',
+    blindtest: 'Écoute le morceau et trouve le titre ou l\'artiste.\nAu buzzer : le premier qui buzze répond à voix haute.\nSinon : écris ta réponse sur ton téléphone.',
     photomystere: 'Une photo se dévoile peu à peu sur l\'écran.\nTape ce que tu vois dès que tu reconnais : plus tôt tu trouves, plus tu gagnes.',
     imageeclair: 'Une image apparaît une fraction de seconde seulement.\nTouche ensuite ce que tu as vu sur ton téléphone !',
     quiestce: 'Des indices tombent un par un.\nMoins il y en a quand tu réponds, plus tu gagnes de points : ose répondre tôt !',
@@ -713,6 +713,8 @@
     bataillecartes: 'Deux invités sont tirés au sort.\nChacun retourne une carte sur son téléphone : la plus forte marque le point.',
     navale: 'Deux camps s\'affrontent.\n1) Placez vos bateaux sur le téléphone, puis touchez OK.\n2) À votre tour, chacun vote une case : la plus votée est tirée.\nTouché : votre camp rejoue. Le premier qui coule toute la flotte d\'en face gagne.'
   };
+  /* tous les jeux de questions peuvent se jouer au buzzer */
+  G.forEach((g) => { if (!['text', 'choice'].includes(g.mode) || g.key === 'quitteoudouble' || g.key === 'intrus') return; const bz = (c) => !!c && c.rep === 'buzz'; g.cfg = Object.assign({ rep: 'tel' }, g.cfg); g.cfgf = [{ k: 'rep', l: 'Comment répondre', t: 'sel', o: [g.mode === 'text' ? 'Sans buzzer : chacun écrit sa réponse' : 'Sans buzzer : chacun choisit parmi les propositions', g.mode === 'text' ? 'Au buzzer : le premier répond à voix haute, tu valides' : 'Au buzzer, sans propositions : le premier répond à voix haute, tu valides'], v: ['tel', 'buzz'], re: 1 }].concat(g.cfgf, [{ k: 'ansSecs', l: 'Buzzer : temps pour répondre (s)', t: 'num', d: 10, when: bz }, { k: 'lock', l: 'Buzzer : après une erreur', t: 'sel', o: ['Seul le joueur est bloqué', 'Toute son équipe est bloquée'], v: ['player', 'team'], when: bz }, { k: 'malus', l: 'Buzzer : points perdus si c\'est faux', t: 'num', d: 0, when: bz }]); });
   G.forEach((g) => { g.how = GH_KEY[g.key] || GH_MODE[g.mode] || ''; });
   const GHA = {
     wheel: 'La roue va tourner sur l\'écran géant.\nElle s\'arrête sur une case tirée au hasard : un gain, un gage ou un défi !',

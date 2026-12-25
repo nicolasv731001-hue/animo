@@ -83,7 +83,8 @@
     const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
     top.append(el('h2', null, clean(cur.title)), el('span', 'rst', (PH[ph] || ph || '') + (lv.n ? ' · Manche ' + Math.max(1, lv.r) + ' / ' + lv.n : '')), el('span', 'grow'), tm); box.appendChild(top);
     if (lv.n) { const p = el('div', 'prog'), f = el('div'); f.style.width = Math.min(100, Math.round(Math.max(0, lv.r - (ph === 'play' || ph === 'intro' ? 1 : 0)) * 100 / lv.n)) + '%'; p.appendChild(f); box.appendChild(p); }
-    if (lv.q) { const q = el('div', 'rq', lv.q); if (lv.q.length > 90) q.style.fontSize = '1.7em'; box.appendChild(q); }
+    if (lv.buzz) { const z = el('div', 'rbz'); if (lv.buzz.color) z.style.borderColor = lv.buzz.color; z.append(el('b', null, lv.buzz.name), el('span', null, 'a buzzé' + (lv.buzz.team ? ' (' + lv.buzz.team + ')' : ''))); tm.dataset.end = lv.buzz.endsAt; box.appendChild(z); if (lv.q) box.appendChild(el('div', 'rline', lv.q)); }
+    else if (lv.q) { const q = el('div', 'rq', lv.q); if (lv.q.length > 90) q.style.fontSize = '1.7em'; box.appendChild(q); }
     else if (cur.key === 'loto') { const lb = (s.view || []).find((b) => b && b.t === 'lotoboard'), bl = (lb && lb.balls) || []; box.appendChild(el('div', 'rball', bl.length ? String(bl[bl.length - 1]) : '–')); box.appendChild(el('div', 'rline', bl.length ? bl.length + ' boule' + (bl.length > 1 ? 's' : '') + ' sortie' + (bl.length > 1 ? 's' : '') + (bl.length > 1 ? ' · avant : ' + bl.slice(-6, -1).reverse().join(', ') : '') : 'Aucune boule tirée')); }
     else { const vb = (s.view || []).find((b) => b && ['q', 'title', 'big', 'word', 'secret', 'text'].includes(b.t) && b.text); if (vb) { const q = el('div', 'rq', bare(vb.text)); if (q.textContent.length > 70) q.style.fontSize = '1.5em'; box.appendChild(q); if (vb.sub) box.appendChild(el('div', null, bare(vb.sub))); } }
     const opts = lv.opts || []; if (opts.length) {
@@ -96,9 +97,10 @@
     if (n != null && cur.key !== 'loto') rl.appendChild(el('b', null, n + (n > 1 ? ' réponses' : ' réponse') + (on ? ' sur ' + on : ''))); if (lv.wrong) rl.appendChild(el('span', null, lv.wrong + (lv.wrong > 1 ? ' fausses' : ' fausse')));
     if (ph === 'play' && lv.waiting && lv.waiting.length) rl.appendChild(el('span', null, 'On attend ' + some(lv.waiting, 3))); else if (okN) rl.appendChild(el('span', null, 'Ont trouvé : ' + some(lv.correct, 4)));
     if (lv.optin) rl.appendChild(el('span', null, 'Participent ' + lv.optin.yes.length + ' · refusent ' + lv.optin.no.length + ' · en attente ' + lv.optin.wait.length));
-    if (!rl.childNodes.length && h.info && h.info.who && h.info.who.length) rl.appendChild(el('span', null, some(h.info.who, 8))); box.appendChild(rl);
+    if (lv.tried && lv.tried.length) rl.appendChild(el('span', null, 'Se sont trompés : ' + some(lv.tried, 5)));
+    if (!rl.childNodes.length && h.info && h.info.who && h.info.who.length) rl.appendChild(el('span', null, some(h.info.who, 8))); box.appendChild(rl); if (lv.mus && window.MUSPC) box.append(MUSPC.musLine());
     const L = (h.controls || []).slice(), main = L.filter((x) => x.primary), oth = L.filter((x) => !x.primary), room = 5 - Math.min(2, main.length);
-    main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.primary ? 'ok' : 'ghost')));
+    main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.cls === 'danger' ? 'danger' : x.primary ? 'ok' : 'ghost')));
     if (oth.length > room) c.appendChild(btn('Plus (' + (oth.length - room + 1) + ')', () => popup('cmds'), 'ghost'));
     if (!main.length && c.firstChild) c.firstChild.classList.add('solo'); box.append(ambLine(), c);
     const nx = el('div', 'next'); nx.append(btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', btn('Donner des points', () => H.givePts(), 'ghost sm'), el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);

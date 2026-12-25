@@ -37,7 +37,7 @@ async function post(p, b) { const r = await fetch(URLB + p, { method: 'POST', he
 async function loop() {
   try {
     if (!tok && !KEY) { tok = (await post('/api/login', { login: LOGIN, code: CODE })).token; console.log('Connecté à Animo ✔'); }
-    const n = FILE ? fromFile() : fromHistory();
+    if (liveOk) return; const n = FILE ? fromFile() : fromHistory();
     if (n && n.title) { const k = n.artist + '|' + n.title; await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, title: n.title, artist: n.artist, poll: false }) : post('/api/np', { e: EV, title: n.title, artist: n.artist })); if (k !== last) { last = k; console.log('♪', n.artist ? n.artist + ' — ' : '', n.title); } }
     else if (!last) console.log('En attente d\'un morceau (lance une musique dans VirtualDJ)…');
   } catch (e) {
@@ -49,7 +49,10 @@ async function loop() {
 }
 
 /* ----- pilotage : Animo → VirtualDJ (plugin « Network Control » : http://127.0.0.1:PORT/execute?script=…) ----- */
-let acks = [], busy = false;
+let acks = [], busy = false, fast = false, dk = 'master', live = '', liveOk = false;
+const ask = async (script) => { const r = await fetch('http://127.0.0.1:' + VPORT + '/query?script=' + encodeURIComponent(script) + (VPASS ? '&bearer=' + encodeURIComponent(VPASS) : ''), { signal: AbortSignal.timeout(2500) }); const t = (await r.text()).trim(); return r.ok && !/^(false|error)/i.test(t) ? t : ''; };
+/* morceau chargé sur la platine, lu directement dans VirtualDJ (l'historique n'arrive qu'après une quarantaine de secondes) */
+async function track() { try { const d = 'deck ' + dk + ' '; if (!fast && !/^(true|yes|1|on)/i.test(await ask(d + 'is_audible'))) return null; const title = await ask(d + "get_loaded_song 'title'"); if (!title) return null; liveOk = true; return { title, artist: await ask(d + "get_loaded_song 'artist'") }; } catch (e) { liveOk = false; return null; } }
 async function runVdj(script) {
   const u = 'http://127.0.0.1:' + VPORT + '/execute?script=' + encodeURIComponent(script) + (VPASS ? '&bearer=' + encodeURIComponent(VPASS) : '');
   const r = await fetch(u, { signal: AbortSignal.timeout(4000) }); const t = (await r.text()).trim(); return { ok: r.ok && !/^false$/i.test(t), res: t.slice(0, 60) || String(r.status) };
@@ -57,9 +60,10 @@ async function runVdj(script) {
 async function pollCmds() {
   if (busy || (!tok && !KEY)) return; busy = true;
   try {
-    const r = await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, ack: acks }) : post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } })); acks = [];
+    const r = await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, ack: acks }) : post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } })); acks = []; if (!!r.fast !== fast) console.log(r.fast ? '🎵 Blind test : lecture directe des platines' : '🎵 Fin du blind test'); fast = !!r.fast; dk = r.deck || 'master';
+    const n = !FILE && KEY ? await track() : null; if (n) { const k = n.artist + '|' + n.title + '|' + fast; if (k !== live) { live = k; last = n.artist + '|' + n.title; await post('/api/vdjrelay', { e: EV, key: KEY, title: n.title, artist: n.artist, poll: false }); console.log('🎵', n.artist, '-', n.title); } }
     for (const c of (r.cmds || [])) { let o; try { o = await runVdj(c.script); } catch (e) { o = { ok: false, res: 'VirtualDJ injoignable (plugin Network Control actif ?)' }; } console.log(o.ok ? '🎛' : '⚠️', c.script, '→', o.res); acks.push({ id: c.id, ok: o.ok, res: o.res }); }
   } catch (e) { /* on réessaie au prochain tour */ } finally { busy = false; }
 }
-setInterval(pollCmds, 1500);
+(async function turn() { await pollCmds(); setTimeout(turn, fast ? 300 : 1500); })();
 console.log('Relais VirtualDJ ⇄ Animo (' + (KEY ? 'clé de la soirée' : 'compte ' + LOGIN) + '). Ctrl+C pour arrêter.'); loop(); setInterval(loop, EVERY);

@@ -242,9 +242,9 @@ function partyStats(ev) {
 /* ---------- Pilotage de VirtualDJ (via le relais sur le PC : plugin « Network Control ») ---------- */
 const VDJ_PRESETS = { play: 'play', pause: 'pause', stop: 'stop', next: 'automix_skip', playpause: 'play_pause' };
 const VDJ_LABEL = { play: '▶ Lecture', pause: '⏸ Pause', stop: '⏹ Stop', next: '⏭ Morceau suivant', playpause: '⏯ Lecture/Pause' };
-function vdjQueue(ev, cmd, script) {
+function vdjQueue(ev, cmd, script, fresh) {
   const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 }); const sc = String(script || VDJ_PRESETS[cmd] || '').trim().slice(0, 200); if (!sc) return null;
-  const c = { id: ++v.seq, script: sc, label: VDJ_LABEL[cmd] || ('📜 ' + sc), t: Date.now(), sent: false }; v.q.push(c); if (v.q.filter((q) => !q.done).length > 50) { const i = v.q.findIndex((q) => !q.done); v.q.splice(i, 1); } return c;
+  if (fresh) v.q = v.q.filter((q) => q.sent || q.done || !q.fresh); /* musique d'un jeu : seul le dernier ordre compte */ const c = { fresh: !!fresh, id: ++v.seq, script: sc, label: VDJ_LABEL[cmd] || ('📜 ' + sc), t: Date.now(), sent: false }; v.q.push(c); if (v.q.filter((q) => !q.done).length > 50) { const i = v.q.findIndex((q) => !q.done); v.q.splice(i, 1); } return c;
 }
 function vdjAuto(ev, item, when) { const k = when === 'start' ? 'vdjStart' : 'vdjEnd', cmd = item && item.cfg && item.cfg[k]; if (cmd && VDJ_PRESETS[cmd]) vdjQueue(ev, cmd); }
 function vdjHost(ev, a, d) {
@@ -278,4 +278,4 @@ function hostData(ev) {
     stats: partyStats(ev), badges: badges(ev)
   };
 }
-module.exports = { vdjAuto, init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };
+module.exports = { vdjQueue, vdjAuto, init, host, hostData, tick: botTick, storage, templates, fromTemplate, mediaPush, mediaGhDelete, mediaRestore, recap, onEnd, defMins, durInfo, catchup, badges, partyStats };

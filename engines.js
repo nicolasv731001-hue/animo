@@ -2,7 +2,7 @@
 const L = require('./lib');
 const { C, now, rnd, shuffle, pick, clamp, norm, same, allPlayers, online, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, makeRounds, optionItems, LET } = L;
 
-const E = {};
+const E = {}, BZ = require('./buzz');
 const pl = (n, s, p) => n + ' ' + (n > 1 ? (p || s + 's') : s);
 const ptsOf = (st, rd) => { const c = st.cfg || {}, lv = rd && rd.level, lp = lv === 'facile' ? +c.ptsEasy : lv === 'difficile' ? +c.ptsHard : lv === 'moyen' ? +c.ptsMid : (+c.ptsMid || 0); return +(rd && rd.pts) || lp || +c.pts || 10; };
 const answeredPill = (ev, st, n) => ({ t: 'pill', text: (n != null ? n : Object.keys(st.ans).length) + ' / ' + online(ev).length + ' ont répondu' });
@@ -16,7 +16,7 @@ function choiceBlocks(ev, st, rd, role, pid, rev) {
   const bl = [], opts = rd.opts || [];
   if (rd.q) bl.push({ t: 'q', text: rd.q });
   if (rd.img) bl.push({ t: 'img', src: rd.img, flash: rev ? 0 : (+st.cfg.flash || 0), zoom: !rev && st.cfg.zoom ? { secs: st.total * 0.85 } : null, startedAt: st.startedAt, key: 'r' + st.r });
-  if (rd.audio && role !== 'player') bl.push({ t: 'audio', src: rd.audio, key: 'r' + st.r });
+  if (rd.audio && role !== 'player') bl.push({ t: 'audio', src: rd.audio, key: 'r' + st.r, off: !!st.mus && !st.mus.on });
   if (rd.clues && rd.clues.length) bl.push({ t: 'clues', items: rd.clues.slice(0, rev ? rd.clues.length : st.clueN) });
   const mine = st.ans[pid], res = st.res || {};
   if (!rev && role === 'player' && st.cfg.stake && !mine) bl.push({ t: 'btns', title: 'Ta mise ?', send: 'stake', sel: String((st.stake || {})[pid] || 1), items: [{ id: '1', label: 'Prudent ×1' }, { id: '3', label: 'Quitte ou double ×3', cls: 'danger' }] });
@@ -67,11 +67,11 @@ function textBlocks(ev, st, rd, role, pid, rev) {
   const bl = [];
   if (rd.q) bl.push({ t: 'q', text: rd.q, big: !!st.cfg.big });
   if (rd.img) bl.push({ t: 'img', src: rd.img, zoom: !rev && st.cfg.zoom ? { secs: st.total * 0.85 } : null, startedAt: st.startedAt, key: 'r' + st.r });
-  if (rd.audio && role !== 'player') bl.push({ t: 'audio', src: rd.audio, key: 'r' + st.r });
+  if (rd.audio && role !== 'player') bl.push({ t: 'audio', src: rd.audio, key: 'r' + st.r, off: !!st.mus && !st.mus.on });
   if (!rev && rd.hint && st.hintOn) bl.push({ t: 'note', text: '💡 ' + rd.hint });
   const found = Object.keys(st.ans);
   if (rev) {
-    bl.push({ t: 'big', text: (rd.answers || [])[0] || '?' }); bl.push({ t: 'note', text: 'La réponse' });
+    if (st.key === 'blindtest') bl.push(BZ.songBlock(ev, st)); else bl.push({ t: 'big', text: (rd.answers || [])[0] || '?' }, { t: 'note', text: 'La réponse' });
     const w = (st.res.order || []).slice(0, 5).map((id) => pname(ev, id));
     if (w.length) bl.push({ t: 'text', text: '🏅 Trouvé par : ' + w.join(', ') });
     if (role === 'player') bl.push(mineFb(st, pid));
@@ -80,14 +80,28 @@ function textBlocks(ev, st, rd, role, pid, rev) {
     bl.push({ t: 'input', kind: st.cfg.numeric ? 'number' : 'text', ph: 'Ta réponse…', send: 'ans', sent: !!ok, btn: 'Valider', keep: 'a' + st.r });
     if (st.fb[pid]) bl.push({ t: 'fb', ok: st.fb[pid].ok, text: st.fb[pid].text });
   } else {
+    if (st.key === 'blindtest') bl.push({ t: 'eq', on: !(st.mus && st.mus.src) || !!(st.mus && st.mus.on) });
     bl.push({ t: 'pill', text: found.length + ' / ' + online(ev).length + ' ont trouvé' });
     if (found.length) bl.push({ t: 'chips', items: found.map((id) => ({ label: pav(ev, id) + ' ' + pname(ev, id), cls: 'ok' })) });
   }
   return bl;
 }
+function calcul(ev, st) {
+    if (st.key !== 'calcul') return [];
+    const n = +st.cfg.count || 6, lv = +st.cfg.level || 2, out = [];
+    for (let i = 0; i < n; i++) {
+      let a, b, c, q, r;
+      if (lv <= 1) { a = 5 + rnd(40); b = 3 + rnd(30); if (rnd(2)) { q = a + ' + ' + b; r = a + b; } else { if (b > a) [a, b] = [b, a]; q = a + ' − ' + b; r = a - b; } }
+      else if (lv === 2) { if (rnd(2)) { a = 3 + rnd(10); b = 3 + rnd(10); q = a + ' × ' + b; r = a * b; } else { a = 20 + rnd(80); b = 10 + rnd(60); c = 2 + rnd(20); q = a + ' + ' + b + ' − ' + c; r = a + b - c; } }
+      else { a = 11 + rnd(18); b = 6 + rnd(14); c = 5 + rnd(40); q = a + ' × ' + b + ' + ' + c; r = a * b + c; }
+      out.push({ q: q + ' = ?', answers: [String(r)] });
+    }
+    return out;
+}
 E.text = makeRounds({
-  early: true,
-  start(ev, st) { st.tries = {}; st.hintOn = false; },
+  early: true, softCtl: true, anyTick: BZ.musTick, finish: BZ.musEnd,
+  controls: (ev, st) => BZ.musControls(st), rcontrols: (ev, st) => BZ.musControls(st), host: (ev, st, a, d) => { BZ.musHost(ev, st, a, d); },
+  start(ev, st) { st.tries = {}; st.hintOn = false; BZ.musStart(ev, st); },
   tick(ev, st, t) { if (!st.hintOn && st.rd.hint && st.total && t - st.startedAt > st.total * 500) { st.hintOn = true; return true; } return false; },
   play: (ev, st, rd, role, pid) => textBlocks(ev, st, rd, role, pid, false),
   show: (ev, st, rd, role, pid) => textBlocks(ev, st, rd, role, pid, true),
@@ -102,19 +116,12 @@ E.text = makeRounds({
   reveal(ev, st, rd) {
     const order = Object.entries(st.ans).sort((x, y) => x[1].t - y[1].t).map((x) => x[0]), pts = ptsOf(st, rd);
     order.forEach((pid, i) => award(ev, st, pid, rankPts(pts, i), 'texte'));
+    BZ.musReveal(ev, st); BZ.musDone(st);
     return { order };
   },
   build(ev, st) {
-    if (st.key !== 'calcul') return [];
-    const n = +st.cfg.count || 6, lv = +st.cfg.level || 2, out = [];
-    for (let i = 0; i < n; i++) {
-      let a, b, c, q, r;
-      if (lv <= 1) { a = 5 + rnd(40); b = 3 + rnd(30); if (rnd(2)) { q = a + ' + ' + b; r = a + b; } else { if (b > a) [a, b] = [b, a]; q = a + ' − ' + b; r = a - b; } }
-      else if (lv === 2) { if (rnd(2)) { a = 3 + rnd(10); b = 3 + rnd(10); q = a + ' × ' + b; r = a * b; } else { a = 20 + rnd(80); b = 10 + rnd(60); c = 2 + rnd(20); q = a + ' + ' + b + ' − ' + c; r = a + b - c; } }
-      else { a = 11 + rnd(18); b = 6 + rnd(14); c = 5 + rnd(40); q = a + ' × ' + b + ' + ' + c; r = a * b + c; }
-      out.push({ q: q + ' = ?', answers: [String(r)] });
-    }
-    return out;
+    if (st.key === 'blindtest' && st.cfg.src === 'vdj') return BZ.blanks(st);
+    return calcul(ev, st);
   }
 });
 
@@ -796,4 +803,5 @@ E.draw = makeRounds({
   info(ev, st) { return { n: (st.guesses || []).length, who: [], secret: 'Mot : ' + (st.word || '') }; }
 });
 
+E.buzz = BZ.make(ptsOf, calcul);
 module.exports = E;

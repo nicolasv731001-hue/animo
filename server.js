@@ -221,21 +221,28 @@ function startCur(ev, item) {
   endCur(ev, false);
   const def = item.kind === 'anim' ? ANIM[item.key] : GAME[item.key]; if (!def) return false;
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
-  const mode = item.kind === 'anim' ? 'anim:' + item.key : def.mode, eng = ENG[mode]; if (!eng) return false;
+  const mode = item.kind === 'anim' ? 'anim:' + item.key : BUZZ.modeOf(def, Object.assign({}, def.cfg, item.cfg)), eng = ENG[mode]; if (!eng) return false;
   ev.lastErr = ''; const rr = item.kind === 'anim' ? item.rounds : roundsFor(ev, item, def); if (rr === null) return false;
   if (item.skipped) delete item.skipped;
   const st = eng.init(ev, { title: item.title, cfg: item.cfg, rounds: rr, game: def });
-  ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() };
+  ev.live.cur = { itemId: item.id, key: item.key, kind: item.kind, mode, title: item.title || def.name, emoji: (item.cfg && item.cfg.emoji) || def.emoji, st, optin: {}, startedAt: now() }; if (item.id === 'adhoc' && item.own) ev.live.cur.rounds = rr;
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }
   try { XT.vdjAuto(ev, item, 'start'); } catch (e) { /* */ }
   if (ev.settings.pushAuto !== false && item.id !== 'adhoc-x') PUSH.notify(allPlayers(ev).filter((p) => p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: (def.emoji || '🎮') + ' ' + (item.title || def.name) + ' commence !', url: '/play.html?e=' + ev.code, tag: 'game' }).catch(() => {});
   dirty(ev); return true;
 }
+/* pendant la présentation : passer du buzzer aux réponses sur téléphone, et inversement */
+function switchRep(ev, cur) {
+  const def = GAME[cur.key]; if (cur.kind === 'anim' || cur.st.phase !== 'intro' || !BUZZ.canBuzz(def)) return false;
+  const it = ev.program.find((x) => x.id === cur.itemId), cfg = Object.assign({}, cur.st.cfg, { rep: cur.st.cfg.rep === 'buzz' ? 'tel' : 'buzz' }), rr = it ? roundsFor(ev, it, def) : cur.rounds || JSON.parse(JSON.stringify(def.sample || [])); if (rr === null) return false;
+  if (it) { it.cfg = it.cfg || {}; it.cfg.rep = cfg.rep; saveLater(); } cur.mode = BUZZ.modeOf(def, cfg); cur.st = ENG[cur.mode].init(ev, { title: cur.title, cfg, rounds: rr, game: def }); return true;
+}
+const flushSoon = (ev) => { dirty(ev); setImmediate(() => { try { flush(ev); } catch (e) { /* */ } }); };
 function endCur(ev, done) {
   const c = ev.live.cur; if (!c) return;
   const it = ev.program.find((x) => x.id === c.itemId); if (it && done !== false) it.done = true;
-  try { XT.vdjAuto(ev, it, 'end'); } catch (e) { /* */ }
+  try { BUZZ.musEnd(ev, c.st); XT.vdjAuto(ev, it, 'end'); } catch (e) { /* */ }
   try { XT.onEnd(ev, c); const h = (ev.hist || [])[(ev.hist || []).length - 1]; if (h) X2.onEnd(ev, c, h); } catch (e) { /* */ }
   Object.keys(ev.duels).forEach((k) => { if (ev.duels[k].main) delete ev.duels[k]; });
   ev.live.cur = null; ev.live.lobby = 'ranking'; dirty(ev); saveLater();
@@ -250,7 +257,7 @@ function tickerText(ev) {
 }
 function pubEv(ev, role) {
   const t = ev.live.ticker, tt = t.on && (t.to === 'all' || (t.to === 'screen') === (role === 'screen' || role === 'host')) ? tickerText(ev) : '';
-  return { barBoard: ev.settings.barBoard && ev.bar ? { happy: WAL.happyPct(ev), items: (ev.bar.items || []).map((x) => ({ e: x.emoji || '🍹', n: x.name, jt: WAL.itemJt(x, ev), base: WAL.baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })) } : null, code: ev.code, startAt: ev.settings.startAt || '', pcm: ev.pcm || null, np: (ev.np && ev.np.show !== false && ev.np.title && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerSecs: t.secs || 0, spMode: ev.settings.spMode === 'scroll' ? 'scroll' : 'static', spSecs: ev.settings.spSecs || 25, spRot: ev.settings.spRot || 6, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
+  return { barBoard: ev.settings.barBoard && ev.bar ? { happy: WAL.happyPct(ev), items: (ev.bar.items || []).map((x) => ({ e: x.emoji || '🍹', n: x.name, jt: WAL.itemJt(x, ev), base: WAL.baseJt(x), out: x.stock != null && x.stock <= 0, left: x.stock != null && x.stock <= (x.low || 10) ? x.stock : null })) } : null, code: ev.code, startAt: ev.settings.startAt || '', pcm: ev.pcm || null, np: (ev.np && ev.np.show !== false && ev.np.title && !(ev.live.cur && BUZZ.MUSIC.has(ev.live.cur.key)) /* pas de triche au blind test */ && Date.now() - ev.np.at < 15 * 60e3) ? { title: ev.np.title, artist: ev.np.artist || '' } : null, layout: ev.layout || null, dedOn: ev.settings.ded !== false, askBand: !!ev.settings.askBand, name: ev.name, theme: ev.theme, brand: ev.brand || null, status: ev.status, teams: ev.settings.teams, reactions: ev.settings.reactions, messages: ev.settings.messages, photos: ev.settings.photos, wall: ev.settings.wall !== false, gb: ev.settings.gb !== false, duels: ev.settings.duels !== false, invite: !!ev.settings.invite, ticker: tt, tickerSpeed: t.speed, tickerSecs: t.secs || 0, spMode: ev.settings.spMode === 'scroll' ? 'scroll' : 'static', spSecs: ev.settings.spSecs || 25, spRot: ev.settings.spRot || 6, tickerColor: t.color || '#ffffff', tickerBg: t.bg || '#000000', tickerSize: t.size || 1, auto: ev.live.auto, soundOn: ev.settings.fx !== false, sponsors: (ev.sponsors || []).map((x) => ({ name: x.name, text: x.text, img: x.img })), joinOpen: ev.settings.joinOpen !== false, vapid: PUSH.pubKey(), ended: ev.status === 'ended' };
 }
 function targetOk(to, role) { return to === 'all' || (to === 'screen' ? role === 'screen' || role === 'host' : role === 'player' || role === 'host'); }
 function lobbyBlocks(ev, role, pid) {
@@ -284,6 +291,7 @@ function curLive(ev, cur) {
     out.wrong = rd && Array.isArray(rd.opts) && typeof rd.correct === 'number' ? ids.filter((id) => st.ans[id] && st.ans[id].i != null && st.ans[id].i !== rd.correct).length : null;
   } catch (e) { /* ignore */ }
   if (needInv(ev, cur)) { const o = cur.optin || {}, ps = allPlayers(ev).filter((p) => !p.kicked); out.optin = { yes: ps.filter((p) => o[p.id] === true).map((p) => p.av + ' ' + p.name), no: ps.filter((p) => o[p.id] === false).map((p) => p.av + ' ' + p.name), wait: ps.filter((p) => o[p.id] == null && L.isOnline(p)).map((p) => p.av + ' ' + p.name) }; }
+  try { Object.assign(out, BUZZ.hostInfo(ev, st)); } catch (e) { /* */ }
   out.time = st.cfg && (st.cfg.timeForce != null ? +st.cfg.timeForce : st.cfg.time != null ? +st.cfg.time : null);
   return out;
 }
@@ -406,8 +414,8 @@ setTimeout(purgeOld, 20000).unref(); setInterval(purgeOld, 6 * 3600e3).unref();
 
 let LAG = 0; { let last = Date.now(); setInterval(() => { const n = Date.now(); LAG = Math.max(0, n - last - 500); last = n; }, 500).unref(); }
 // ---------- HTTP utilitaires ----------
-const ESC = require('./escape');
-const STATIC = { 'pause.html': 'text/html', 'souvenir.html': 'text/html', 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'legal.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'jsqr.js': 'text/javascript', 'regie.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'vdj-bridge.js': 'text/javascript', 'host12.js': 'text/javascript', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
+const ESC = require('./escape'), BUZZ = require('./buzz');
+const STATIC = { 'pause.html': 'text/html', 'souvenir.html': 'text/html', 'team.html': 'text/html', 'ref.html': 'text/html', 'reg.html': 'text/html', 'sw.js': 'text/javascript', 'index.html': 'text/html', 'host.html': 'text/html', 'play.html': 'text/html', 'screen.html': 'text/html', 'common.js': 'text/javascript', 'host.js': 'text/javascript', 'host2.js': 'text/javascript', 'host3.js': 'text/javascript', 'host4.js': 'text/javascript', 'host5.js': 'text/javascript', 'host6.js': 'text/javascript', 'host7.js': 'text/javascript', 'bar.html': 'text/html', 'mod.html': 'text/html', 'recap.html': 'text/html', 'legal.html': 'text/html', 'host9.js': 'text/javascript', 'host10.js': 'text/javascript', 'host11.js': 'text/javascript', 'pcfs.js': 'text/javascript', 'jsqr.js': 'text/javascript', 'regie.js': 'text/javascript', 'xx.js': 'text/javascript', 'ticket.html': 'text/html', 'checkin.html': 'text/html', 'host8.js': 'text/javascript', 'remote.html': 'text/html', 't.html': 'text/html', 'vdj-bridge.js': 'text/javascript', 'host12.js': 'text/javascript', 'host13.js': 'text/javascript', 'common.css': 'text/css', 'catalog.js': 'text/javascript', 'qr.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon.svg': 'image/svg+xml' };
 const MIME_OK = { 'image/jpeg': 1, 'image/png': 1, 'image/webp': 1, 'image/gif': 1, 'audio/mpeg': 1, 'audio/ogg': 1, 'audio/wav': 1, 'audio/mp4': 1, 'audio/webm': 1, 'audio/aac': 1, 'audio/x-m4a': 1, 'audio/x-wav': 1 };
 function json(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(b); }
 function readBody(req, limit) {
@@ -469,7 +477,7 @@ function hostAction(ev, a, d, sess) {
     case 'adjust': { const keys = d.all ? ['pause', 'start', 'end', 'calm', 'long'] : [String(d.key)]; let n = 0; keys.forEach((k) => { const a = X2.adjustments(ev, mkItem).find((x) => x.key === k); if (a) { ev.program = a.prog; n++; } }); if (!n) return { err: 'Plus rien à ajuster' }; break; }
     case 'prepSave': { const def = d.kind === 'anim' ? ANIM[d.key] : GAME[d.key]; if (!def) return { err: 'Jeu inconnu' }; ev.prep = ev.prep || {}; const c = prepClean(def, d.cfg, d.bank); if (Object.keys(ev.prep).length >= 80 && !ev.prep[d.key]) return { err: 'Trop de préparations' }; ev.prep[d.key] = { kind: d.kind === 'anim' ? 'anim' : 'game', cfg: c.cfg, bank: c.bank, t: now() }; saveLater(); return { ok: true }; }
     case 'prepClear': { if (ev.prep) delete ev.prep[String(d.key)]; saveLater(); return { ok: true }; }
-    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); startCur(ev, it); break; }
+    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); if (d.kind !== 'anim' && BUZZ.MUSIC.has(d.key) && Array.isArray(d.rounds) && d.rounds.length) { it.own = true; it.rounds = d.rounds.slice(0, 300).map((x) => ({ q: String((x && x.q) || '').slice(0, 200), t: String((x && x.t) || '').slice(0, 200), file: String((x && x.file) || '').slice(0, 400), answers: ((x && x.answers) || []).slice(0, 6).map((y) => String(y).slice(0, 120)) })); } startCur(ev, it); break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
     case 'program.tpl': { const t = XT.fromTemplate(String(d.tpl || ''), ev.name); if (!t) return { err: 'Modèle introuvable' }; const add = sanitizeProgram(t.program); ev.program = d.replace ? add : ev.program.concat(add).slice(0, 200); break; }
@@ -477,7 +485,7 @@ function hostAction(ev, a, d, sess) {
     case 'loto.check': return LOTO.check(ev, cur && cur.key === 'loto' ? cur.st : null, d);
     case 'loto.cards': return LOTO.paperSet(ev, d.from, d.to);
     case 'loto.paper': if (!cur || cur.key !== 'loto') return { err: 'Aucun loto en cours' }; { const r = LOTO.paperWin(ev, cur.st, d); if (r.err) return r; break; }
-    case 'g': if (!cur) return { err: 'Aucun jeu en cours' }; if (d.a === 'close') endCur(ev, true); else ENG[cur.mode].host(ev, cur.st, d.a, d.d); break;
+    case 'g': if (!cur) return { err: 'Aucun jeu en cours' }; if (d.a === 'close') endCur(ev, true); else if (d.a === 'rep') { if (!switchRep(ev, cur)) return { err: 'Ce choix se fait avant la première manche' }; } else ENG[cur.mode].host(ev, cur.st, d.a, d.d); if (['ok', 'ko', 'half', 'cancel', 'mus'].includes(d.a) && cur.st.mus) flushSoon(ev); break;
     /* skip : passer un jeu sans le jouer (il reste au programme, marqué « Passé », et peut être lancé plus tard) */
     case 'skip': { const it = ev.program.find((x) => x.id === d.id); if (!it) return { err: 'Jeu introuvable' }; if (cur && cur.itemId === it.id) return { err: 'Ce jeu est en cours : arrête-le d\'abord' }; it.done = true; it.skipped = true; break; }
     case 'next': { const it = nextItem(ev); if (!it) return { err: 'Plus de jeu dans le programme' }; startCur(ev, it); break; }
@@ -557,7 +565,7 @@ function playerAction(ev, p, a, d) {
   else if (a.startsWith('duel.')) { if (a === 'duel.act') D.cornerAct(ev, p.id, d); else D.corner(ev, p.id, a.slice(5), d); }
   else if (cur) {
     if (needInv(ev, cur) && cur.optin[p.id] !== true) return;
-    ENG[cur.mode].act(ev, cur.st, p.id, a, d);
+    ENG[cur.mode].act(ev, cur.st, p.id, a, d); if (a === 'buzz') flushSoon(ev);
   }
   dirty(ev);
 }
@@ -674,8 +682,11 @@ const server = http.createServer(async (req, res) => {
       const b = await readJSON(req), ev = byCode(String(b.e || '').toUpperCase());
       if (!ev) return json(res, 404, { err: 'Soirée introuvable' });
       if (!ev.vdjKey || String(b.key || '') !== ev.vdjKey) return json(res, 403, { err: 'Clé incorrecte ou ancienne : télécharge à nouveau le fichier depuis Animo (Connecter VirtualDJ)' });
-      if (b.title !== undefined) { const t = String(b.title || '').replace(/[<>]/g, '').slice(0, 90), a = String(b.artist || '').replace(/[<>]/g, '').slice(0, 70); const N = ev.np || (ev.np = { show: true }); if (t && (t !== N.title || a !== N.artist)) { N.title = t; N.artist = a; N.at = Date.now(); X4.npPlayed(ev, t, a); } else if (t) N.at = Date.now(); }
-      const r = b.poll === false ? { ok: true } : XT.host(ev, 'vdj.poll', { ack: b.ack }, { role: 'host' }); dirty(ev); saveLater(); return json(res, 200, r);
+      const V = ev.vdj || {}, off = Date.now() - (V.bridgeAt || 0) > 8000; let ch = off || (b.ack || []).length > 0;
+      if (b.title !== undefined) { const t = String(b.title || '').replace(/[<>]/g, '').slice(0, 90), a = String(b.artist || '').replace(/[<>]/g, '').slice(0, 70); const N = ev.np || (ev.np = { show: true }); if (t && (t !== N.title || a !== N.artist)) { N.title = t; N.artist = a; N.at = Date.now(); ch = true; X4.npPlayed(ev, t, a); } else if (t) N.at = Date.now(); if (t && BUZZ.onTrack(ev, t, a)) ch = true; }
+      const r = b.poll === false ? { ok: true } : XT.host(ev, 'vdj.poll', { ack: b.ack }, { role: 'host' }); if ((r.cmds || []).length) ch = true;
+      { const c = ev.live.cur, st = c && c.st, on = !!st && st.cfg && st.cfg.src === 'vdj' && BUZZ.MUSIC.has(c.key); r.fast = on; r.deck = on ? (st.cfg.deck || '1') : 'master'; }
+      if (ch || Date.now() - (ev._vdjAt || 0) > 5000) { ev._vdjAt = Date.now(); dirty(ev); saveLater(); } return json(res, 200, r);
     }
     if (pn === '/api/pausetimer' || pn === '/api/pausepush') { /* page « décompte de pause » du téléphone de l'animateur : accès par la clé du QR code */
       const b = req.method === 'POST' ? await readJSON(req) : {}, ev = byCode(String(b.e || url.searchParams.get('e') || '').toUpperCase()), k = String(b.k || url.searchParams.get('k') || '');

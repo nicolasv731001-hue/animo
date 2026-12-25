@@ -289,16 +289,16 @@
       return d;
     },
     img(b) {
-      const key = 'img' + (b.key || b.src), box = use(key, () => { const x = el('div', 'imgbox'); x.appendChild(img(b.src)); return x; });
+      const key = 'img' + (b.key || b.src), box = use(key, () => { const x = el('div', 'imgbox'); const i = img(b.src); i.loading = 'eager'; x.appendChild(i); return x; });
       const im = box.firstChild; if (b.zoom && im) { im.className = 'zoomin'; im.style.animationDuration = b.zoom.secs + 's'; im.style.animationDelay = -Math.max(0, (A.now() - (b.startedAt || A.now())) / 1000) + 's'; }
       if (b.flash) A.tick(box, () => { const gone = A.now() - b.startedAt > b.flash * 1000; if (gone && !box._gone) { box._gone = 1; box.innerHTML = ''; box.appendChild(el('div', 'gone', '💨')); } });
       return box;
     },
     audio(b) {
-      return use('aud' + b.key, () => {
-        const w = el('div', 'note', '🎵 Musique en cours…'), a = new Audio(b.src); a.autoplay = true; w._a = a; const go = () => a.play().catch(() => { /* */ }); go();
+      const n = use('aud' + b.key, () => {
+        const w = el('div', 'note', '🎵 Musique en cours…'), a = new Audio(b.src); a.autoplay = !b.off; w._a = a; const go = () => { if (!w._off) a.play().catch(() => { /* */ }); }; w._go = go; w._off = !!b.off; go();
         const iv = setInterval(() => { if (!w.isConnected) { a.pause(); clearInterval(iv); } else if (a.paused && !a.ended) go(); }, 1500); return w;
-      });
+      }), off = !!b.off; if (n._off !== off) { n._off = off; if (off) n._a.pause(); else n._go(); } n.textContent = off ? '' : '🎵 Musique en cours…'; return n;
     },
     options(b, role) {
       const d = el('div', 'opts kh n' + Math.min((b.items || []).length, 6)), local = b.key && localSt[b.key], SH = document.documentElement.dataset.fam === 's' ? '123456' : 'ABCDEF', LN = Math.max(0, ...(b.items || []).map((x) => String(x.label || '').length)); d.classList.add(LN > 34 ? 'long' : LN > 15 ? 'mid' : 'short');
@@ -377,6 +377,11 @@
       return w;
     },
     clock(b) { const c = el('div', 'clock'); A.tick(c, () => { const e = (A.now() - b.startedAt) / 1000; c.textContent = e > b.hideAfter ? '⏱ ???' : e.toFixed(1); }); return c; },
+    /* ---------- buzzer et musique ---------- */
+    buzz(b) { const x = el('button', 'xbuzz' + (b.off ? ' off' : ''), b.text); x.type = 'button'; if (b.off) x.disabled = true; else { let done = 0; const go = (e) => { e.preventDefault(); if (done) return; done = 1; x.classList.add('hit'); try { navigator.vibrate && navigator.vibrate(60); } catch (er) { /* */ } send('buzz', {}); setTimeout(() => { done = 0; x.classList.remove('hit'); }, 1200); }; x.onpointerdown = go; x.onclick = go; } return x; },
+    buzzed(b) { const w = el('div', 'xbzd'); if (b.color) { w.style.background = b.color; w.style.color = C.contrast(b.color, '#ffffff') >= 3.6 ? '#fff' : '#111'; } if (b.photo) { const i = el('img'); i.src = b.photo; i.alt = ''; w.appendChild(i); } else w.appendChild(el('span', 'xav', b.av)); const t = el('div'); t.append(el('b', null, b.name), el('span', null, (b.team ? b.team + ' · ' : '') + 'a buzzé !')); w.appendChild(t); if (String(b.name).length > 12) w.classList.add('long'); const n = el('em'); w.appendChild(n); A.tick(n, () => { const s = Math.ceil((b.endsAt - A.now()) / 1000); n.textContent = s > 0 ? String(s) : ''; }); return w; },
+    eq(b) { const w = el('div', 'xeq' + (b.on ? ' on' : '')); for (let i = 0; i < 9; i++) w.appendChild(el('i')); return w; },
+    song(b) { const w = el('div', 'xsong'); w.append(el('small', null, 'C\'était'), el('b', String(b.title).length > 26 ? 'long' : '', b.title)); if (b.artist) w.appendChild(el('span', null, b.artist)); if (b.on && b.endsAt) { const p = el('div', 'xsp'), f = el('i'), l = Math.max(0, b.endsAt - A.now()); p.appendChild(f); if (f.animate) f.animate([{ width: Math.min(100, l / 10 / b.total) + '%' }, { width: '0%' }], { duration: l, fill: 'forwards' }); w.append(B.eq({ on: true }), p); } return w; },
     /* ---------- jeux de salle ---------- */
     camp(b) { const d = xcol(b, el('div', 'xcamp' + (b.side != null ? ' s' + b.side : ''), b.text)); if (b.color) { d.style.background = b.color; d.style.color = C.contrast(b.color, '#ffffff') >= 4 ? '#fff' : '#111'; } return d; },
     /* une position qui glisse depuis la précédente, même si le bloc est redessiné */
