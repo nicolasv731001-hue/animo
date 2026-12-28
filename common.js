@@ -227,6 +227,9 @@
   /* ---------- tick global (chronos, animations) ---------- */
   const ticks = new Set();
   const spinTo = (n, sp) => { if (sp && n._id !== sp.id) { n._id = sp.id; n._from = n._rot || 0; n._spin = sp; n._done = 0; } };
+  /* voix de l'écran projeté : une seule fois par réplique */
+  let spkId = null; const spk = (v) => { if (!v || spkId === v.id || !('speechSynthesis' in window)) return; spkId = v.id; try { const u = new SpeechSynthesisUtterance(v.text); u.lang = 'fr-FR'; u.pitch = v.p; u.rate = v.r; const f = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (f) u.voice = f; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } };
+  const duo = (a, c, la, lc) => { const y = Math.round(a / (a + c) * 100), r = el('div', 'bkr'), p = el('i', 'y', la + ' ' + y + ' %'), q = el('i', 'n', lc + ' ' + (100 - y) + ' %'); p.style.flexGrow = Math.max(a, .001); q.style.flexGrow = Math.max(c, .001); if (a) r.append(p); if (c) r.append(q); return r; };
   const hgTiles = (cells) => {const w = el('div', 'hgw'); let g = null, mx = 1, n = 0; cells.forEach((c) => { if (c.c === ' ') { g = null; n = 0; return; } if (!g) { g = el('span', 'hgm'); w.append(g); } g.append(el('i', 'hgl ' + c.s, c.c || ' ')); mx = Math.max(mx, ++n); }); w.style.setProperty('--n', mx); return w; };
   /* dessin du pendu, morceau par morceau */
   const HGW = {}, HG = [
@@ -463,10 +466,19 @@
       const g = el('div', 'bxg'); g.style.setProperty('--c', b.items.length > 20 ? 6 : b.items.length > 16 ? 5 : 4);
       b.items.forEach((x) => { const own = x.n === b.own, on = b.act && !x.open && !own, o = el(on ? 'button' : 'div', 'bxi' + (x.open ? ' open' : '') + (own ? ' own' : '') + (b.sel === x.n || (own && b.final) ? ' sel' : '') + (b.mine === x.n ? ' mine' : '')); if (on) { o.type = 'button'; o.onclick = () => send(b.send, { n: x.n }); }
         o.append(el('b', null, x.open ? x.v : String(x.n)), el('small', null, (x.av ? x.av + ' ' : '') + (x.name || ''))); if (x.votes) o.append(el('i', 'bxv', String(x.votes))); g.append(o); });
-      d.append(col(b.lad.slice(0, h), 'lo'), g, col(b.lad.slice(h), 'hi')); return d;
+      spk(b.vo); d.append(col(b.lad.slice(0, h), 'lo'), b.dlg ? B.dlg(b.dlg) : b.mid ? b.mid.reduce((q, x) => { q.append(B[x.t](x, 'screen')); return q; }, el('div', 'bxm')) : g, col(b.lad.slice(h), 'hi')); return d;
     },
     phone() { const d = el('div', 'bkp'); d.innerHTML = '<svg viewBox="0 0 100 80" fill="currentColor"><path class="cb" d="M8 34C8 6 92 6 92 34v8c0 3-2 5-5 5H72c-3 0-5-2-5-5v-6c-9-4-25-4-34 0v6c0 3-2 5-5 5H13c-3 0-5-2-5-5z"/><path d="M34 44h32l16 24c2 4 0 8-4 8H22c-4 0-6-4-4-8z"/><circle cx="50" cy="60" r="9" fill="var(--p)"/></svg>'; return d; },
-    offer(b) { const d = el('div', 'bko'); d.append(el('div', 'bkv', b.swap ? 'Échange de boîte' : b.v), el('div', 'bks', '« ' + b.say + ' »')); const n = b.yes + b.no; if (n) { const y = Math.round(b.yes / n * 100), r = el('div', 'bkr'), p = el('i', 'y', (b.swap ? 'Échanger ' : 'Prendre ') + y + ' %'), q = el('i', 'n', (b.swap ? 'Garder ' : 'Laisser ') + (100 - y) + ' %'); p.style.flexGrow = Math.max(b.yes, .001); q.style.flexGrow = Math.max(b.no, .001); if (b.yes) r.append(p); if (b.no) r.append(q); d.append(el('div', 'bkt', b.S ? 'Vos votes' : 'L\'avis de la salle'), r); } return d; },
+    offer(b) {
+      spk(b.vo); const d = el('div', 'bko' + (b.mv ? ' ' + b.mv : '')); if (b.name) d.append(el('div', 'bkn', b.av + ' ' + b.name)); if (b.v || b.swap) d.append(el('div', 'bkv', b.swap ? 'Échange de boîte' : b.v)); if (b.mv) d.append(el('div', 'bkm', { up: 'Il monte son offre !', down: 'Il baisse son offre !', keep: 'Il ne bouge pas.' }[b.mv])); d.append(el('div', 'bks', '« ' + b.say + ' »'));
+      if (b.yes + b.no) d.append(el('div', 'bkt', b.S ? 'Vos votes' : 'L\'avis de la salle'), duo(b.yes, b.no, b.swap ? 'Échanger' : 'Prendre', b.swap ? 'Garder' : 'Laisser')); return d;
+    },
+    bank(b) { const d = el('div', 'bkc' + (b.small ? ' sm' : '')); d.append(el('span', 'bka', b.av)); const x = el('div'); x.append(el('b', null, b.name), el('span', null, b.desc)); d.append(x); return d; },
+    dlg(b) {
+      const d = el('div', 'dg2'), h = el('div', 'dgh'), bx = el('div', 'bxi'); bx.append(el('b', null, String(b.n)), el('small', null, 'boîte')); const w = el('div', 'dgn'); w.append(el('span', 'dga', b.av), el('b', null, b.name)); h.append(w, bx); d.append(h);
+      const l = el('div', 'dgl'); b.lines.forEach((x) => { const o = el('div', 'dgb ' + x.w); o.append(el('small', null, x.w === 'c' ? b.cname : b.name), el('span', null, x.t)); l.append(o); }); if (b.wait) l.append(el('div', 'dgw', b.wait)); d.append(l); if (b.yes + b.no) d.append(duo(b.yes, b.no, 'Ouvrir', 'Une autre')); return d;
+    },
+    mybox(b) { const d = el('div', 'mbx'), x = el('div', 'bxi' + (b.v ? ' done' : '')); x.append(el('b', null, b.v || String(b.n)), el('small', null, b.v ? 'boîte n° ' + b.n : '? ? ?')); d.append(x, el('span', null, b.text)); return d; },
     keys(b) { const d = el('div', 'keys'); 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((l) => { const u = b.used && b.used[l], no = b.only && !b.only.includes(l), x = el('div', 'key' + (u === 'ok' ? ' ok' : u ? ' ko' : no ? ' no' : b.act ? ' act' : ''), l); if (b.act && !u && !no) x.onclick = () => send(b.send, { l }); d.appendChild(x); }); return d; },
     letters(b) { const d = el('div', 'letters'), n = (b.rows[0] || '').length; d.style.gridTemplateColumns = 'repeat(' + n + ',auto)'; const hl = new Set((b.hl || []).map(String)); b.rows.forEach((r, y) => r.split('').forEach((ch, x) => { const s = el('span', hl.has(String([y, x])) || (b.hl || []).some((c) => Array.isArray(c) ? c[0] === y && c[1] === x : c === y * n + x) ? 'h' : '', ch); d.appendChild(s); })); return d; },
     word(b) { return el('div', 'word', b.text); },

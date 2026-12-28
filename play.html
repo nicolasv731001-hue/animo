@@ -6,9 +6,9 @@
 <div class="joinp wrap hidden" id="join">
   <h1 class="center" id="jt">🎉</h1>
   <div class="center muted" id="jsub"></div>
-  <div><label class="f">Ton pseudo</label><input id="jn" maxlength="20" autocomplete="off" placeholder="Ex : Léa"></div>
+  <div><label class="f">Ton pseudo</label><input id="jn" maxlength="20" autocomplete="off" placeholder="Ex : Vio"></div>
   <div id="jsexw" class="hidden"><label class="f">Tu es…</label><div class="row" id="jsex" style="display:flex;gap:.4em"></div></div>
-  <div id="jagew" class="hidden"><label class="f">Âge (pour la buvette)</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
+  <div id="jagew" class="hidden"><label class="f">Ton âge</label><div class="row" id="jage" style="display:flex;gap:.4em"></div></div>
   <div id="jbandw" class="hidden"><label class="f">Ta tranche d'âge (pour les équipes)</label><div class="row" id="jband" style="display:flex;gap:.4em;flex-wrap:wrap"></div></div>
   <div class="fb ko hidden" id="jerr"></div>
   <button class="btn block" id="jgo">Rejoindre la soirée</button>
@@ -63,7 +63,7 @@
   let JINFO=null;
   function showJoin(info){
     JINFO=info||JINFO; info=JINFO; if(!$('#jl')){ const lb=el('div','center'); lb.id='jl'; lb.style.cssText='display:flex;gap:.5em;justify-content:center'; [['fr','🇫🇷'],['en','🇬🇧'],['es','🇪🇸']].forEach(([c,f])=>{const b=el('button','btn ghost sm',f);b.type='button';b.onclick=()=>{LANG=c;LS('lang',c);applyPrefs();showJoin()};lb.appendChild(b)}); $('#join').insertBefore(lb,$('#join').firstChild) }
-    applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jband',[['-18','-18'],['18-30','18-30'],['30-45','30-45'],['45-60','45-60'],['60+','60+']],v=>{band=v}); $('#jbandw').classList.toggle('hidden',!(info&&info.askBand)); $('#jsexw').classList.toggle('hidden',!(info&&info.askSex)); $('#jagew').classList.toggle('hidden',!(info&&info.askAge)); pickRow('#jage',[['major','🍷 Majeur(e) (18 ans ou +)'],['minor','🧒 Mineur(e)']],v=>{age=v});
+    applyPrefs(); pickRow('#jsex',[['f','👧 Fille'],['m','👦 Garçon'],['x','🙂 Autre']],v=>{sex=v}); pickRow('#jband',[['-18','-18'],['18-30','18-30'],['30-45','30-45'],['45-60','45-60'],['60+','60+']],v=>{band=v}); $('#jbandw').classList.toggle('hidden',!(info&&info.askBand)); $('#jsexw').classList.toggle('hidden',!(info&&info.askSex)); $('#jagew').classList.toggle('hidden',!(info&&info.askAge)); pickRow('#jage',[['major','18 ans ou plus'],['minor','Moins de 18 ans']],v=>{age=v});
     $('#app').classList.add('hidden'); $('#join').classList.remove('hidden');
     if(info){A.theme(info.theme);$('#jt').textContent=info.name;$('#jsub').textContent=info.status==='ended'?tr('La soirée est terminée'):info.joinOpen?tr('Un pseudo et c\'est parti !'):tr('Les inscriptions sont closes.')}
     let acc=''; const ga=$('#jacc'); if(ga&&!ga.children.length){ ['','🎩','👑','🕶️','🎀','🧢','🎧','🌸','🎓'].forEach(a=>{const b=el('button',a===''?'on':'',a||'∅');b.type='button';b.title=a?'Accessoire':'Sans accessoire';b.onclick=()=>{acc=a;window._acc=a;ga.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))};ga.appendChild(b)}) }
@@ -74,7 +74,7 @@
   async function join(){
     const err=$('#jerr'); err.classList.add('hidden'); const name=$('#jn').value.trim();
     if(name.length<2){err.textContent='Choisis un pseudo (2 lettres minimum)';err.classList.remove('hidden');return}
-    if(JINFO&&((JINFO.askSex&&!sex)||(JINFO.askAge&&!age))){err.textContent=JINFO.askAge&&!age?'Indique si tu es majeur(e) ou mineur(e)':'Indique si tu es une fille ou un garçon';err.classList.remove('hidden');return}
+    if(JINFO&&((JINFO.askSex&&!sex)||(JINFO.askAge&&!age))){err.textContent=JINFO.askAge&&!age?'Touche « 18 ans ou plus » ou « Moins de 18 ans »':'Indique si tu es une fille ou un garçon';err.classList.remove('hidden');return}
     $('#jgo').disabled=true;
     try{ const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,name,av:(window._acc||'')+av,sex,age,band,n:(document.getElementById('jtk')||{}).value||''})}); const j=await r.json();
       if(!r.ok){if(j.askAge||j.askSex){Object.assign(JINFO,{askAge:j.askAge,askSex:j.askSex});showJoin(JINFO)} if(r.status===409)$('#jback').open=true; err.textContent=j.err||'Erreur';err.classList.remove('hidden');$('#jn').focus();$('#jn').select();return}

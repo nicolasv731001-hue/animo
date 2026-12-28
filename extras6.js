@@ -105,7 +105,7 @@ function tblHost(ev, a, d) {
   if (a === 'tbl.import') {
     const by = new Map(T.list.map((t) => [t.name, t]));
     String(d.text || '').split(/\r?\n/).slice(0, 3000).forEach((l) => { const m = /^\s*([^;:\t]+)[;:\t](.+)$/.exec(l); if (!m) return; const n = clean(m[1], 30); const names = m[2].split(/[;,]/).map((x) => clean(x, 40)).filter(Boolean); if (!n) return; let t = by.get(n); if (!t) { t = { name: n, guests: [] }; by.set(n, t); T.list.push(t); } names.forEach((g) => { if (!t.guests.includes(g)) t.guests.push(g); }); });
-    return T.list.length ? { ok: true, n: T.list.length } : { err: 'Format : « Table 1;Léa;Tom;Sam » (une table par ligne) ou « Table 1;Léa » une personne par ligne' };
+    return T.list.length ? { ok: true, n: T.list.length } : { err: 'Format : « Table 1;Vio;Tom;Sam » (une table par ligne) ou « Table 1;Vio » une personne par ligne' };
   }
   if (a === 'tbl.clear') { T.list = []; return { ok: true }; }
   if (a === 'tbl.show') { lobby(ev, 'tables'); return { ok: true }; }

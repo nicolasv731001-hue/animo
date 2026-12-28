@@ -14,7 +14,7 @@ Serveur Node ≥ 18 **sans aucune dépendance**. Un seul service Render. Tous le
 ## Styles de soirée
 
 - 35 styles, choisis à la création de la soirée (rangés par occasion) et modifiables à tout moment dans Avant › Réglages › Style de la soirée.
-- Le style proposé suit le nom de la soirée ou le modèle choisi (« Anniversaire de Léa » → Anniversaire). Ton choix l'emporte toujours.
+- Le style proposé suit le nom de la soirée ou le modèle choisi (« Anniversaire de Vio » → Anniversaire). Ton choix l'emporte toujours.
 - Les styles sont décrits dans `catalog.js` (une ligne par style) ; les contrastes sont calculés tout seuls.
 - Polices livrées avec l'appli (`font-*.woff2`, licence SIL OFL) : aucun appel à un site extérieur.
 - Régie sur un seul écran : `regie.js`. L'ancienne disposition libre reste disponible dans Menu › Tuiles.
@@ -150,7 +150,7 @@ Tout ce qu'un invité envoie pour être affiché (photo du mur, livre d'or écri
 - **Bataille navale par équipes** : grilles 8×8, flottes aléatoires, vote de la case par l'équipe qui tire, touché = on rejoue, points pour l'équipe gagnante. Écran géant : les deux grilles.
 - **Mini-jeux express** : Qui suis-je ?, Le prix juste, Pyramide des mots, Le mot commun, Vérité en carton, Course de doigts, Qui est le plus…, Pari (points). (Mime, Tapotage, Blind test audio et Défis photo existaient déjà.)
 - **Chasse au trésor** : étapes avec QR imprimables (`/play.html?e=CODE&hunt=XXXXX`), points, finale à code, classement à l'écran.
-- **Vote du public**, **questions à l'animateur** (validation dans « À valider », votes 👍, affichage sur l'écran), **cagnotte** (jauge en bandeau ou plein écran), **compte à rebours de minuit**, **plan de table** (import « Table 1;Léa;Tom », vu côté invité), **menu & allergies** (totaux par régime, impression traiteur), **billetterie légère** (`/ticket.html?e=CODE`, « payé » à la main, « à encaisser » au scan d'entrée), **script du micro** (carte par jeu, impression), **alertes animateur** (stock, à valider > 5 min, bar fermé > 10 min ; notification sur téléphone si activée), suggestion de raccourcir le jeu suivant en cas de retard.
+- **Vote du public**, **questions à l'animateur** (validation dans « À valider », votes 👍, affichage sur l'écran), **cagnotte** (jauge en bandeau ou plein écran), **compte à rebours de minuit**, **plan de table** (import « Table 1;Vio;Tom », vu côté invité), **menu & allergies** (totaux par régime, impression traiteur), **billetterie légère** (`/ticket.html?e=CODE`, « payé » à la main, « à encaisser » au scan d'entrée), **script du micro** (carte par jeu, impression), **alertes animateur** (stock, à valider > 5 min, bar fermé > 10 min ; notification sur téléphone si activée), suggestion de raccourcir le jeu suivant en cas de retard.
 - **Quiz** : chaque question peut avoir un thème et un niveau (facile/moyen/difficile) ; le jeu peut filtrer par thème/niveau et trier du plus facile au plus difficile ou mélanger.
 - Tests : `node test_extra4.js`.
 
@@ -270,7 +270,7 @@ Dans le panneau 👁 Aperçu, les **téléphones réels** (en direct, comme les 
 Les dessins et photos faits **dans un jeu** n'ont jamais besoin de validation (seul le contenu libre — livre d'or, mur, dédicaces — passe par ta validation).
 
 ## 🔮 Prédictions libres (texte des invités en direct)
-Nouvelle animation **Prédictions libres** (Animations › Jeux) : chaque invité écrit sa prédiction sur son téléphone (« Prédiction de Léa : … ») et elle apparaît **en direct sur l'écran comme un post-it**, avec l'auteur. Réglages : la consigne affichée, le nombre de prédictions par invité (3 par défaut), et « je valide chaque prédiction avant affichage » (désactivé par défaut puisque c'est dans un jeu). Dans la soirée « Réveillon », elle remplace le pronostic à choix.
+Nouvelle animation **Prédictions libres** (Animations › Jeux) : chaque invité écrit sa prédiction sur son téléphone (« Prédiction de Vio : … ») et elle apparaît **en direct sur l'écran comme un post-it**, avec l'auteur. Réglages : la consigne affichée, le nombre de prédictions par invité (3 par défaut), et « je valide chaque prédiction avant affichage » (désactivé par défaut puisque c'est dans un jeu). Dans la soirée « Réveillon », elle remplace le pronostic à choix.
 - Pendant le jeu, boutons **➖ / ➕** pour changer le nombre de prédictions autorisées par invité (réglable aussi avant, dans les réglages de l'animation).
 
 ## 🧩 Animation sur mesure (jeux où les invités écrivent)

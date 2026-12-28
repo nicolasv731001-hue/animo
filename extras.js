@@ -8,7 +8,7 @@ let X = {}; // contexte injecté par server.js : { DB, ENG, GH, MEDIA_DIR, DATA_
 const init = (c) => { X = c; };
 
 /* ---------- Répétition : faux joueurs ---------- */
-const NAMES = ['Léa', 'Hugo', 'Emma', 'Louis', 'Chloé', 'Jules', 'Manon', 'Lucas', 'Inès', 'Nathan', 'Camille', 'Théo', 'Sarah', 'Noah', 'Lola', 'Tom', 'Zoé', 'Arthur', 'Jade', 'Paul', 'Alice', 'Enzo', 'Clara', 'Max', 'Lina', 'Léo', 'Rose', 'Adam', 'Eva', 'Sam', 'Mia', 'Eliott', 'Anna', 'Gabin', 'Nina', 'Axel', 'Maya', 'Ryan', 'Lou', 'Tim'];
+const NAMES = ['Vio', 'Hugo', 'Emma', 'Louis', 'Chloé', 'Jules', 'Manon', 'Lucas', 'Inès', 'Nathan', 'Camille', 'Théo', 'Sarah', 'Noah', 'Lola', 'Tom', 'Zoé', 'Arthur', 'Jade', 'Paul', 'Alice', 'Enzo', 'Clara', 'Max', 'Lina', 'Léo', 'Rose', 'Adam', 'Eva', 'Sam', 'Mia', 'Eliott', 'Anna', 'Gabin', 'Nina', 'Axel', 'Maya', 'Ryan', 'Lou', 'Tim'];
 const WORDS = ['chat', 'pizza', 'rouge', 'soleil', 'tour', 'roi', 'eau', 'nuit', 'trois', 'oiseau', 'musique', 'plage'];
 function addBots(ev, n) {
   n = Math.max(1, Math.min(200, +n || 10)); let made = 0;

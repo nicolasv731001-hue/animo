@@ -49,7 +49,7 @@
   async function showEvents() {
     if (stopStream) { stopStream(); stopStream = null; } app.textContent = ''; A.theme('kermesse'); document.body.classList.add('homeh'); const list = await A.api('/api/events');
     app.appendChild(bar('Mes soirées', ME.role === 'host' ? el('span', 'row', [btn('📊 Historique', history, 'ghost sm'), btn('🆘 Aide', help, 'ghost sm'), ME.main ? btn('👥 Comptes', accounts, 'ghost sm') : '']) : el('span', 'row', [btn('🆘 Aide', help, 'ghost sm')])));
-    if (ME.role === 'host') { const n = el('div', 'card newev'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Léa)');
+    if (ME.role === 'host') { const n = el('div', 'card newev'), nm = input('nn', 'Nom de la soirée (ex : Anniversaire de Vio)');
       let tpls = []; try { tpls = await A.api('/api/templates'); } catch (e) { /* */ }
       const tp = select('ntp', [['', 'Soirée vide']].concat(tpls.map((t) => [t.id, t.name + ' (' + t.n + ' jeux · ~' + t.mins + ' min)'])), { v: '' }), dt = input('ndt', 'Date prévue', { type: 'date' });
       /* le style suit l'occasion (modèle ou nom de la soirée) tant que l'animateur n'a pas choisi lui-même */
