@@ -30,7 +30,9 @@ function botActs(blocks) {
     else if (b.t === 'btns' && b.items.length) { const it = pick(b.items); out.push({ a: it.send || b.send, d: Object.assign({}, ctx, it.ctx || {}, it.d || { id: it.id }) }); }
     else if (b.t === 'pick' && b.players.length) out.push({ a: b.send, d: { id: pick(b.players).id } });
     else if (b.t === 'grid' && b.act) { const c = b.cells.filter((x) => x.st === 'down'); if (c.length) out.push({ a: b.send, d: Object.assign({}, ctx, { i: pick(c).k }) }); }
-    else if (b.t === 'keys' && b.act) out.push({ a: b.send, d: { l: 'AEIRSTNOLUCDMP'[r(14)] } });
+    else if (b.t === 'boxes' && b.act) { const c = b.items.filter((x) => !x.open && x.n !== b.own); if (c.length) out.push({ a: b.send, d: { n: c[r(c.length)].n } }); }
+    else if (b.t === 'fort' && b.act) out.push({ a: b.send, d: { l: b.only[r(b.only.length)] } });
+    else if ((b.t === 'keys' || b.t === 'hang') && b.act) out.push({ a: b.send, d: { l: 'AEIRSTNOLUCDMP'[r(14)] } });
     else if (b.t === 'tap' && !b.done) out.push({ a: b.send, d: { n: 20 + r(30), ms: 10000 + r(500) } });
     else if (b.t === 'form' && !b.sent) out.push({ a: b.send, d: Object.assign({}, ctx, { a: b.fields.map(() => pick(WORDS)) }) });
     else if (b.t === 'gallery' && b.pick) { const it = b.items.filter((x) => !x.own); if (it.length) out.push({ a: b.send, d: { k: pick(it).k } }); }
@@ -108,7 +110,7 @@ const fmtDur = (s) => { s = Math.round(s); const m = Math.floor(s / 60), r = s %
 let EXPL = {}; /* réglage « explication des jeux » de la soirée en cours de calcul */
 function durInfo(it) {
   { const cf = it.cfg || {}, g0 = it.kind === 'game' ? C.GAMES.find((x) => x.key === it.key) : null, tl0 = String(cf.times || '').split(/[^0-9.]+/).map(Number).filter((v) => v > 0), n0 = Math.max(1, Math.min(50, Math.round(+cf.nbRounds) || 1));
-    if (tl0.length && (!g0 || ['wordsearch', 'chain', 'escape', 'hangman', 'memory', 'bingo', 'loto', 'karaoke', 'werewolf', 'chairs', 'imposter', 'reflex', 'duel'].includes(g0.mode) || !g0.schema || g0.schema === 'none') && !['break', 'slot', 'finale'].includes(it.key)) { let s = 0; for (let i = 0; i < n0; i++) s += tl0[Math.min(i, tl0.length - 1)]; s += 20 + n0 * 6; return { secs: s, txt: n0 + ' manche(s) (' + tl0.join(' / ') + ' s) + intro/fin ≈ ' + fmtDur(s) }; } }
+    if (tl0.length && (!g0 || ['wordsearch', 'chain', 'escape', 'hangman', 'fortune', 'memory', 'bingo', 'loto', 'karaoke', 'werewolf', 'chairs', 'imposter', 'reflex', 'duel'].includes(g0.mode) || !g0.schema || g0.schema === 'none') && !['break', 'slot', 'finale'].includes(it.key)) { let s = 0; for (let i = 0; i < n0; i++) s += tl0[Math.min(i, tl0.length - 1)]; s += 20 + n0 * 6; return { secs: s, txt: n0 + ' manche(s) (' + tl0.join(' / ') + ' s) + intro/fin ≈ ' + fmtDur(s) }; } }
   if (it.kind === 'anim') { const cfgm = +(it.cfg && it.cfg.minutes) || 0; if (it.key === 'break' || it.key === 'slot') { const m = cfgm || (it.key === 'slot' ? 10 : 15); return { secs: m * 60, txt: 'moment libre de ' + m + ' min' }; } if (it.key === 'finale') return { secs: 300, txt: 'estimation' }; return { secs: 240, txt: 'estimation' }; }
   const g = C.GAMES.find((x) => x.key === it.key), rs0 = (it.rounds && it.rounds.length) ? require('./lib').activeRounds(it.rounds) : ((g && g.sample) || []), cfg = Object.assign({}, g && g.cfg, it.cfg), rs = require('./lib').previewRounds(cfg, rs0);
   if (g && rs.length && g.schema) {

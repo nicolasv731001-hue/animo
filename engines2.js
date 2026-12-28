@@ -96,29 +96,7 @@ R.wordsearch = makeFree({
   info: (ev, st) => ({ n: (st.placed || []).filter((p) => p.by).length, who: [] })
 });
 
-// ============ PENDU COLLECTIF ============
-R.hangman = makeFree({
-  init(ev, st) { st.words = st.rs.filter((r) => r.word); st.i = 0; st.wi = null; newWord(st); },
-  sub: (ev, st) => (st.words ? (st.i + 1) + ' / ' + st.words.length : ''),
-  tick(ev, st, t) { if (st.nextAt && t >= st.nextAt) { st.nextAt = 0; st.i++; if (st.i >= st.words.length) R.hangman._finish(ev, st); else newWord(st); return true; } return false; },
-  play(ev, st, role, pid) {
-    const w = st.words[st.i], lives = +st.cfg.lives || 7;
-    if (!w) return [{ t: 'wait', text: 'Aucun mot configuré' }];
-    const shown = w.word.toUpperCase().split('').map((ch) => { const b = letters(ch); return b && !st.used[b] && !st.over ? '_' : ch; }).join(' ');
-    const bl = [{ t: 'word', text: shown }, { t: 'text', text: (w.hint ? '💡 ' + w.hint + ' — ' : '') + '❤️'.repeat(Math.max(0, lives - st.wrong)) + '🖤'.repeat(Math.min(lives, st.wrong)) }];
-    if (st.over) bl.push({ t: 'title', text: st.won ? '🎉 Sauvé !' : '💀 Perdu ! C\'était ' + w.word.toUpperCase() });
-    const used = {}; Object.entries(st.used).forEach(([l, by]) => { used[l] = letters(w.word).includes(l) ? 'ok' : 'ko'; });
-    bl.push({ t: 'keys', used, send: 'letter', act: role === 'player' && !st.over });
-    return bl;
-  },
-  act(ev, st, pid, a, d) {
-    if (a !== 'letter' || st.over) return; const l = String(d.l || '').toUpperCase(); if (!/^[A-Z]$/.test(l) || st.used[l]) return;
-    st.used[l] = pid; const w = letters(st.words[st.i].word), cnt = w.split('').filter((x) => x === l).length;
-    if (cnt) { award(ev, st, pid, cnt * (+st.cfg.pts || 2), 'pendu'); if (w.split('').every((x) => st.used[x])) { st.over = true; st.won = true; award(ev, st, pid, 5, 'mot complété'); st.nextAt = now() + 3500; fx(ev, 'tada'); } }
-    else { st.wrong++; if (st.wrong >= (+st.cfg.lives || 7)) { st.over = true; st.won = false; st.nextAt = now() + 3500; fx(ev, 'buzzer'); } }
-  }
-});
-function newWord(st) { st.used = {}; st.wrong = 0; st.over = false; st.won = false; }
+R.hangman = require('./pendu').engine; R.fortune = require('./pendu').fortune; R.boxes = require('./boites').engine;
 
 // ============ CHAÎNE DE MOTS ============
 R.chain = makeFree({

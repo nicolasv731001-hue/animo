@@ -226,6 +226,17 @@
 
   /* ---------- tick global (chronos, animations) ---------- */
   const ticks = new Set();
+  const spinTo = (n, sp) => { if (sp && n._id !== sp.id) { n._id = sp.id; n._from = n._rot || 0; n._spin = sp; n._done = 0; } };
+  const hgTiles = (cells) => {const w = el('div', 'hgw'); let g = null, mx = 1, n = 0; cells.forEach((c) => { if (c.c === ' ') { g = null; n = 0; return; } if (!g) { g = el('span', 'hgm'); w.append(g); } g.append(el('i', 'hgl ' + c.s, c.c || ' ')); mx = Math.max(mx, ++n); }); w.style.setProperty('--n', mx); return w; };
+  /* dessin du pendu, morceau par morceau */
+  const HGW = {}, HG = [
+    '<path pathLength="1" d="M8 168q12-9 24 0t24 0 24 0 24 0 24 0 24 0 24 0 16 0M8 184q12-9 24 0t24 0 24 0 24 0 24 0 24 0 24 0 16 0"/>',
+    '<path pathLength="1" d="M22 166V84M46 166V84M22 104H46M22 124H46M22 144H46"/>',
+    '<path pathLength="1" stroke-width="9" d="M14 84H146"/>',
+    '<circle pathLength="1" cx="112" cy="20" r="13"/>', '<path pathLength="1" d="M112 33V58"/>', '<path pathLength="1" d="M112 40L94 50"/>', '<path pathLength="1" d="M112 40L130 50"/>', '<path pathLength="1" d="M112 58L101 79"/>', '<path pathLength="1" d="M112 58L123 79"/>',
+    ''
+  ], HGWIN = '<circle cx="104" cy="22" r="13"/><path d="M98 20v1M110 20v1M97 27q7 6 14 0M104 35V58M104 42L86 26M104 42L122 26M104 58L93 79M104 58L115 79"/>',
+  HGOUT = '<circle cx="168" cy="146" r="13"/><path d="M162 143v1M174 143v1M163 152h10M150 160L138 142M186 160L194 142M146 124L140 112M168 122V108M190 124L196 112"/>';
   A.tick = (node, fn) => { const o = { node, fn }; ticks.add(o); fn(); return o; };
   setInterval(() => { ticks.forEach((o) => { if (!o.node.isConnected) { ticks.delete(o); return; } try { o.fn(); } catch (e) { /* */ } }); }, 80);
 
@@ -427,7 +438,36 @@
       const g = el('div', 'grid' + (b.small ? ' small' : '')); g.style.gridTemplateColumns = 'repeat(' + (b.cols || 3) + ',1fr)';
       (b.cells || []).forEach((c) => { const x = el('div', 'cell ' + (c.st || '') + (b.act && c.st !== 'done' && c.st !== 'hl' ? ' act' : '')); if (c.img) x.appendChild(img(c.img)); else x.textContent = c.txt == null ? '' : c.txt; if (b.act && c.st !== 'done' && c.st !== 'hl') x.onclick = () => send(b.send, Object.assign({ i: c.k, k: c.k }, b.ctx)); g.appendChild(x); }); return g;
     },
-    keys(b) { const d = el('div', 'keys'); 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((l) => { const u = b.used && b.used[l], x = el('div', 'key' + (u === 'ok' ? ' ok' : u ? ' ko' : b.act ? ' act' : ''), l); if (b.act && !u) x.onclick = () => send(b.send, { l }); d.appendChild(x); }); return d; },
+    /* le pendu : bassin, échelle, plongeoir puis bonhomme, un morceau de plus à chaque erreur ; à la dernière, plouf */
+    hang(b) {
+      const d = el('div', 'hg' + (b.figs.length > 1 ? ' many' : '')), fs = el('div', 'hgf'), sd = el('div', 'hgs');
+      b.figs.forEach((f) => {
+        const o = el('div', 'hgfig' + (f.on ? ' on' : '') + (f.st ? ' ' + f.st : '')), old = HGW[f.k] || 0, P = HG.length, upto = (w) => (w >= f.mx ? P : Math.min(P - 1, Math.ceil(w * (P - 1) / Math.max(1, f.mx - 1)))), n = upto(f.w), was = Math.min(n, upto(old)); HGW[f.k] = f.w;
+        if (f.name) { const h = el('div', 'hgn', f.name); h.style.background = f.c; o.append(h); }
+        const g = (k) => '<g class="' + (k >= was ? 'new' : '') + '" style="--dl:' + (Math.max(0, k - was) * .18) + 's">' + HG[k] + '</g>';
+        const box = el('div', 'hgsvg'); box.innerHTML = '<svg viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">' + (f.st === 'win' ? HG.slice(0, 3).join('') + HGWIN : f.st === 'out' ? HG.slice(0, 3).join('') + '<g class="' + (n > was ? 'plouf' : '') + '">' + HGOUT + '</g>' : HG.slice(0, n).map((_, k) => g(k)).join('')) + '</svg>'; o.append(box);
+        o.append(el('div', 'hgc', f.st === 'out' ? 'Plouf !' : f.st === 'win' ? 'Sauvé !' : f.w + ' erreur' + (f.w > 1 ? 's' : '') + ' sur ' + f.mx + (f.n != null ? ' · ' + f.n + ' pts' : ''))); fs.append(o);
+      });
+      const w = hgTiles(b.cells); sd.append(w);
+      if (b.hint) sd.append(el('div', 'hgh', 'Indice : ' + b.hint)); sd.append(el('div', 'hgmsg' + (b.msg ? (b.msg.ok ? ' ok' : ' ko') : ''), b.msg ? b.msg.text : ' ')); const ks = B.keys(b); ks.classList.add('hgk'); if (b.act) ks.classList.add('mine'); sd.append(ks); d.append(fs, sd); return d;
+    },
+    fort(b) {
+      const d = el('div', 'hg ft' + (b.wheel ? '' : ' nowh')), sd = el('div', 'hgs'); if (b.wheel) { const f = el('div', 'hgf'), n = B.wheel(b.wheel); n.querySelectorAll('text').forEach((t) => t.setAttribute('font-size', t.textContent.length < 4 ? 17 : 9.5)); spinTo(n, b.wheel.spin); f.append(n); d.append(f); }
+      if ((b.pots || []).length) { const p = el('div', 'ftp'); b.pots.forEach((x) => { const c = el('div', 'ftc' + (x.on ? ' on' : '')); if (x.c) c.style.borderColor = x.c; c.append(el('span', null, x.l), el('b', null, x.v + ' pts')); p.append(c); }); sd.append(p); }
+      sd.append(hgTiles(b.cells)); if (b.hint) sd.append(el('div', 'hgh', b.hint)); sd.append(el('div', 'hgmsg' + (b.msg ? (b.msg.ok ? ' ok' : ' ko') : ''), b.msg ? b.msg.text : ' '));
+      if (b.keys) { const k = B.keys(b); k.classList.add('hgk'); if (b.act) k.classList.add('mine'); sd.append(k); } d.append(sd); return d;
+    },
+    /* à prendre ou à laisser : boîtes entre les petites et les grosses sommes */
+    boxes(b) {
+      const d = el('div', 'bx' + (b.hideGrid ? ' nog' : '')), h = Math.ceil(b.lad.length / 2), col = (l, c) => { const x = el('div', 'bxl ' + c); l.forEach((v) => x.append(el('span', v.out ? 'out' : '', v.l))); return x; };
+      const g = el('div', 'bxg'); g.style.setProperty('--c', b.items.length > 20 ? 6 : b.items.length > 16 ? 5 : 4);
+      b.items.forEach((x) => { const own = x.n === b.own, on = b.act && !x.open && !own, o = el(on ? 'button' : 'div', 'bxi' + (x.open ? ' open' : '') + (own ? ' own' : '') + (b.sel === x.n || (own && b.final) ? ' sel' : '') + (b.mine === x.n ? ' mine' : '')); if (on) { o.type = 'button'; o.onclick = () => send(b.send, { n: x.n }); }
+        o.append(el('b', null, x.open ? x.v : String(x.n)), el('small', null, (x.av ? x.av + ' ' : '') + (x.name || ''))); if (x.votes) o.append(el('i', 'bxv', String(x.votes))); g.append(o); });
+      d.append(col(b.lad.slice(0, h), 'lo'), g, col(b.lad.slice(h), 'hi')); return d;
+    },
+    phone() { const d = el('div', 'bkp'); d.innerHTML = '<svg viewBox="0 0 100 80" fill="currentColor"><path class="cb" d="M8 34C8 6 92 6 92 34v8c0 3-2 5-5 5H72c-3 0-5-2-5-5v-6c-9-4-25-4-34 0v6c0 3-2 5-5 5H13c-3 0-5-2-5-5z"/><path d="M34 44h32l16 24c2 4 0 8-4 8H22c-4 0-6-4-4-8z"/><circle cx="50" cy="60" r="9" fill="var(--p)"/></svg>'; return d; },
+    offer(b) { const d = el('div', 'bko'); d.append(el('div', 'bkv', b.swap ? 'Échange de boîte' : b.v), el('div', 'bks', '« ' + b.say + ' »')); const n = b.yes + b.no; if (n) { const y = Math.round(b.yes / n * 100), r = el('div', 'bkr'), p = el('i', 'y', (b.swap ? 'Échanger ' : 'Prendre ') + y + ' %'), q = el('i', 'n', (b.swap ? 'Garder ' : 'Laisser ') + (100 - y) + ' %'); p.style.flexGrow = Math.max(b.yes, .001); q.style.flexGrow = Math.max(b.no, .001); if (b.yes) r.append(p); if (b.no) r.append(q); d.append(el('div', 'bkt', b.S ? 'Vos votes' : 'L\'avis de la salle'), r); } return d; },
+    keys(b) { const d = el('div', 'keys'); 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((l) => { const u = b.used && b.used[l], no = b.only && !b.only.includes(l), x = el('div', 'key' + (u === 'ok' ? ' ok' : u ? ' ko' : no ? ' no' : b.act ? ' act' : ''), l); if (b.act && !u && !no) x.onclick = () => send(b.send, { l }); d.appendChild(x); }); return d; },
     letters(b) { const d = el('div', 'letters'), n = (b.rows[0] || '').length; d.style.gridTemplateColumns = 'repeat(' + n + ',auto)'; const hl = new Set((b.hl || []).map(String)); b.rows.forEach((r, y) => r.split('').forEach((ch, x) => { const s = el('span', hl.has(String([y, x])) || (b.hl || []).some((c) => Array.isArray(c) ? c[0] === y && c[1] === x : c === y * n + x) ? 'h' : '', ch); d.appendChild(s); })); return d; },
     word(b) { return el('div', 'word', b.text); },
     goal(b) { const g = b.g, d = el('div', 'goal ' + g.state); const lab = g.state === 'won' ? '🎉 Objectif atteint !' : g.state === 'lost' ? '⌛ Objectif manqué' : '🎯 Objectif'; d.append(el('div', 'gl', lab + ' — ' + g.label + (g.reward && g.state !== 'lost' ? ' · ' + g.reward : ''))); (g.rows || []).forEach((r) => { const pct = Math.min(100, Math.round(r.val / g.target * 100)), row = el('div', 'gr'), bar = el('div', 'gbar'), fi = el('i'); fi.style.width = pct + '%'; if (r.color) fi.style.background = r.color; bar.appendChild(fi); row.append(el('span', null, (r.emoji || '') + ' ' + r.name), bar, el('b', null, r.val + ' / ' + g.target)); d.appendChild(row); }); if (g.until === 'time' && g.endsAt && g.state === 'open') { const m = Math.max(0, Math.ceil((g.endsAt - Date.now()) / 60000)); d.append(el('small', null, '⏱ encore ' + m + ' min')); } return d; },
@@ -558,7 +598,7 @@
     const ae = document.activeElement; let fk = null, fs = null; if (ae && root.contains(ae) && ae.dataset && ae.dataset.keep) { fk = ae.dataset.keep; fs = ae.dataset.f; }
     const wl = B.wheel && (blocks.find((b) => b.t === 'wheel') || null);
     const frag = document.createDocumentFragment();
-    blocks.forEach((b) => { try { const f = B[b.t]; const n = f && f(b, ctx.role); if (n) frag.appendChild(n); if (b.t === 'wheel' && n) { const sp = b.spin; if (sp && n._id !== sp.id) { n._id = sp.id; n._from = n._rot || 0; n._spin = sp; n._done = 0; } } } catch (e) { console.error('bloc', b.t, e); } });
+    blocks.forEach((b) => { try { const f = B[b.t]; const n = f && f(b, ctx.role); if (n) frag.appendChild(n); if (b.t === 'wheel' && n) spinTo(n, b.spin); } catch (e) { console.error('bloc', b.t, e); } });
     Object.keys(root._p).forEach((k) => { if (!root._used.has(k)) delete root._p[k]; });
     root.replaceChildren(frag);
     if (fk != null) { const t = [...root.querySelectorAll('[data-keep]')].find((x) => x.dataset.keep === fk && (x.dataset.f || null) === (fs || null)); if (t) { t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) { /* */ } } }

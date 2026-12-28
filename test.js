@@ -19,7 +19,9 @@ function bot(blocks) {
     else if (b.t === 'btns' && b.items.length) { const it = b.items[rnd(b.items.length)]; out.push({ a: it.send || b.send, d: Object.assign({}, ctx, it.ctx || {}, it.d || { id: it.id }) }); }
     else if (b.t === 'pick' && b.players.length) out.push({ a: b.send, d: { id: b.players[rnd(b.players.length)].id } });
     else if (b.t === 'grid' && b.act) { const c = b.cells.filter((x) => x.st === 'down'); if (c.length) out.push({ a: b.send, d: Object.assign({}, ctx, { i: c[rnd(c.length)].k }) }); }
-    else if (b.t === 'keys' && b.act) out.push({ a: b.send, d: { l: 'AEIRSTNOLUCDMP'[rnd(14)] } });
+    else if (b.t === 'boxes' && b.act) { const c = b.items.filter((x) => !x.open && x.n !== b.own); if (c.length) out.push({ a: b.send, d: { n: c[rnd(c.length)].n } }); }
+    else if (b.t === 'fort' && b.act) out.push({ a: b.send, d: { l: b.only[rnd(b.only.length)] } });
+    else if ((b.t === 'keys' || b.t === 'hang') && b.act) out.push({ a: b.send, d: { l: 'AEIRSTNOLUCDMP'[rnd(14)] } });
     else if (b.t === 'tap' && !b.done) out.push({ a: b.send, d: { n: 20 + rnd(30), ms: 10000 + rnd(500) } });
     else if (b.t === 'form' && !b.sent) out.push({ a: b.send, d: Object.assign({}, ctx, { a: b.fields.map(() => WORDS[rnd(WORDS.length)]), a0: 'x' }) });
     else if (b.t === 'gallery' && b.pick) { const it = b.items.filter((x) => !x.own); if (it.length) out.push({ a: b.send, d: { k: it[rnd(it.length)].k } }); }
