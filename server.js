@@ -152,7 +152,7 @@ X2.init({ rid });
 X3.init({ rid });
 X4.init({ rid, DB });
 X6.init({ rid, PUSH });
-X5.init({ rid });
+X5.init({ rid, rmMedia: (id) => { if (!DB.media[id]) return; try { fs.unlinkSync(path.join(MEDIA_DIR, id)); } catch (e) { /* */ } try { XT.mediaGhDelete(id); } catch (e) { /* */ } delete DB.media[id]; } });
 XT.init({ DB, ENG, GH, MEDIA_DIR, DATA_DIR, rid, smallestTeam: (ev) => smallestTeam(ev), playerAction: (...a) => playerAction(...a), mkItem: (...a) => mkItem(...a), newEvent: (...a) => newEvent(...a), save: () => saveLater() });
 // ---------- Événements ----------
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -250,7 +250,7 @@ function restartEv(ev, d) {
   ev.teamPts = {}; ev.log = []; ev.hist = []; ev.duels = {}; ev.invites = {}; ev.ratings = {}; ev.survey = null; if (ev.missions) ev.missions.assign = {};
   (ev.preds || []).forEach((p) => { p.votes = {}; p.state = 'open'; p.correct = null; });
   const x6 = ev.x6 || {}; if (x6.hunt) X6.host(ev, 'hunt.reset', {}); if (x6.vote) X6.host(ev, 'vote.reset', {}); x6.navy = null; if (x6.mid) x6.mid.said = false;
-  if (d.media) { ev.gallery = []; ev.photos = []; ev.wall = []; ev.gb = []; ev.ded = []; ev.gbSlide = null; Object.values(ev.players).forEach((p) => { p.photo = null; }); }
+  if (d.media) { ev.gallery = []; ev.photos = []; ev.wall = []; ev.gb = []; ev.ded = []; ev.msgLog = []; ev.msgQ = []; ev.gbSlide = null; Object.values(ev.players).forEach((p) => { p.photo = null; }); }
   Object.assign(live, { cur: null, fx: null, msg: null, img: null, snd: null, auto: false, crashed: null, reacts: [], chat: [], lobby: 'join' });
   if (d.players) out.filter((c) => c.role === 'player').forEach((c) => { try { c.res.write('event: kicked\ndata: {"again":1}\n\n'); c.res.end(); } catch (e) { /* */ } ev.clients.delete(c); });
 }
@@ -446,7 +446,7 @@ setInterval(() => { const lim = now() - SESS_MAX; let n = 0; Object.keys(DB.sess
 function session(req, url) { const tok = (req.headers.authorization || '').replace(/^Bearer /, '') || url.searchParams.get('k'); const s = tok && Object.prototype.hasOwnProperty.call(DB.sessions, tok) ? DB.sessions[tok] : null; if (s && now() - (s.t || 0) > SESS_MAX) { delete DB.sessions[tok]; return null; } if (s && now() - (s.t || 0) > 3600e3) { s.t = now(); saveLater(); } return s ? Object.assign({ token: tok }, s) : null; }
 /* on ne demande que l'utile : l'âge si la buvette est ouverte (un accès vendeur créé) et vend de l'alcool, le sexe pour des équipes filles / garçons (ou tout, si l'animateur le veut) */
 function askOf(ev) { const s = ev.settings || {}; if (s.askProfile === false) return { age: false, sex: false }; const w = ev.wallet || {}, alc = !s.kids && w.on !== false && (w.staff || []).length > 0 && ((ev.bar && ev.bar.items) || []).some((i) => i.noMinor); return { age: !s.kids || alc, sex: !!s.askAll || (s.teamMode === 'gender' && +s.teams > 0) }; }
-const COHOST_OK = new Set(['loto.check', 'loto.cmp', 'mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'skip', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
+const COHOST_OK = new Set(['loto.check', 'loto.cmp', 'mg.start', 'mg.hint', 'mg.reveal', 'mg.next', 'mg.go', 'mg.close', 'mg.again', 'mission.quick', 'navy.start', 'navy.go', 'navy.fire', 'navy.stop', 'vote.open', 'vote.close', 'in.live', 'in.keep', 'in.del', 'in.off', 'qna.ok', 'qna.no', 'qna.show', 'qna.hide', 'qna.done', 'match.rec', 'fund.add', 'tm.move', 'tour.score', 'tour.live', 'tour.view', 'tour.advance', 'launch', 'launchAdhoc', 'stop', 'g', 'next', 'skip', 'score', 'teamScore', 'bcast', 'ticker', 'emoji', 'push.send', 'prop.accept', 'prop.reject', 'tz.set', 'wall.ok', 'wall.no', 'wallet.credit', 'wallet.reqOk', 'wallet.reqNo', 'wall.okall', 'gb.ok', 'gb.no', 'team.present', 'mission.ok', 'mission.no', 'draw.start', 'draw.stop', 'qr.opts', 'resume', 'goal.add', 'goal.cancel', 'lobby', 'auto', 'pred.create', 'pred.lock', 'pred.resolve', 'pred.delete', 'chat.del', 'clearbcast', 'status.live', 'ded.ok', 'ded.no', 'kar.next', 'kar.pause', 'kar.end', 'kar.restart', 'kar.speed', 'req.state', 'booth.start', 'booth.screen', 'msgq.ok', 'msgq.no', 'msgq.okAll', 'door.in', 'door.out']);
 const fails = {};
 function throttle(ip) { const f = fails[ip]; return f && f.n >= 6 && f.until > now(); }
 function failed(ip) { const f = fails[ip] = fails[ip] || { n: 0, until: 0 }; f.n++; f.until = now() + 60000; }
@@ -479,7 +479,7 @@ function hostAction(ev, a, d, sess) {
   if (['launch', 'launchAdhoc', 'adjust', 'stop', 'next', 'skip', 'score', 'teamScore', 'kick', 'player.del', 'unkick', 'restart'].includes(a) || (a === 'g' && !/^(tick|sync)$/.test(String(d.a)))) X6.undoPush(ev, a === 'g' ? 'action de jeu (' + d.a + ')' : a === 'next' ? 'jeu suivant' : a === 'skip' ? 'jeu passé' : a === 'restart' ? 'soirée recommencée' : a === 'score' || a === 'teamScore' ? 'points' : a);
   if ((a === 'launch' || a === 'launchAdhoc') && ev.status === 'prep') ev.status = 'live'; /* le premier jeu ouvre la soirée tout seul */
   if (/^wallet\./.test(a)) { const r = WAL.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
-  if (/^(lc|mod|ded|tb)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
+  if (/^(lc|mod|ded|tb|in)\./.test(a)) { const r = X5.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(happy|pcm|bk|hunt|vote|qna|tbl|menu|fund|tix|script|mid|mg|navy|ha|kids|tm|match|scr|rescue)\./.test(a)) { const r = X6.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(door|kar|req|booth|msgq|tpl|pts)\./.test(a)) { const r = X4.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
   if (/^(wall|gb|env|team|mission|draw)\./.test(a)) { const r = X3.host(ev, a, d); if (r.err) return r; dirty(ev); saveLater(); return r; }
@@ -573,7 +573,7 @@ function playerAction(ev, p, a, d) {
   const cur = ev.live.cur; p.seen = now(); d = d || {};
   const alt = MIN.barred(ev, p);
   if (cur && !alt && a !== 'react' && a !== 'say' && !a.startsWith('duel.') && a !== 'profile' && a !== 'poll.vote' && a !== 'pred.vote') (cur.actors = cur.actors || {})[p.id] = 1;
-  if (X3.player(ev, p, a, d)) return;
+  if (X3.player(ev, p, a, d)) { dirty(ev); return; }
   if (X4.player(ev, p, a, d) || X5.player(ev, p, a, d)) { dirty(ev); return; }
   { const r6 = X6.player(ev, p, a, d); if (r6) { dirty(ev); return r6 === true ? undefined : r6; } }
   if (a === 'react') { p.nReact = (p.nReact || 0) + 1; X2.noteReact(ev); }
@@ -726,7 +726,7 @@ const server = http.createServer(async (req, res) => {
       const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id) && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
       const pend = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id)).length;
       const strip = (l) => (l || []).map((x) => { const o = {}; Object.keys(x).forEach((k) => { if (typeof x[k] !== 'object' && !/^(token|av)$/.test(k)) o[k] = x[k]; }); return o; });
-      const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip((ev.gb || []).filter((x) => x.state === 'ok')), mur: strip((ev.wall || []).filter((x) => x.state === 'ok')), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };
+      const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip((ev.gb || []).filter((x) => x.state === 'ok')), mur: strip((ev.wall || []).filter((x) => x.state === 'ok')), messages: strip(ev.msgLog), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };
       return json(res, 200, { media, pend, texts, pcOnly: !!ev.settings.pcOnly });
     }
     if (pn === '/api/pclib' && req.method === 'POST') { const b = await readJSON(req), ev = byCode(b.e); if (!ev) return json(res, 404, { err: 'Soirée introuvable' }); ev.pcl = { at: now(), files: (Array.isArray(b.files) ? b.files : []).slice(0, 500).map((f) => ({ n: String(f.n || '').slice(0, 120), k: ['image', 'audio', 'video'].includes(f.k) ? f.k : 'image' })) }; ev._dirty = true; return json(res, 200, { ok: true }); }

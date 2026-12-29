@@ -468,7 +468,7 @@ function galleryItems(ev) {
 
 /* pause avec diaporama : jamais deux fois la même image (même d'une pause à l'autre), durée par image calculée d'après la durée de la pause et le nombre d'images */
 function brkQueue(ev, st) {
-  const c = st.cfg, src = []; ['wall', 'gal', 'gb', 'ded', 'lib'].forEach((k) => { if (c['slide' + k[0].toUpperCase() + k.slice(1)] || String(c.slides || '').split(',').includes(k) || c.slides === 'all') src.push(k); });
+  const c = st.cfg, src = []; ['wall', 'gal', 'gb', 'ded', 'msg', 'lib'].forEach((k) => { if (c['slide' + k[0].toUpperCase() + k.slice(1)] || String(c.slides || '').split(',').includes(k) || c.slides === 'all') src.push(k); });
   if (!src.length) return { q: [], per: 0 };
   let E; try { E = require('./extras3'); } catch (x) { return { q: [], per: 0 }; }
   const seen = ev.slideSeen || (ev.slideSeen = {}), mine = new Set(); let list = E.envShown(ev, 'all').filter((i) => src.includes(i.s) && (i.img || i.text) && !seen[i.s + ':' + i.id] && !mine.has(i.s + ':' + i.id) && mine.add(i.s + ':' + i.id));

@@ -80,8 +80,8 @@ function mediaPush(id) {
   });
 }
 function mediaGhDelete(id) {
-  if (!ghOn()) return; const m = X.DB.media[id]; if (!m || !m.bk) return;
-  q = q.then(async () => { try { const g = await ghApi(mediaPath(id), 'GET'); if (!g.ok) return; const sha = (await g.json()).sha; const r = await ghApi(mediaPath(id), 'DELETE', { message: 'media ' + id + ' copié sur PC', sha, branch: X.GH.branch }); if (r.ok) { m.bk = 0; m.nogh = 1; X.save(); } } catch (e) { /* */ } });
+  if (!ghOn()) return; const m = X.DB.media[id]; if (!m) return;
+  q = q.then(async () => { if (!m.bk) return; try { /* vérifié ici : l'envoi vers GitHub a pu se terminer entre-temps */ const g = await ghApi(mediaPath(id), 'GET'); if (!g.ok) return; const sha = (await g.json()).sha; const r = await ghApi(mediaPath(id), 'DELETE', { message: 'media ' + id + ' copié sur PC', sha, branch: X.GH.branch }); if (r.ok) { m.bk = 0; m.nogh = 1; X.save(); } } catch (e) { /* */ } });
 }
 /* occupation du dépôt GitHub (API : taille en Ko), rafraîchie toutes les 5 min */
 let ghUse = null, ghUseAt = 0;

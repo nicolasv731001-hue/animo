@@ -80,22 +80,30 @@
   }
   const bar0 = V.bar; V.bar = (root) => { bar0(root); if (isHost()) root.appendChild(ptsCard()); };
 
-  /* ---------- Boîte « à valider » : tout ce que les invités envoient passe par l'animateur ---------- */
+  /* ---------- Pop-up « tu as reçu » : chaque photo, message, dédicace… s'ouvre au centre, l'animateur choisit ----------
+     Le reste de la régie reste utilisable autour. « Plus tard » replie : le bouton « à valider » du haut le rouvre. */
   (function inbox() {
-    const box = el('div'); box.id = 'inbox'; box.style.cssText = 'position:fixed;right:.6em;bottom:.6em;z-index:80;width:min(24em,92vw);max-height:70vh;overflow:auto;display:none;background:var(--card,#fff);color:var(--ink,#222);border:2px solid var(--ac2,#c0392b);border-radius:1em;padding:.6em;box-shadow:0 .5em 2em rgba(0,0,0,.35)';
-    document.body.appendChild(box); let known = new Set(), first = true, base = document.title, ac = null;
+    const box = el('div', 'inpop'); box.id = 'inbox'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Envoi reçu'); const air = el('div', 'inair'); air.hidden = true; document.body.append(box, air);
+    let known = new Set(), first = true, base = document.title, ac = null, min = false, cur = '', busy = '', shown = '', secs = +(A.store.get('insecs') || 15) || 15; const cnt = el('span'), nav = el('div', 'innav');
     const beep = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(ac.currentTime + 0.18); } catch (e) { /* */ } try { navigator.vibrate && navigator.vibrate(120); } catch (e) { /* */ } };
-    const pend = () => (HS().x5 || {}).pending || [];
-    const render = () => { let L = []; try { L = pend(); } catch (e) { /* */ }
-      const fresh = L.filter((x) => !known.has(x.k)); if (fresh.length && !first) { beep(); try { if (window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('À valider : ' + fresh[0].kind, { body: fresh[0].who + (fresh[0].text ? ' : ' + fresh[0].text : '') }); } catch (e) { /* */ } }
-      known = new Set(L.map((x) => x.k)); if (HS().x3) first = false;
-      document.title = (L.length ? '(' + L.length + ') ' : '') + base.replace(/^\(\d+\) /, '');
-      if (!L.length) { box.style.display = 'none'; box.textContent = ''; return; }
-      const sig = JSON.stringify(L.map((x) => x.k)); if (box._sig === sig) return; box._sig = sig; box.style.display = 'block'; box.textContent = '';
-      const hd = el('div'); hd.style.cssText = 'display:flex;justify-content:space-between;align-items:center;font-weight:800'; hd.append(el('span', null, '🔔 ' + L.length + ' à valider'), btn('✔ Tout valider', () => L.forEach((x) => H(x.ok[0], x.ok[1])), 'ghost sm')); box.appendChild(hd);
-      L.slice(0, 5).forEach((x) => { const c = el('div', 'card'); c.style.margin = '.4em 0'; c.appendChild(el('div', 'small muted', x.kind + ' — ' + x.who)); if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-width:100%;max-height:12em;border-radius:.5em;display:block;margin:.3em 0'; c.appendChild(im); } if (x.text) c.appendChild(el('div', null, x.text)); c.appendChild(row(btn('✔ Afficher', () => H(x.ok[0], x.ok[1]), 'ok sm'), btn('✖ Refuser', () => H(x.no[0], x.no[1]), 'ghost sm'))); box.appendChild(c); });
-      if (L.length > 5) box.appendChild(el('div', 'small muted', '+ ' + (L.length - 5) + ' autre(s) en attente'));
-      try { if (window.Notification && Notification.permission === 'default') { const b = btn('🔔 Recevoir aussi une alerte quand l\'onglet est caché', () => Notification.requestPermission(), 'ghost sm'); box.appendChild(b); } } catch (e) { /* */ } };
-    setInterval(render, 700);
+    const all = () => { try { return ((HS().x5 || {}).pending || []).filter((x) => x.k !== busy); } catch (e) { return []; } };
+    window._H.inboxOpen = () => { min = false; shown = ''; render(); };
+    const go = async (x, a) => { busy = x.k; const L = all(); cur = L.length ? L[0].k : ''; render(); const r = await H(a, { s: x.s, id: x.id, secs }).catch(() => null); if (r && r.msg && a !== 'in.live') A.toast(r.msg); setTimeout(() => { busy = ''; }, 1200); };
+    function render() {
+      const L = all(), fresh = L.filter((x) => !known.has(x.k));
+      if (fresh.length) { if (!first) { beep(); min = false; } else if (HS().x3) min = false; try { if (!first && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('Reçu : ' + fresh[0].kind, { body: fresh[0].who + (fresh[0].text ? ' : ' + fresh[0].text : '') }); } catch (e) { /* */ } }
+      known = new Set(L.map((x) => x.k)); if (HS().x3) first = false; const ti = (L.length ? '(' + L.length + ') ' : '') + base.replace(/^\(\d+\) /, ''); if (document.title !== ti) document.title = ti;
+      const o = (HS().x5 || {}).onAir, on = o && o.until > A.now(); if (on) { if (air._id !== o.id) { air._id = o.id; const l = el('span'); A.tick(l, () => { l.textContent = 'À l\'écran : ' + (o.img ? 'photo' : 'message') + ' de ' + o.who + ' · ' + Math.max(0, Math.ceil((o.until - A.now()) / 1000)) + ' s'; }); air.textContent = ''; air.append(l, btn('Retirer de l\'écran', () => H('in.off'), 'sm')); } } else air._id = 0; air.hidden = !on;
+      if (!L.length || min) { box.hidden = true; shown = ''; return; }
+      let i = L.findIndex((x) => x.k === cur); if (i < 0) { i = 0; cur = L[0].k; } cnt.textContent = L.length > 1 ? (i + 1) + ' sur ' + L.length : ''; nav.hidden = L.length < 2; box.hidden = false; if (shown === cur) return; shown = cur; const x = L[i]; box.textContent = '';
+      const hd = el('div', 'inhd'); hd.append(el('b', null, x.kind), el('span', 'inwho', 'de ' + x.who), cnt, btn('Plus tard', () => { min = true; render(); }, 'ghost sm')); box.append(hd);
+      const bd = el('div', 'inbd'); if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.alt = 'Photo de ' + x.who; bd.append(im); } if (x.text) bd.append(el('p', null, x.text)); box.append(bd);
+      const live = btn('Afficher en direct', () => go(x, 'in.live'), 'ok'), keep = btn('Garder pour après', () => go(x, 'in.keep')), del = btn('Supprimer définitivement', () => { if (del._y) return go(x, 'in.del'); del._y = 1; del.textContent = 'Sûr ? Supprimer pour toujours'; setTimeout(() => { del._y = 0; del.textContent = 'Supprimer définitivement'; }, 4000); }, 'danger'); [live, keep, del].forEach((b) => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 450); }); /* le pop-up vient d'apparaître sous le doigt : on évite le clic involontaire */
+      const sel = el('select'); [[8, '8 secondes'], [15, '15 secondes'], [30, '30 secondes'], [60, '1 minute']].forEach(([v, t]) => { const p = el('option', null, t); p.value = v; p.selected = v === secs; sel.append(p); }); sel.onchange = () => { secs = +sel.value; try { A.store.set('insecs', String(secs)); } catch (e) { /* */ } }; const du = el('label', 'indu'); du.append(el('span', null, 'À l\'écran pendant'), sel);
+      const ac3 = el('div', 'inac'); ac3.append(live, keep, del); box.append(ac3, du);
+      nav.textContent = ''; const step = (n) => { const M = all(), k = M.findIndex((y) => y.k === cur); cur = M[(k + n + M.length) % M.length].k; render(); }; nav.append(btn('‹ Précédent', () => step(-1), 'ghost sm'), btn('Suivant ›', () => step(1), 'ghost sm'), btn('Tout garder pour après', async () => { for (const y of all()) await H('in.keep', { s: y.s, id: y.id }).catch(() => null); }, 'ghost sm')); box.append(nav);
+      try { if (window.Notification && Notification.permission === 'default') box.append(btn('Me prévenir aussi quand je suis sur un autre onglet', () => { Notification.requestPermission(); shown = ''; }, 'ghost sm')); } catch (e) { /* */ }
+    }
+    setInterval(render, 500);
   })();
 })();

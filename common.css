@@ -583,8 +583,7 @@ html.hlight[data-pan=dark] body.hostpage{--p:#fff;--p2:#eef1f5;--pl:#cfd6de;--i:
 .nprog{display:flex;flex-direction:column;gap:.5em}.nprog .plist{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:.35em}.nprog .pr1{display:flex;align-items:center;gap:.6em;border-bottom:1px solid var(--pl);padding:.2em 0 .35em;flex:none;line-height:1.15}.nprog .pcur{background:var(--a);color:var(--on);border-radius:var(--rb);padding:.5em .8em;font-weight:700;flex:none}.nprog .pcur small{font-weight:500}
 .rst{white-space:nowrap}.regie .ctrls .btn.solo{flex:3 1 12em;font-size:1.3em;background:var(--a);color:var(--on)}
 .arow{display:flex;gap:.6em;border-bottom:1px solid var(--pl);padding:.2em 0}.plusg{display:grid;grid-template-columns:repeat(auto-fill,minmax(12em,1fr));gap:.5em}.plusg .btn{font-size:.95em;line-height:1.15}
-body.one #inbox{display:none!important}body.one.inb #inbox{display:block!important}
-#inbox{background:var(--p)!important;color:var(--i)!important;border-color:var(--ab)!important;--s:var(--p2);top:64px;bottom:auto!important}
+
 .tbar.tlocked{display:flex}
 .byes{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4em;text-align:center}.byes b{font-family:var(--dfont);font-weight:var(--hw);font-size:3.4em;line-height:1.05}.byes span{font-size:1.4em}
 .sec h3,.sec>h3{text-transform:none;letter-spacing:0;font-size:1.15em;opacity:1}.regie .ans small{text-transform:none}
@@ -814,5 +813,24 @@ button.bxi{cursor:pointer}.bxi.open{background:var(--p);color:var(--i);opacity:.
 .phone .card form.inp .btn:not(.ghost){background:var(--a);color:var(--on)}
 .sndt{margin:.2em 0 .6em}.sndg{display:grid;grid-template-columns:1fr 1fr;gap:.7em}.sndb{font:inherit;display:flex;flex-direction:column;align-items:flex-start;gap:.15em;text-align:left;background:var(--p);color:var(--i);border:0;border-radius:var(--rad);padding:.9em;min-height:8em;cursor:pointer}.sndb i{font-style:normal;font-size:1.9em;line-height:1.1}.sndb b{font-size:1.1em}.sndb span{font-size:.88em;line-height:1.25}.sndb:active{transform:scale(.98)}.sndk{margin:0}
 @media(max-width:340px){.sndg{grid-template-columns:1fr}.sndb{min-height:0}}
-.phone .tabs{overflow-x:auto;scrollbar-width:none}.phone .tabs::-webkit-scrollbar{display:none}.phone .tabs button{flex:1 0 auto;padding-left:.45em;padding-right:.45em}.phone~.toast{bottom:8.4em}
-@media(max-width:420px){.phone .tabs button{font-size:.8em}}
+.phone~.toast{bottom:9.6em}
+
+/* envoi reçu : pop-up au centre de la régie */
+.inpop{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:140;width:min(34em,calc(100vw - 1.2em));max-height:calc(100dvh - 1.2em);display:flex;flex-direction:column;gap:.7em;padding:1em;background:var(--p);color:var(--i);border:3px solid var(--ab);border-radius:var(--rad);box-shadow:0 1em 4em #000b;--s:var(--p2);animation:pop .3s}.inpop[hidden],.inair[hidden],.innav[hidden]{display:none}
+@keyframes inpop{from{opacity:0}to{opacity:1}}.inpop{animation:inpop .25s}
+.inhd{display:flex;flex-wrap:wrap;align-items:center;gap:.2em .6em}.inhd b{font-size:1.25em}.inhd .inwho{flex:1;min-width:5em;overflow-wrap:anywhere}.inpop .btn{margin:0}.inpop .btn.ghost{background:var(--p2);color:var(--i);border-color:transparent}
+.inbd{flex:0 1 auto;min-height:0;overflow:auto;text-align:center}.inbd img{max-width:100%;max-height:44vh;border-radius:var(--rb);display:block;margin:0 auto}.inbd p{font-size:1.35em;line-height:1.3;margin:.3em 0;overflow-wrap:anywhere}
+.inac{display:grid;grid-template-columns:1fr 1fr;gap:.5em}.inac .btn{min-height:52px}.inac .btn.ok{grid-column:1/-1;font-size:1.15em}.indu{display:flex;align-items:center;gap:.6em;margin:0}.indu select{width:auto;margin:0}.innav{display:flex;flex-wrap:wrap;gap:.4em}
+.inair{position:fixed;left:50%;top:.6em;transform:translateX(-50%);z-index:139;display:flex;align-items:center;gap:.7em;max-width:calc(100vw - 1.2em);background:#111;color:#fff;border-radius:var(--rb);padding:.4em .5em .4em 1em;box-shadow:0 .3em 1.2em #0008}.inair .btn{margin:0;background:#fff;color:#111}
+.inair{left:auto;right:1.1em;top:4.1em;transform:none;font-size:.95em}.inair span{min-width:0}.inair .btn{flex:none}@media(max-width:900px){.inair{top:auto;right:.6em;left:.6em;bottom:.6em;justify-content:space-between}.inhd .btn{order:2}.inhd .inwho{order:3;flex:1 1 60%}.inhd b{flex:1}}
+
+/* barre du bas des téléphones : une grande icône et un nom lisible, l'onglet ouvert en couleur pleine */
+.phone .tabs{gap:3px;padding:5px 5px calc(5px + env(safe-area-inset-bottom));overflow-x:auto;scrollbar-width:none;box-shadow:0 -.2em 1em #0004}.phone .tabs::-webkit-scrollbar{display:none}
+.phone .tabs button{flex:1 0 auto;min-width:44px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;border-radius:12px;color:var(--i);font-size:12px;font-weight:700;line-height:1.1;letter-spacing:-.02em;box-shadow:none}
+.phone .tabs button b{display:block;font-size:26px;line-height:1.1;font-weight:400}.phone .tabs button .tl{white-space:nowrap}
+.phone .tabs button.on{background:var(--a);color:var(--on);box-shadow:none}.phone .tabs .bd2{top:2px;right:8px}
+.reactbar{bottom:calc(72px + env(safe-area-inset-bottom))}.phone .ticker{bottom:72px}.phone .ticker~.reactbar{bottom:104px}.phone main{padding-bottom:10em}
+@media(min-width:420px){.phone .tabs button{font-size:13.5px}}
+/* avatars par famille */
+.avpk{min-width:0}.avtb{display:flex;gap:.35em;overflow-x:auto;scrollbar-width:none;margin:.3em 0 .5em}.avtb::-webkit-scrollbar{display:none}.avtb button{font:inherit;flex:none;display:flex;align-items:center;gap:.35em;border:0;border-radius:1.2em;background:var(--p2);color:var(--i);padding:.3em .75em;min-height:42px;font-weight:700;font-size:.92em}.avtb button b{font-size:1.3em;font-weight:400}.avtb button.on{background:var(--a);color:var(--on)}
+.avpk .avgrid{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))!important;max-height:15em;overflow:hidden auto;overscroll-behavior:contain;padding:2px}.avpk .avgrid button{background:var(--p2);min-height:48px;font-size:1.7em;padding:0;line-height:1}.avpk .avgrid button.on{background:var(--a);border-color:var(--a)}.avnow{font-size:3.4em;line-height:1.1;text-align:center}

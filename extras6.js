@@ -411,11 +411,13 @@ const zlib = require('zlib');
 const unset = (k, v) => (v && typeof v === 'object' && Array.isArray(v.__set) ? new Set(v.__set) : v);
 const snapOf = (ev) => { const x = X(ev), keep = x.bk || []; x.bk = []; try { return JSON.stringify(ev, (k, v) => (k[0] === '_' || k === 'clients' || k === 'duels' || k === 'invites' ? undefined : v instanceof Set ? { __set: [...v] } : v)); } finally { x.bk = keep; } };
 function applySnap(ev, snap, keepLive) {
+  const gone = ev.inDel || [];
   const cur = { clients: ev.clients, duels: ev.duels, invites: ev.invites, live: ev.live, players: ev.players, bk: X(ev).bk, undo: ev._undo }, under = {}; Object.keys(ev).forEach((k) => { if (k[0] === '_') under[k] = ev[k]; });
   Object.keys(ev).forEach((k) => { if (k[0] !== '_' && k !== 'code') delete ev[k]; }); Object.assign(ev, snap); Object.assign(ev, under);
   ev.clients = cur.clients; ev.duels = cur.duels || {}; ev.invites = cur.invites || {}; ev.x6 = ev.x6 || {}; ev.x6.bk = cur.bk || [];
   if (keepLive === false || !ev.live) ev.live = cur.live; // sauvegarde complète : l'état du jeu en cours reste celui d'aujourd'hui
   Object.values(ev.players || {}).forEach((p) => { const o = cur.players && cur.players[p.id]; p.conn = o ? o.conn : 0; p.seen = o ? o.seen : 0; });
+  try { require('./extras5').inPurge(ev, gone); } catch (e) { /* */ }
   ev._dirty = true;
 }
 function bkSave(ev, label, auto) {
@@ -526,4 +528,4 @@ function playerView(ev, p) {
   return out;
 }
 function addHostPush(ev, sub) { const A = al(ev); A.push = A.push.filter((x) => x.endpoint !== sub.endpoint).concat([{ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }]).slice(-5); }
-module.exports = { undoPush, undo, init, host, player, tick, hostData, screenData, playerView, pending, tixRegister, addHostPush, huntSpots: (ev) => hunt(ev).spots, MG_TYPES };
+module.exports = { qna, undoPush, undo, init, host, player, tick, hostData, screenData, playerView, pending, tixRegister, addHostPush, huntSpots: (ev) => hunt(ev).spots, MG_TYPES };

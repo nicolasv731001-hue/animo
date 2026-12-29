@@ -47,6 +47,15 @@
     img.onerror = () => ko(new Error('Image illisible')); img.src = u;
   });
 
+  /* ---------- choix de l'avatar : familles + grille qui défile (inscription et « Moi ») ---------- */
+  let avCat = -1;
+  A.avPick = (cur, on) => {
+    const K = window.CATALOG.AV_CATS, w = el('div', 'avpk'), tb = el('div', 'avtb'), g = el('div', 'avgrid'); if (avCat < 0) avCat = Math.max(0, K.findIndex((c) => c[2].some((a) => String(cur || '').endsWith(a))));
+    const draw = () => { tb.textContent = ''; K.forEach((c, i) => { const b = el('button', i === avCat ? 'on' : '', [el('b', null, c[0]), el('span', null, c[1])]); b.type = 'button'; b.onclick = () => { avCat = i; draw(); }; tb.append(b); });
+      g.textContent = ''; g.scrollTop = 0; K[avCat][2].forEach((a) => { const b = el('button', String(cur || '').endsWith(a) ? 'on' : '', a); b.type = 'button'; b.onclick = () => { cur = a; g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); on(a); }; g.append(b); }); };
+    draw(); w.append(tb, g); requestAnimationFrame(() => { const o = tb.querySelector('.on'); if (o) tb.scrollLeft = o.offsetLeft - tb.offsetLeft - 20; }); return w;
+  };
+
   /* ---------- photo : la prendre avec l'appareil OU la choisir dans le téléphone (même bloc partout) ----------
      o : { max, cls, front, take, pick, send(blob) }. Deux champs séparés : sur Android récent, un champ « image » seul n'ouvre que la galerie. */
   A.photo = (o) => {

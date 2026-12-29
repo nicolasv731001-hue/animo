@@ -272,20 +272,17 @@
   const ENV = { f: 'all' };
   function envCard() {
     const X3 = (HS().x3) || {}, list = X3.env || [], SR = X3.envSrcs || {}, sl = X3.gbSlide, box = el('div');
-    box.appendChild(el('div', 'small muted', "Tout ce que les invités envoient (livre d'or, photos du mur et du photomaton, dessins et photos de jeux, dédicaces) suit le même chemin : tu le **valides ou le refuses** (il est alors enregistré dans le dossier du PC), puis tu décides de l'**afficher sur l'écran ou non**, et tu peux lancer un **diaporama** où l'on voit qui a envoyé quoi.".replace(/\*\*/g, '')));
+    box.appendChild(el('div', 'small muted', 'Tout ce que les invités ont envoyé pendant la soirée. Affiche un envoi en direct, garde-le pour un diaporama, ou supprime-le pour toujours.'));
     const chips = el('div', 'btnrow'); [['all', 'Tout']].concat(Object.keys(SR).map((k) => [k, SR[k]])).forEach(([k, l]) => chips.appendChild(btn(l + ' (' + (k === 'all' ? list.length : list.filter((i) => i.s === k).length) + ')', () => { ENV.f = k; window._H.paint(true); }, ENV.f === k ? 'ok sm' : 'ghost sm')));
     box.appendChild(chips);
     const secs = el('input'); secs.type = 'number'; secs.min = 3; secs.max = 60; secs.value = (sl && sl.secs) || 8; secs.style.width = '4.5em';
     box.appendChild(row(el('b', null, '🎞 Diaporama :'), el('span', 'small', ENV.f === 'all' ? 'tout ce qui est validé et affiché' : SR[ENV.f]), secs, el('span', 'small', 's'), btn(sl && sl.on ? '🔁 Relancer' : '▶ Lancer', () => { H('gb.slide', { on: true, secs: +secs.value || 8, src: ENV.f }); H('lobby', { mode: 'gb' }); }, 'ok'), btn('◀', () => H('gb.nav', { d: -1 }), 'ghost sm'), btn('▶', () => H('gb.nav', { d: 1 }), 'ghost sm'), sl && sl.on ? btn('⏹ Arrêter', () => { H('gb.slide', { on: false }); H('lobby', { mode: 'join' }); }, 'ghost sm') : ''));
     const items = list.filter((i) => ENV.f === 'all' || i.s === ENV.f).slice(0, 60); if (!items.length) box.appendChild(el('div', 'muted', 'Rien reçu pour le moment.'));
-    const acts = { gb: ['gb.ok', 'gb.no'], wall: ['wall.ok', 'wall.no'], ded: ['ded.ok', 'ded.no'], gal: ['env.ok', 'env.no'] };
     items.forEach((x) => { const c = el('div', 'card'); c.style.margin = '.3em 0';
       c.append(el('div', 'small', ({ ok: '✅', pending: '⏳', no: '🚫' }[x.state] || '') + ' ' + (SR[x.s] || '') + ' — ' + (x.av || '') + ' ' + x.name + (x.text ? ' : ' + x.text : '')));
       if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-height:6em;max-width:100%;border-radius:.4em;background:#fff'; c.appendChild(im); }
-      const a = acts[x.s]; const b = [];
-      if (x.state !== 'ok') b.push(btn('✔ Valider', () => H(a[0], { id: x.id, s: x.s }), 'ok sm'));
-      if (x.state !== 'no') b.push(btn('✖ Refuser', () => H(a[1], { id: x.id, s: x.s }), 'ghost sm'));
-      if (x.state === 'ok') b.push(btn(x.show ? '🙈 Masquer de l\'écran' : '📺 Afficher sur l\'écran', () => H('env.show', { s: x.s, id: x.id, v: !x.show }), x.show ? 'ok sm' : 'ghost sm'));
+      if (x.later) c.appendChild(el('div', 'small muted', 'Gardé pour après : visible ici et dans les diaporamas.'));
+      const b = []; if (x.s !== 'lib') { const ob = { s: x.s, id: x.id, secs: +(A.store.get('insecs') || 15) }; b.push(btn('Afficher en direct', () => H('in.live', ob).then((r) => r && r.msg && A.toast(r.msg)), 'ok sm')); if (x.state !== 'ok') b.push(btn('Garder pour après', () => H('in.keep', ob), 'ghost sm')); if (x.state === 'ok') b.push(btn(x.show ? 'Retirer des diaporamas' : 'Remettre dans les diaporamas', () => H('env.show', { s: x.s, id: x.id, v: !x.show }), 'ghost sm')); b.push(btn('Supprimer définitivement', () => { if (confirm('Supprimer définitivement cet envoi de ' + x.name + ' ? Il ne pourra pas être récupéré.')) H('in.del', ob); }, 'danger sm')); }
       c.appendChild(row(...b)); box.appendChild(c); });
     return sect('📥 Envois des invités', box);
   }

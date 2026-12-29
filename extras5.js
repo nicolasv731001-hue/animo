@@ -4,7 +4,8 @@
 const zlib = require('zlib');
 let rid = () => Math.random().toString(36).slice(2, 8);
 const now = () => Date.now(), clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').trim().slice(0, n);
-function init(o) { if (o.rid) rid = o.rid; }
+let rmMedia = () => {};
+function init(o) { if (o.rid) rid = o.rid; if (o.rmMedia) rmMedia = o.rmMedia; }
 const bar = (ev) => ev.bar || (ev.bar = { items: [], sales: [], vouchers: [], sales_: undefined });
 const say = (ev, text, style, secs) => { ev.live.msg = { id: ++ev.live.seq, text, style: style || 'alert', to: 'all', until: now() + secs * 1000 }; ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name: 'tada' }; };
 
@@ -40,17 +41,43 @@ function dedHost(ev, a, d) {
 
 /* ---------- Boîte « à valider » unifiée ---------- */
 function pending(ev) {
-  const out = [];
-  (ev.wall || []).filter((w) => w.state === 'pending').forEach((w) => out.push({ k: 'w' + w.id, who: w.av + ' ' + w.name, kind: '📸 Photo pour le mur', img: w.id, ok: ['wall.ok', { id: w.id }], no: ['wall.no', { id: w.id }] }));
-  (ev.gb || []).filter((g) => g.state === 'pending').forEach((g) => out.push({ k: 'g' + g.id, who: g.av + ' ' + g.name, kind: '📖 Livre d\'or', text: g.text, img: g.img, ok: ['gb.ok', { id: g.id }], no: ['gb.no', { id: g.id }] }));
-  (ev.msgQ || []).forEach((m) => out.push({ k: 'm' + m.id, who: (m.av || '') + ' ' + m.name, kind: '💬 Message', text: m.text, ok: ['msgq.ok', { id: m.id }], no: ['msgq.no', { id: m.id }] }));
-  (ev.ded || []).filter((x) => x.state === 'pending').forEach((x) => out.push({ k: 'd' + x.id, who: x.av + ' ' + x.name, kind: x.type === 'birthday' ? '🎂 Anniversaire' : '💌 Dédicace', text: 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), ok: ['ded.ok', { id: x.id }], no: ['ded.no', { id: x.id }] }));
-  try { out.push(...require('./extras6').pending(ev)); } catch (er) { /* ignore */ }
-  return out;
+  const out = [], add = (p, s, x, kind, text, img, ok, no) => out.push({ k: p + x.id, s, id: x.id, t: x.t || 0, who: ((x.av || '') + ' ' + x.name).trim(), kind, text: text || '', img: img || '', ok: [ok, { id: x.id }], no: [no, { id: x.id }] }), P = (l) => (l || []).filter((x) => x.state === 'pending');
+  P(ev.wall).forEach((w) => add('w', 'wall', w, '📸 Photo', '', w.id, 'wall.ok', 'wall.no'));
+  P(ev.gb).forEach((g) => add('g', 'gb', g, '📖 Livre d\'or', g.text, g.img, 'gb.ok', 'gb.no'));
+  (ev.msgQ || []).forEach((m) => add('m', 'msg', m, '💬 Message', m.text, '', 'msgq.ok', 'msgq.no'));
+  P(ev.ded).forEach((x) => add('d', 'ded', x, x.type === 'birthday' ? '🎂 Anniversaire' : '💌 Dédicace', 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), '', 'ded.ok', 'ded.no'));
+  try { P(require('./extras6').qna(ev).items).forEach((x) => add('q', 'qna', x, '❓ Question', x.text, '', 'qna.ok', 'qna.no')); } catch (er) { /* ignore */ }
+  return out.sort((a, b) => a.t - b.t);
 }
+/* ---------- Un envoi reçu : en direct sur l'écran, gardé pour après, ou supprimé pour de bon ----------
+   in.live / in.keep / in.del, d = { s: wall|gb|msg|ded|gal|qna, id }. « later » = gardé : absent de l'écran d'attente, présent dans les envois et les diaporamas. */
+const LOGMAX = 300, listOf = (ev, s) => (s === 'wall' ? ev.wall : s === 'gb' ? ev.gb : s === 'ded' ? ev.ded : s === 'gal' ? ev.gallery : s === 'qna' ? require('./extras6').qna(ev).items : null) || [];
+function inHost(ev, a, d) {
+  const lv = ev.live, s = String(d.s || ''), id = String(d.id || '');
+  if (a === 'in.off') { const o = lv.onAir; if (o) { if (lv.img && lv.img.id === o.id) lv.img = null; if (lv.msg && lv.msg.id === o.id) lv.msg = null; } lv.onAir = null; return { ok: true }; }
+  let x; if (s === 'msg') x = (ev.msgQ || []).find((m) => m.id === id) || (ev.msgLog || []).find((m) => m.id === id); else x = listOf(ev, s).find((m) => m.id === id);
+  if (!x) return { err: 'Déjà traité ou supprimé' };
+  if (a === 'in.del') {
+    const no = (l) => (l || []).filter((m) => m.id !== id); if (s === 'wall') ev.wall = no(ev.wall); else if (s === 'gb') ev.gb = no(ev.gb); else if (s === 'ded') ev.ded = no(ev.ded); else if (s === 'gal') ev.gallery = no(ev.gallery); else if (s === 'msg') { ev.msgQ = no(ev.msgQ); ev.msgLog = no(ev.msgLog); lv.chat = (lv.chat || []).filter((c) => c.mid !== id); } else { const Q = require('./extras6').qna(ev); Q.items = no(Q.items); if (Q.shown === id) Q.shown = ''; }
+    const img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' ? x.id : ''; if (lv.onAir && lv.onAir.ref === s + id) inHost(ev, 'in.off', {});
+    if (img) { ev.slideLib = no(ev.slideLib).filter((m) => m.id !== img); if (ev.booth && ev.booth.shots) ev.booth.shots = ev.booth.shots.filter((m) => m.id !== img); if (ev.booth && ev.booth.img === img) ev.booth.img = ''; if (lv.img && lv.img.src === '/m/' + img) lv.img = null; rmMedia(img); }
+    (ev.inDel || (ev.inDel = [])).push(s + id); if (ev.inDel.length > 1000) ev.inDel.shift(); return { ok: true, msg: 'Supprimé définitivement' };
+  }
+  if (a !== 'in.live' && a !== 'in.keep') return { err: 'Action inconnue' };
+  if (s === 'msg' && (ev.msgQ || []).includes(x)) { ev.msgQ.splice(ev.msgQ.indexOf(x), 1); const G = ev.msgLog || (ev.msgLog = []); G.push(x); if (G.length > LOGMAX) G.shift(); }
+  x.state = 'ok'; if (a === 'in.keep') { x.later = true; return { ok: true, msg: 'Gardé pour après' }; }
+  x.later = false; const secs = Math.max(4, Math.min(120, +d.secs || 15)), until = now() + secs * 1000, nid = ++lv.seq, pl = s === 'gal' ? (ev.players[x.pid] || {}) : x, by = ((pl.av || '') + ' ' + (pl.name || '')).trim(), img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' ? x.id : '';
+  const text = s === 'ded' ? (x.type === 'birthday' ? '🎂 Joyeux anniversaire ' + x.to + ' !' + (x.text ? '\n' + x.text : '') : '💌 Pour ' + x.to + (x.text ? '\n' + x.text : '')) : s === 'gal' ? '' : x.text || '';
+  lv.img = lv.msg = null; if (img) lv.img = { id: nid, src: '/m/' + img, caption: (text ? '« ' + text + ' » ' : '') + by, to: 'screen', until }; else lv.msg = { id: nid, text, by, style: s === 'ded' ? 'party' : 'info', to: 'screen', size: text.length > 90 ? 3 : 4, pos: 'mc', until };
+  if (s === 'msg' && !(lv.chat || []).some((c) => c.mid === id)) { (lv.chat || (lv.chat = [])).push({ id: ++lv.seq, mid: id, name: x.name, av: x.av, text: x.text, t: now() }); if (lv.chat.length > 60) lv.chat.shift(); }
+  if (s === 'ded') lv.fx = { seq: ((lv.fx && lv.fx.seq) || 0) + 1, name: 'tada' };
+  lv.onAir = { id: nid, ref: s + id, who: by, img: !!img, until }; return { ok: true, msg: 'À l\'écran pendant ' + secs + ' s' };
+}
+/* après « Annuler » ou une restauration : ce qui a été supprimé pour de bon ne revient pas */
+function inPurge(ev, gone) { const G = new Set([...(gone || []), ...(ev.inDel || [])]); ev.inDel = [...G].slice(-1000); if (!G.size) return; [['wall', 'wall'], ['gb', 'gb'], ['ded', 'ded'], ['gal', 'gallery'], ['msg', 'msgQ'], ['msg', 'msgLog']].forEach(([s, k]) => { if (ev[k]) ev[k] = ev[k].filter((m) => !G.has(s + m.id)); }); const Q = require('./extras6').qna(ev); Q.items = Q.items.filter((m) => !G.has('qna' + m.id)); }
 
 /* ---------- Accès modérateur (mur, livre d'or, messages, dédicaces) ---------- */
-const MOD_OK = new Set(['wall.ok', 'wall.no', 'gb.ok', 'gb.no', 'msgq.ok', 'msgq.no', 'ded.ok', 'ded.no', 'qna.ok', 'qna.no']);
+const MOD_OK = new Set(['wall.ok', 'wall.no', 'gb.ok', 'gb.no', 'msgq.ok', 'msgq.no', 'ded.ok', 'ded.no', 'qna.ok', 'qna.no', 'in.live', 'in.keep', 'in.del']);
 function modHost(ev, a) {
   if (a === 'mod.init') { if (!ev.modKey) ev.modKey = rid(8); return { ok: true }; }
   if (a === 'mod.newKey') { ev.modKey = rid(8); return { ok: true }; }
@@ -99,11 +126,12 @@ function host(ev, a, d) {
   d = d || {};
   if (a.startsWith('lc.')) return lcHost(ev, a, d);
   if (a.startsWith('mod.')) return modHost(ev, a);
+  if (a.startsWith('in.')) return inHost(ev, a, d);
   if (a.startsWith('ded.')) return dedHost(ev, a, d);
   if (a === 'tb.set') { ev.settings.teamBand = !!d.on; return { ok: true }; }
   if (a === 'recap.set') { ev.settings.recapOpen = !!d.on; return { ok: true }; }
   return { err: 'Action inconnue' };
 }
 const player = (ev, p, a, d) => dedPlayer(ev, p, a, d || {});
-const hostData = (ev) => ({ bar: barState(ev), pending: pending(ev), modKey: ev.modKey || '', bilan: bilan(ev), dedOn: ev.settings.ded !== false, recapOpen: !!ev.settings.recapOpen, shots: photoIds(ev, 'all').length });
-module.exports = { init, host, player, tick, hostData, barState, pending, modSnap, modAllowed, zip, photoIds, recap, bilan };
+const hostData = (ev) => ({ bar: barState(ev), pending: pending(ev), onAir: ev.live.onAir && ev.live.onAir.until > now() ? ev.live.onAir : null, modKey: ev.modKey || '', bilan: bilan(ev), dedOn: ev.settings.ded !== false, recapOpen: !!ev.settings.recapOpen, shots: photoIds(ev, 'all').length });
+module.exports = { inPurge, init, host, player, tick, hostData, barState, pending, modSnap, modAllowed, zip, photoIds, recap, bilan };

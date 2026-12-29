@@ -9,7 +9,9 @@
     { n: 'Jaunes', e: '🟡', c: '#eab308' }, { n: 'Violets', e: '🟣', c: '#a855f7' }, { n: 'Oranges', e: '🟠', c: '#f97316' },
     { n: 'Roses', e: '🌸', c: '#ec4899' }, { n: 'Turquoise', e: '🐬', c: '#14b8a6' }, { n: 'Marrons', e: '🟤', c: '#a16207' }, { n: 'Gris', e: '⚪', c: '#94a3b8' }, { n: 'Noirs', e: '⚫', c: '#334155' }, { n: 'Lime', e: '🍏', c: '#84cc16' }
   ];
-  const AVATARS = ['😀', '😎', '🥳', '🤩', '😜', '🤠', '👻', '🦄', '🐯', '🦊', '🐼', '🐸', '🐙', '🦁', '🐵', '🐧', '🍕', '🚀', '⚡', '🔥', '🎸', '👑', '🌈', '🍀'];
+  /* avatars au choix, rangés par famille (icône, nom, liste) ; AVATARS = tous, à la suite */
+  const AV_CATS = [['😀', 'Têtes', '😀 😎 🥳 🤩 😜 🤠 😂 😍 😇 🤓 🧐 😏 😴 🤪 🥸 🤗 😱 🤯 🥶 🥵 🤑 😈 🤫 🙃 😋 🥰 😤 🤭 😬'], ['🦊', 'Animaux', '🦊 🐯 🐼 🐸 🐙 🦁 🐵 🐧 🐶 🐱 🐭 🐹 🐰 🐻 🐨 🐮 🐷 🐔 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🐝 🦋 🐞 🐢 🐍 🦎 🦖 🐬 🐳 🦈 🐡 🦀 🦞 🐊 🐘 🦒 🦘 🦥 🦦 🦔 🦩 🦜 🦚 🐓'], ['👻', 'Personnages', '👻 🦄 👽 🤖 👾 🎃 💀 🤡 👹 🐲 🧛 🧟 🧙 🧚 🧜 🧞 🦸 🦹 🥷 🕵️ 👮 👷 🧑‍🚀 🧑‍🍳 🧑‍🎤 🧑‍🚒 🏴‍☠️ 👸 🤴 🎅 🤶 🧝 ⛄ 🗿'], ['🍕', 'Miam', '🍕 🍔 🍟 🌭 🌮 🥐 🥨 🧀 🥓 🍿 🍩 🍪 🎂 🧁 🍫 🍭 🍦 🍓 🍒 🍉 🍍 🍌 🥝 🥑 🌶️ 🌽 🥕 🍄 ☕ 🧃 🍣 🥞'], ['⚽', 'Sport et loisirs', '⚽ 🏀 🏉 🎾 🏐 🎳 🏓 🥊 🥋 ⛷️ 🏂 🏄 🚴 🏃 🧗 🎣 🎯 🎮 🎲 🎨 🎸 🎹 🥁 🎷 🎤 🎧 💃 🕺 🏆 🥇'], ['🚀', 'Voyage', '🚀 🏎️ 🏍️ 🚜 🚒 🚓 🚂 🚁 ✈️ ⛵ 🛸 🚲 🛵 🏝️ 🏔️ 🏰 🎡 🗼 🧭 ⛺'], ['🌈', 'Symboles', '⚡ 🔥 👑 🌈 🍀 ⭐ 🌟 💎 ❤️ 💜 💙 💚 🖤 💥 🌙 ☀️ ❄️ 🌊 🌵 🌴 🌻 🌹 🌸 🎁 🎈 💣 🔔 🧨 💡']].map((x) => [x[0], x[1], x[2].split(' ')]);
+  const AVATARS = [].concat(...AV_CATS.map((x) => x[2]));
 
   /* ---------- Styles de soirée ----------
      fam : famille de mise en page — k « Kermesse » (tickets), f « Plein feux » (barres), s « Grand soir » (arches)
@@ -768,7 +770,7 @@
   const TOP = ['quiz', 'vraifaux', 'blindtest', 'corde', 'chevaux', 'loto', 'raffle', 'wheel', 'karaoke', 'mime', 'dessine', 'petitbac', 'tupreferes', 'quidenous', 'emojis', 'top5', 'chaises', 'actionverite', 'duel', 'break', 'finale'];
   /* thèmes d'un même quiz */
   const QUIZ = ['quiz', 'quizcine', 'quizgeo', 'quizsport', 'quizanimaux', 'quizhistoire', 'quizgourmand', 'quizscience'];
-  const C = { TOP, QUIZ, FAMILIES, famOf, SPORTS, TEAMS, AVATARS, THEMES, THEME_CATS, contrast, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
+  const C = { TOP, QUIZ, FAMILIES, famOf, SPORTS, TEAMS, AVATARS, AV_CATS, THEMES, THEME_CATS, contrast, SOUNDS, EMOJI_CATS, CATS, GAMES: G, ANIMS, SCHEMAS: S, DUEL_KINDS, emojiImg };
   if (typeof module !== 'undefined') module.exports = C; else window.CATALOG = C;
 })();
 

@@ -10,7 +10,7 @@ function wallAdd(ev, p, id) {
   const w = ev.wall || (ev.wall = []); if (w.filter((x) => x.pid === p.id && x.state === 'pending').length >= 3) return { err: 'Déjà 3 photos en attente de validation' };
   w.push({ id, pid: p.id, name: p.name, av: p.av, state: ev.settings.wallAuto ? 'ok' : 'pending', t: now() }); if (w.length > 200) w.shift(); return { ok: true };
 }
-const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok' && x.show !== false);
+const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok' && x.show !== false && !x.later);
 /* ---------- Livre d'or ---------- */
 function gbAdd(ev, p, text, img) {
   text = clean(text, 300); if (text.length < 2 && !img) return { err: 'Message trop court' }; if (now() - (p._lastGb || 0) < (img ? 8000 : 15000)) return { err: 'Doucement : attends quelques secondes' }; p._lastGb = now();
@@ -19,18 +19,19 @@ function gbAdd(ev, p, text, img) {
 }
 const gbOk = (ev) => (ev.gb || []).filter((x) => x.state === 'ok');
 /* ---------- Envois des invités : tout ce qui arrive passe par la même chaîne (valider → afficher ou non → diaporama) ---------- */
-const SRCS = { gb: '📖 Livre d\'or', wall: '📸 Mur & photomaton', gal: '🎨 Dessins & photos de jeux', ded: '💌 Dédicaces', lib: '📁 Dossier du diaporama' };
+const SRCS = { gb: '📖 Livre d\'or', wall: '📸 Mur & photomaton', gal: '🎨 Dessins & photos de jeux', ded: '💌 Dédicaces', msg: '💬 Messages', lib: '📁 Dossier du diaporama' };
 function envItems(ev) {
   const nm = (pid) => (ev.players[pid] || {}), out = [];
-  (ev.gb || []).forEach((x) => out.push({ s: 'gb', id: x.id, name: x.name, av: x.av, text: x.text || '', img: x.img || '', state: x.state, show: x.show !== false, t: x.t }));
-  (ev.wall || []).forEach((x) => out.push({ s: 'wall', id: x.id, name: x.name, av: x.av, text: '', img: x.id, state: x.state, show: x.show !== false, t: x.t }));
+  (ev.gb || []).forEach((x) => out.push({ s: 'gb', id: x.id, name: x.name, av: x.av, text: x.text || '', img: x.img || '', state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
+  (ev.wall || []).forEach((x) => out.push({ s: 'wall', id: x.id, name: x.name, av: x.av, text: '', img: x.id, state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
   (ev.gallery || []).forEach((x) => out.push({ s: 'gal', id: x.id, name: nm(x.pid).name || '?', av: nm(x.pid).av || '', text: x.kind === 'dessin' ? 'Dessin' : 'Photo', img: x.id, state: x.state || 'ok', show: x.show !== false, t: x.t || 0, kind: x.kind }));
   (ev.slideLib || []).forEach((x) => out.push({ s: 'lib', id: x.id, name: '', av: '', text: x.text || '', img: x.id, state: 'ok', show: true, t: x.t || 0 }));
-  (ev.ded || []).forEach((x) => out.push({ s: 'ded', id: x.id, name: x.name, av: x.av, text: 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), img: '', state: x.state, show: x.show !== false, t: x.t }));
+  (ev.ded || []).forEach((x) => out.push({ s: 'ded', id: x.id, name: x.name, av: x.av, text: 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), img: '', state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
+  (ev.msgLog || []).forEach((x) => out.push({ s: 'msg', id: x.id, name: x.name, av: x.av, text: x.text, img: '', state: 'ok', show: x.show !== false, t: x.t, later: !!x.later }));
   return out.sort((a, b) => (a.t || 0) - (b.t || 0));
 }
 const envShown = (ev, src) => envItems(ev).filter((i) => i.state === 'ok' && i.show && (!src || src === 'all' || i.s === src));
-const gbShown = (ev) => gbOk(ev).filter((x) => x.show !== false);
+const gbShown = (ev) => gbOk(ev).filter((x) => x.show !== false && !x.later);
 /* ---------- Équipes : nom + cri ---------- */
 const teamName = (ev, i) => ((ev.teamCustom || {})[i] && ev.teamCustom[i].n) || (C.TEAMS[i] && C.TEAMS[i].n) || ('Équipe ' + (i + 1));
 function teamSet(ev, i, n, cry, by) {
@@ -108,7 +109,7 @@ function host(ev, a, d) {
   if (a === 'env.libdel') { ev.slideLib = (ev.slideLib || []).filter((z) => z.id !== d.id); return { ok: true }; }
   if (a === 'env.slideReset') { ev.slideSeen = {}; return { ok: true }; }
   if (a === 'gb.slide') { ev.gbSlide = { on: d.on !== false, secs: Math.max(3, Math.min(60, +d.secs || 8)), src: SRCS[d.src] || d.src === 'all' ? d.src : 'gb', i: 0, at: now() }; return { ok: true }; }
-  if (a === 'env.show' || a === 'env.ok' || a === 'env.no') { const arr = { gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded }[d.s]; const x = (arr || []).find((w) => w.id === d.id); if (!x) return { err: 'Introuvable' }; if (a === 'env.show') x.show = d.v !== false; else x.state = a === 'env.ok' ? 'ok' : 'no'; return { ok: true }; }
+  if (a === 'env.show' || a === 'env.ok' || a === 'env.no') { const arr = { gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded, msg: ev.msgLog }[d.s]; const x = (arr || []).find((w) => w.id === d.id); if (!x) return { err: 'Introuvable' }; if (a === 'env.show') x.show = d.v !== false; else x.state = a === 'env.ok' ? 'ok' : 'no'; return { ok: true }; }
   if (a === 'gb.nav') { const sl = ev.gbSlide; if (!sl) return { err: 'Diaporama non lancé' }; const n = Math.max(1, envShown(ev, sl.src || 'gb').slice(-80).length), cur = (sl.i + Math.floor((now() - sl.at) / (sl.secs * 1000))) % n; sl.i = ((cur + (+d.d || 1)) % n + n) % n; sl.at = now(); return { ok: true }; }
   if (a === 'gb.del') { ev.gb = (ev.gb || []).filter((w) => w.id !== d.id); return { ok: true }; }
   if (a === 'team.set') return teamSet(ev, d.i, d.n, d.cry, 'animateur');
