@@ -245,7 +245,7 @@
     return p.map((it, i) => {
       const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? (it.skipped ? 'Passé' : 'Déjà joué') : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer') + ' · ' + (it.key === 'break' ? 'Pause' : H.ambTxt(H.ambOf(it))))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
       const nm = clean(it.title), up = btn('↑', () => H.moveItem(it.id, -1), 'ghost sm'), dn = btn('↓', () => H.moveItem(it.id, 1), 'ghost sm');
-      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), up, dn); return r;
+      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), H.can18(it.id) ? H.btn18(it) : '', up, dn); return r;
     });
   }
   function stepNodes(k) {

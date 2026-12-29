@@ -774,3 +774,5 @@ button.bxi{cursor:pointer}.bxi.open{background:var(--p);color:var(--i);opacity:.
 .bxm{display:flex;flex-direction:column;gap:1em;min-width:0}.bkr i{white-space:nowrap}.screen .bxm{font-size:1.2em}.screen .bxm .bko{width:100%}.phone .btn.dq{flex:1 1 45%;font-size:.86em;min-height:44px}
 .phone .btn.ghost.dq{background:color-mix(in srgb,var(--g) 65%,transparent)}
 .a18{display:inline-block;background:#c62828;color:#fff;font-size:.62em;font-weight:800;border-radius:99em;padding:.2em .6em;margin-left:.5em;vertical-align:middle}.a18l{font-weight:600}
+.ed18{border:2px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:var(--rb);padding:.7em;display:flex;flex-direction:column;gap:.5em;text-align:left}.ed18b{display:grid;grid-template-columns:1fr 1fr;gap:.4em}.ed18b .btn{margin:0;width:100%}.ed18 select{width:100%;max-width:100%}.ed18 label{display:block}
+.btn.b18{background:#c62828!important;color:#fff!important}
