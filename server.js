@@ -771,7 +771,7 @@ const server = http.createServer(async (req, res) => {
         if (pn === '/api/bank' && req.method === 'GET') return json(res, 200, { bank: BANK.summary(DB, own) });
         if (pn === '/api/bank/add' && req.method === 'POST') { const b = await readJSON(req); const r = BANK.add(DB, own, b.schema, b.rounds, !!b.replace); if (r.err) return json(res, 400, r); saveLater(); return json(res, 200, r); }
         if (pn === '/api/bank/delete' && req.method === 'POST') { const b = await readJSON(req); const r = BANK.del(DB, own, String(b.schema || ''), b.grp ? String(b.grp) : ''); saveLater(); return json(res, 200, r); }
-        if (pn === '/api/bank/search' && req.method === 'GET') return json(res, 200, BANK.search(DB, own, url.searchParams.get('schema') || '', url.searchParams.get('q') || '', url.searchParams.get('grp') || '', +url.searchParams.get('off') || 0, +url.searchParams.get('lim') || 50));
+        if (pn === '/api/bank/search' && req.method === 'GET') return json(res, 200, BANK.search(DB, own, url.searchParams.get('schema') || '', url.searchParams.get('q') || '', url.searchParams.get('grp') || '', +url.searchParams.get('off') || 0, +url.searchParams.get('lim') || 50, url.searchParams.get('level') || ''));
       }
       if (pn === '/api/community' && req.method === 'GET') return json(res, 200, { items: PRO.shareList(DB, sess, { q: url.searchParams.get('q'), key: url.searchParams.get('key') }) });
       if (pn === '/api/community/publish' && req.method === 'POST') { if (sess.role !== 'host' && sess.role !== 'cohost') return json(res, 403, { err: 'Animateur uniquement' }); const r = PRO.sharePublish(DB, sess, await readJSON(req)); if (r.err) return json(res, 400, r); saveLater(); return json(res, 200, r); }

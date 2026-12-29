@@ -159,9 +159,9 @@ function bdel(DB, owner, schema, grp) {
   const b = bstore(DB, owner); if (!b || !b[schema]) return { ok: true, removed: 0 }; const n0 = b[schema].length;
   b[schema] = grp ? b[schema].filter((r) => (r.grp || r.theme || '(Sans série)') !== grp) : []; if (!b[schema].length) delete b[schema]; return { ok: true, removed: n0 - (b[schema] ? b[schema].length : 0) };
 }
-function bsearch(DB, owner, schema, q, grp, off, lim) {
+function bsearch(DB, owner, schema, q, grp, off, lim, lvl) {
   const b = bstore(DB, owner), all = (b && b[schema]) || []; q = nrm_b(q);
-  const m = []; all.forEach((r, i) => { if (grp && (r.grp || r.theme || '(Sans série)') !== grp) return; if (q && !nrm_b(JSON.stringify(r)).includes(q)) return; m.push({ i, r }); });
+  const m = []; all.forEach((r, i) => { if (grp && (r.grp || r.theme || '(Sans série)') !== grp) return; if (lvl && (r.level || '') !== lvl) return; if (q && !nrm_b(JSON.stringify(r)).includes(q)) return; m.push({ i, r }); });
   return { total: m.length, items: m.slice(off || 0, (off || 0) + Math.min(100, lim || 50)) };
 }
 /* Tire « n par série » sans répéter ce qui a déjà servi dans la soirée (ev.bankUsed). */
