@@ -461,7 +461,7 @@ R['anim:finale'] = anim({
   }
 });
 function galleryItems(ev) {
-  const out = []; (ev.gallery || []).forEach((g) => out.push({ src: '/m/' + g.id, title: pname(ev, g.pid), sub: g.kind }));
+  const out = []; (ev.gallery || []).forEach((g) => out.push({ src: '/m/' + g.id, title: pname(ev, g.pid), sub: g.what || g.kind }));
   (ev.photos || []).filter((p) => p.kind === 'photo').forEach((p) => out.push({ src: '/m/' + p.id, title: pname(ev, p.pid), sub: 'photo' }));
   return out.slice(-80);
 }

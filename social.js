@@ -1,6 +1,7 @@
 /* Animo — animation « sur mesure » : l'animateur crée lui-même un jeu où les invités répondent
    (texte, choix, photo) et ça s'affiche en direct sur l'écran (post-its, liste, histoire, diaporama, barres). */
 const L = require('./lib');
+const DESS = require('./dessin');
 const { now, pname, pav, fx, makeFree, setPhase, allPlayers } = L;
 const R = {};
 const rid = () => Math.random().toString(36).slice(2, 8);
@@ -71,7 +72,7 @@ function make() {
       const k = kindOf(st), qi = qiOf(st), mine = st.items.filter((i) => i.pid === pid && (i.qi || 0) === qi);
       if (k === 'choice') { const i = +(d.id != null ? d.id : d.pk); if (!(i >= 0 && i < optsOf(st).length)) return; p._lastPf = now(); const me = mine[0]; if (me) me.pick = i; else st.items.push({ id: rid(), pid, qi, pick: i, text: '', t: now(), state: 'ok' }); fx(ev, 'ding'); return; }
       if (mine.length >= maxOf(st)) return; p._lastPf = now();
-      if (k === 'photo') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.items.push({ id: rid(), pid, qi, text: '', img: '/m/' + id, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); ev.gallery.push({ id, pid, kind: 'photo', t: now() }); fx(ev, 'ding'); return; }
+      if (k === 'photo') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.items.push({ id: rid(), pid, qi, text: '', img: '/m/' + id, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); DESS.add(ev, id, pid, 'photo', st.cfg.prompt || st.cfg.q || ''); fx(ev, 'ding'); return; }
       const text = clean(d.text || d.n, num(st.cfg.chars, 160, 10, 400)); if (text.length < 1 || (k === 'text' && text.length < 2)) return;
       st.items.push({ id: rid(), pid, qi, text, t: now(), state: st.cfg.mod ? 'pending' : 'ok' }); if (st.items.length > 400) st.items.shift(); fx(ev, 'ding');
     },
@@ -163,7 +164,7 @@ R['anim:photovote'] = (() => {
     },
     act(ev, st, pid, a, d) {
       const p = ev.players[pid]; if (!p || p.kicked) return;
-      if (a === 'pvs' && st.stage === 'send') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id || items(st).some((i) => i.pid === pid)) return; items(st).push({ id: rid(), pid, n: items(st).length, img: '/m/' + id, t: now() }); ev.gallery.push({ id, pid, kind: 'photo', t: now() }); fx(ev, 'ding'); }
+      if (a === 'pvs' && st.stage === 'send') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id || items(st).some((i) => i.pid === pid)) return; items(st).push({ id: rid(), pid, n: items(st).length, img: '/m/' + id, t: now() }); DESS.add(ev, id, pid, 'photo', st.cfg.prompt || st.cfg.q || ''); fx(ev, 'ding'); }
       else if (a === 'pvv' && st.stage === 'vote') { const n = +(d.id != null ? d.id : d.pk), it = items(st).find((i) => i.n === n); if (!it || it.pid === pid) return; st.votes[pid] = n; }
     },
     info: (ev, st) => ({ n: (st.items || []).length, who: [] })

@@ -12,26 +12,26 @@ function wallAdd(ev, p, id) {
 }
 const wallOk = (ev) => (ev.wall || []).filter((x) => x.state === 'ok' && x.show !== false && !x.later);
 /* ---------- Livre d'or ---------- */
-function gbAdd(ev, p, text, img) {
+function gbAdd(ev, p, text, img, draw) {
   text = clean(text, 300); if (text.length < 2 && !img) return { err: 'Message trop court' }; if (now() - (p._lastGb || 0) < (img ? 8000 : 15000)) return { err: 'Doucement : attends quelques secondes' }; p._lastGb = now();
   if (text.length < 2) text = '';
-  const g = ev.gb || (ev.gb = []); g.push({ id: X.rid(3), pid: p.id, name: p.name, av: p.av, text, img: img || '', t: now(), state: ev.settings.gbMod ? 'pending' : 'ok' }); if (g.length > 300) g.shift(); return { ok: true };
+  const g = ev.gb || (ev.gb = []); g.push({ id: X.rid(3), pid: p.id, name: p.name, av: p.av, text, img: img || '', draw: !!draw, t: now(), state: ev.settings.gbMod ? 'pending' : 'ok' }); if (g.length > 300) g.shift(); return { ok: true };
 }
 const gbOk = (ev) => (ev.gb || []).filter((x) => x.state === 'ok');
 /* ---------- Envois des invités : tout ce qui arrive passe par la même chaîne (valider → afficher ou non → diaporama) ---------- */
-const SRCS = { gb: '📖 Livre d\'or', wall: '📸 Mur & photomaton', gal: '🎨 Dessins & photos de jeux', ded: '💌 Dédicaces', msg: '💬 Messages', lib: '📁 Dossier du diaporama' };
+const SRCS = { gb: '📖 Livre d\'or', wall: '📸 Mur & photomaton', gal: '🎨 Dessins et photos des jeux', ded: '💌 Dédicaces', msg: '💬 Messages', lib: '📁 Dossier du diaporama' };
 function envItems(ev) {
   const nm = (pid) => (ev.players[pid] || {}), out = [];
-  (ev.gb || []).forEach((x) => out.push({ s: 'gb', id: x.id, name: x.name, av: x.av, text: x.text || '', img: x.img || '', state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
+  (ev.gb || []).forEach((x) => out.push({ s: 'gb', id: x.id, name: x.name, av: x.av, text: x.text || '', img: x.img || '', state: x.state, show: x.show !== false, t: x.t, later: !!x.later, draw: !!x.draw }));
   (ev.wall || []).forEach((x) => out.push({ s: 'wall', id: x.id, name: x.name, av: x.av, text: '', img: x.id, state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
-  (ev.gallery || []).forEach((x) => out.push({ s: 'gal', id: x.id, name: nm(x.pid).name || '?', av: nm(x.pid).av || '', text: x.kind === 'dessin' ? 'Dessin' : 'Photo', img: x.id, state: x.state || 'ok', show: x.show !== false, t: x.t || 0, kind: x.kind }));
+  (ev.gallery || []).forEach((x) => out.push({ s: 'gal', id: x.id, name: nm(x.pid).name || x.name || '?', av: nm(x.pid).av || x.av || '', text: x.what || (x.kind === 'dessin' ? 'Dessin' : ''), draw: x.kind === 'dessin', img: x.id, state: x.state || 'ok', show: x.show !== false, t: x.t || 0, kind: x.kind }));
   (ev.slideLib || []).forEach((x) => out.push({ s: 'lib', id: x.id, name: '', av: '', text: x.text || '', img: x.id, state: 'ok', show: true, t: x.t || 0 }));
   (ev.ded || []).forEach((x) => out.push({ s: 'ded', id: x.id, name: x.name, av: x.av, text: 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), img: '', state: x.state, show: x.show !== false, t: x.t, later: !!x.later }));
   (ev.msgLog || []).forEach((x) => out.push({ s: 'msg', id: x.id, name: x.name, av: x.av, text: x.text, img: '', state: 'ok', show: x.show !== false, t: x.t, later: !!x.later }));
   return out.sort((a, b) => (a.t || 0) - (b.t || 0));
 }
 const envShown = (ev, src) => envItems(ev).filter((i) => i.state === 'ok' && i.show && (!src || src === 'all' || i.s === src));
-const slideItems = (ev, sl) => { const V = (g) => ({ name: g.name, av: g.av, text: g.s === 'gal' ? '' : g.text, img: g.img || '', kind: SRCS[g.s] }); if (sl.src !== 'sel') return envShown(ev, sl.src || 'gb').slice(-80).map(V); const all = envItems(ev); return (sl.list || []).map((x) => { if (x.m) return { name: x.name || '', av: '', text: '', img: x.m, kind: '📸 Photos' }; const i = all.find((y) => y.s === x.s && y.id === x.id); return i ? V(i) : null; }).filter(Boolean); };
+const slideItems = (ev, sl) => { const V = (g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '', draw: !!g.draw, kind: g.draw ? '🎨 Dessins' : g.s === 'gal' ? '📷 Photos des jeux' : SRCS[g.s] }); if (sl.src !== 'sel') return envShown(ev, sl.src || 'gb').slice(-80).map(V); const all = envItems(ev); return (sl.list || []).map((x) => { if (x.m) return { name: x.name || '', av: '', text: x.what || '', img: x.m, draw: !!x.draw, kind: x.draw ? '🎨 Dessins' : '📸 Photos' }; const i = all.find((y) => y.s === x.s && y.id === x.id); return i ? V(i) : null; }).filter(Boolean); };
 const gbShown = (ev) => gbOk(ev).filter((x) => x.show !== false && !x.later);
 /* ---------- Équipes : nom + cri ---------- */
 const teamName = (ev, i) => ((ev.teamCustom || {})[i] && ev.teamCustom[i].n) || (C.TEAMS[i] && C.TEAMS[i].n) || ('Équipe ' + (i + 1));
@@ -110,7 +110,7 @@ function host(ev, a, d) {
   if (a === 'env.libdel') { ev.slideLib = (ev.slideLib || []).filter((z) => z.id !== d.id); return { ok: true }; }
   if (a === 'env.slideReset') { ev.slideSeen = {}; return { ok: true }; }
   if (a === 'gb.slide' && Array.isArray(d.list)) { /* photos cochées par l'animateur : { s, id } = envoi de la soirée, { m, name } = image du PC déposée sur le serveur */
-    const all = envItems(ev), list = d.list.slice(0, 300).map((x) => { if (x && x.m) return { m: String(x.m).replace(/[^a-z0-9]/gi, ''), name: clean(x.name, 40) }; const it = x && all.find((i) => i.s === x.s && i.id === x.id); return it ? { s: it.s, id: it.id } : null; }).filter((x) => x && (x.id || x.m)); if (!list.length) return { err: 'Coche au moins une photo' };
+    const all = envItems(ev), list = d.list.slice(0, 300).map((x) => { if (x && x.m) return { m: String(x.m).replace(/[^a-z0-9]/gi, ''), name: clean(x.name, 40), what: clean(x.what, 80), draw: !!x.draw }; const it = x && all.find((i) => i.s === x.s && i.id === x.id); return it ? { s: it.s, id: it.id } : null; }).filter((x) => x && (x.id || x.m)); if (!list.length) return { err: 'Coche au moins une photo' };
     list.forEach((x) => { if (!x.s) return; const o = ({ gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded, msg: ev.msgLog }[x.s] || []).find((i) => i.id === x.id); if (o) o.state = 'ok'; }); if (d.mix) L.shuffle(list).forEach((x, i) => { list[i] = x; });
     ev.gbSlide = { on: true, secs: Math.max(3, Math.min(60, +d.secs || 8)), src: 'sel', list, i: 0, at: now() }; return { ok: true, n: list.length };
   }

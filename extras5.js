@@ -66,9 +66,9 @@ function inHost(ev, a, d) {
   if (a !== 'in.live' && a !== 'in.keep') return { err: 'Action inconnue' };
   if (s === 'msg' && (ev.msgQ || []).includes(x)) { ev.msgQ.splice(ev.msgQ.indexOf(x), 1); const G = ev.msgLog || (ev.msgLog = []); G.push(x); if (G.length > LOGMAX) G.shift(); }
   x.state = 'ok'; if (a === 'in.keep') { x.later = true; return { ok: true, msg: 'Gardé pour après' }; }
-  x.later = false; const secs = Math.max(4, Math.min(120, +d.secs || 15)), until = now() + secs * 1000, nid = ++lv.seq, pl = s === 'gal' ? (ev.players[x.pid] || {}) : x, by = ((pl.av || '') + ' ' + (pl.name || '')).trim(), img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' || s === 'lib' ? x.id : '';
-  const text = s === 'ded' ? (x.type === 'birthday' ? '🎂 Joyeux anniversaire ' + x.to + ' !' + (x.text ? '\n' + x.text : '') : '💌 Pour ' + x.to + (x.text ? '\n' + x.text : '')) : s === 'gal' ? '' : x.text || '';
-  lv.img = lv.msg = null; if (img) lv.img = { id: nid, src: '/m/' + img, caption: (text ? '« ' + text + ' » ' : '') + by, to: 'screen', until }; else lv.msg = { id: nid, text, by, style: s === 'ded' ? 'party' : 'info', to: 'screen', size: text.length > 90 ? 3 : 4, pos: 'mc', until };
+  x.later = false; const secs = Math.max(4, Math.min(120, +d.secs || 15)), until = now() + secs * 1000, nid = ++lv.seq, pl = s === 'gal' ? (ev.players[x.pid] || x) : x, by = ((pl.av || '') + ' ' + (pl.name || '')).trim(), img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' || s === 'lib' ? x.id : '';
+  const text = s === 'ded' ? (x.type === 'birthday' ? '🎂 Joyeux anniversaire ' + x.to + ' !' + (x.text ? '\n' + x.text : '') : '💌 Pour ' + x.to + (x.text ? '\n' + x.text : '')) : s === 'gal' ? x.what || '' : x.text || '';
+  lv.img = lv.msg = null; if (img) lv.img = { id: nid, src: '/m/' + img, caption: s === 'gal' && x.kind === 'dessin' ? (text || 'Dessin') + ', dessiné par ' + by : (text ? '« ' + text + ' » ' : '') + by, to: 'screen', until }; else lv.msg = { id: nid, text, by, style: s === 'ded' ? 'party' : 'info', to: 'screen', size: text.length > 90 ? 3 : 4, pos: 'mc', until };
   if (s === 'msg' && !(lv.chat || []).some((c) => c.mid === id)) { (lv.chat || (lv.chat = [])).push({ id: ++lv.seq, mid: id, name: x.name, av: x.av, text: x.text, t: now() }); if (lv.chat.length > 60) lv.chat.shift(); }
   if (s === 'ded') lv.fx = { seq: ((lv.fx && lv.fx.seq) || 0) + 1, name: 'tada' };
   lv.onAir = { id: nid, ref: s + id, who: by, img: !!img, until }; return { ok: true, msg: 'À l\'écran pendant ' + secs + ' s' };

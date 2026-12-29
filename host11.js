@@ -7,6 +7,7 @@
   const HS = () => (SNAP() || {}).host || {}, X6 = () => HS().x6 || {}, ST = () => HS().settings || {};
   const isHost = () => !(window._H.ME && window._H.ME.role !== 'host');
   const safe = (t) => String(t || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 40) || 'x';
+  const nom = (t) => String(t || '').normalize('NFC').replace(/[^\p{L}\p{N}\- ]+/gu, ' ').trim().replace(/\s+/g, '-').slice(0, 40), lib = (m) => (nom(m.by) || 'x') + (m.what ? '_' + nom(m.what) : '') + '_' + m.id; /* « Vio_girafe_identifiant » : qui, quoi */
   const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a' };
   const P = { dir: null, state: 'none', done: 0, pend: 0, last: '', busy: false, lastTxt: '', err: '', cat: {} };
   /* un dossier par type d'envoi (facultatif) : sinon tout va dans le dossier général, rangé par type */
@@ -31,7 +32,7 @@
       P.pend = r.pend || 0;
       for (const m of r.media) {
         const ext = EXT[m.mime] || 'bin', cx = P.cat[catOf(m.k)], own = cx && cx.state === 'ok', dir = own ? cx.dir : (P.state === 'ok' ? P.dir : null);
-        if (!dir) continue; const path = own ? name + '/' + safe(m.by) + '_' + m.id + '.' + ext : name + '/' + safe(m.k) + '/' + safe(m.by) + '_' + m.id + '.' + ext;
+        if (!dir) continue; const path = own ? name + '/' + lib(m) + '.' + ext : name + '/' + safe(m.k) + '/' + lib(m) + '.' + ext;
         try { if (!(await PCFS.exists(dir, path))) { const f = await fetch('/m/' + m.id); if (!f.ok) continue; await PCFS.write(dir, path, await f.blob()); } ok.push(m.id); if (own) cx.done++; } catch (e) { P.err = 'Écriture impossible : ' + (e.message || e); if (own) cx.state = 'perm'; else P.state = 'perm'; break; }
       }
       if (ok.length) { await A.api('/api/pcsync/ack?e=' + CODE(), { ids: ok }); P.done += ok.length; P.last = new Date().toLocaleTimeString('fr-FR'); P.pend = Math.max(0, P.pend - ok.length); }

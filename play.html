@@ -114,7 +114,7 @@
     const bt=el('div','row');bt.style.cssText='display:flex;gap:.4em;margin-top:.5em;flex-wrap:wrap';
     const un=el('button','btn ghost','↩ Annuler');un.onclick=()=>{const h=hist.pop();if(h)g.putImageData(h,0,0)};
     const cl=el('button','btn ghost','🗑 Tout effacer');cl.onclick=()=>{hist.push(g.getImageData(0,0,600,420));g.fillStyle='#fff';g.fillRect(0,0,600,420)};
-    const ok=el('button','btn','📖 Envoyer');ok.onclick=()=>{ok.textContent='…';cv.toBlob(async b=>{try{await A.upload(b,{kind:'gb',txt:txt||'',e:code,pid:sess.pid,t:sess.token});A.toast('Merci pour ton dessin ! 💌');m.remove()}catch(e){A.toast(e.message);ok.textContent='📖 Envoyer'}},'image/png')};
+    const ok=el('button','btn','📖 Envoyer');ok.onclick=()=>{ok.textContent='…';cv.toBlob(async b=>{try{await A.upload(b,{kind:'gb',draw:1,txt:txt||'',e:code,pid:sess.pid,t:sess.token});A.toast('Merci pour ton dessin ! 💌');m.remove()}catch(e){A.toast(e.message);ok.textContent='📖 Envoyer'}},'image/png')};
     const no=el('button','btn ghost','Fermer');no.onclick=()=>m.remove();
     bt.append(un,cl,ok,no);bx.append(cv,cs,sl,bt);m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);
   }

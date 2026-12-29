@@ -152,6 +152,7 @@ X2.init({ rid });
 X3.init({ rid });
 X4.init({ rid, DB });
 X6.init({ rid, PUSH });
+{ const D = require('./dessin'); D.io.store = (ev, buf, o) => { const id = rid(6); fs.writeFileSync(path.join(MEDIA_DIR, id), buf); DB.media[id] = Object.assign({ mime: 'image/png', size: buf.length, e: ev.id, t: now(), nogh: !!ev.settings.pcOnly }, o); XT.mediaPush(id); dirty(ev); saveLater(); return id; }; D.io.tag = (id, o) => { if (DB.media[id]) Object.assign(DB.media[id], o); }; }
 X5.init({ rid, rmMedia: (id) => { if (!DB.media[id]) return; try { fs.unlinkSync(path.join(MEDIA_DIR, id)); } catch (e) { /* */ } try { XT.mediaGhDelete(id); } catch (e) { /* */ } delete DB.media[id]; } });
 XT.init({ DB, ENG, GH, MEDIA_DIR, DATA_DIR, rid, smallestTeam: (ev) => smallestTeam(ev), playerAction: (...a) => playerAction(...a), mkItem: (...a) => mkItem(...a), newEvent: (...a) => newEvent(...a), save: () => saveLater() });
 // ---------- Événements ----------
@@ -256,7 +257,7 @@ function restartEv(ev, d) {
 }
 const flushSoon = (ev) => { dirty(ev); setImmediate(() => { try { flush(ev); } catch (e) { /* */ } }); };
 function endCur(ev, done) {
-  const c = ev.live.cur; if (!c) return;
+  const c = ev.live.cur; if (!c) return; require('./dessin').keep(ev, c.st);
   const it = ev.program.find((x) => x.id === c.itemId); if (it && done !== false) it.done = true;
   try { BUZZ.musEnd(ev, c.st); XT.vdjAuto(ev, it, 'end'); } catch (e) { /* */ }
   try { XT.onEnd(ev, c); const h = (ev.hist || [])[(ev.hist || []).length - 1]; if (h) X2.onEnd(ev, c, h); } catch (e) { /* */ }
@@ -694,7 +695,7 @@ const server = http.createServer(async (req, res) => {
       if (p) {
         if (!mime.startsWith('image/')) return json(res, 415, { err: 'Image requise' });
         if (kind === 'avatar') p.photo = id;
-        else if (kind === 'gb') { if (ev.settings.gb === false) return json(res, 403, { err: 'Livre d\'or fermé' }); const r = X3.gbAdd(ev, p, url.searchParams.get('txt') || '', id); if (r.err) return json(res, 403, r); }
+        else if (kind === 'gb') { if (ev.settings.gb === false) return json(res, 403, { err: 'Livre d\'or fermé' }); const r = X3.gbAdd(ev, p, url.searchParams.get('txt') || '', id, url.searchParams.get('draw') === '1'); if (!r.err && url.searchParams.get('draw') === '1') Object.assign(DB.media[id], { k: 'dessin', what: String(url.searchParams.get('txt') || '').slice(0, 60) }); if (r.err) return json(res, 403, r); }
         else if (kind === 'booth') { const r = X4.boothPhoto(ev, p, id); if (r.err) return json(res, 403, r); }
         else if (kind === 'wall') { const r = X3.wallAdd(ev, p, id); if (r.err) return json(res, 403, r); }
         else if (['bebe', 'enfance', 'photo'].includes(kind)) { if (ev.settings.photos === false) return json(res, 403, { err: 'Photos désactivées' }); ev.photos = ev.photos.filter((x) => !(x.pid === p.id && x.kind === kind)); ev.photos.push({ id, pid: p.id, kind }); }
@@ -723,7 +724,7 @@ const server = http.createServer(async (req, res) => {
       const ev = byCode(url.searchParams.get('e')), sess = session(req, url); if (!ev || !sess || !(sess.role === 'host' || sess.role === 'cohost') || (sess.only && ev.code !== sess.only) || (sess.solo && ev.owner !== sess.login)) return json(res, 403, { err: 'Non autorisé' });
       if (pn === '/api/pcsync/ack') { const b = await readJSON(req); let n = 0; (b.ids || []).forEach((id) => { const m = DB.media[id]; if (m && m.e === ev.id && !m.pc) { m.pc = 1; n++; if (ev.settings.pcOnly) XT.mediaGhDelete(id); } }); if (n) saveLater(); return json(res, 200, { ok: true, n }); }
       const held = new Set(); (ev.wall || []).forEach((w) => { if (w.state !== 'ok') held.add(w.id); }); (ev.gb || []).forEach((g) => { if (g.img && g.state !== 'ok') held.add(g.img); }); (ev.gallery || []).forEach((g) => { if (g.state === 'no') held.add(g.id); });
-      const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id) && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
+      const media = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id) && fs.existsSync(path.join(MEDIA_DIR, id))).map(([id, m]) => ({ id, mime: m.mime, size: m.size, k: m.k || 'photo', by: m.by || '', what: m.what || '', t: m.t })).sort((a, b) => a.t - b.t).slice(0, 60);
       const pend = Object.entries(DB.media).filter(([id, m]) => m.e === ev.id && !m.pc && !held.has(id)).length;
       const strip = (l) => (l || []).map((x) => { const o = {}; Object.keys(x).forEach((k) => { if (typeof x[k] !== 'object' && !/^(token|av)$/.test(k)) o[k] = x[k]; }); return o; });
       const texts = { invites: allPlayers(ev).map((p) => ({ nom: p.name, ticket: p.n, equipe: p.team, score: p.score || 0 })), livreOr: strip((ev.gb || []).filter((x) => x.state === 'ok')), mur: strip((ev.wall || []).filter((x) => x.state === 'ok')), messages: strip(ev.msgLog), demandesMorceaux: strip((ev.songReq || {}).list), photos: strip(ev.photos) };

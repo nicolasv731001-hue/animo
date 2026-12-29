@@ -1,5 +1,6 @@
 /* Moteurs « manches » : questions, votes, nombres, ordre, réflexes, défis, dessin… */
 const L = require('./lib');
+const DESS = require('./dessin');
 const { C, now, rnd, shuffle, pick, clamp, norm, same, allPlayers, online, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, makeRounds, optionItems, LET } = L;
 
 const E = {}, BZ = require('./buzz');
@@ -312,7 +313,7 @@ E.submitvote = makeRounds({
         const txt = String(d.text || '').trim().slice(0, 120); if (!txt) return;
         if (rd.truth && same(txt, rd.truth)) { st.fb[pid] = { ok: false, text: 'Trop proche de la vraie réponse ! Invente autre chose 😉' }; return; }
         st.subs[pid] = { text: txt };
-      } else { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.subs[pid] = { src: '/m/' + id }; ev.gallery.push({ id, pid, kind: rd.kind === 'draw' ? 'dessin' : 'photo', t: now() }); }
+      } else { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return; st.subs[pid] = { src: '/m/' + id }; DESS.add(ev, id, pid, rd.kind === 'draw' ? 'dessin' : 'photo', rd.q); }
     } else if (a === 'vote' && st.sub === 'vote') {
       const o = svOptions(st).find((x) => x.k === d.k); if (o && o.pid !== pid) st.votes[pid] = { k: o.k, t: now() };
     }
@@ -756,6 +757,7 @@ function tuPass(st) { if (st.poolLeft.length > 1) { const cur = st.card; let n =
 E.draw = makeRounds({
   early: false,
   start(ev, st, rd) {
+    DESS.keep(ev, st); /* manche passée avant la fin : son dessin est gardé aussi */
     st.done = st.done || {}; const teams = st.cfg.teams && teamCount(ev) >= 2; let cands = online(ev);
     if (teams) { st.team = (st.tnext = ((st.tnext == null ? -1 : st.tnext) + 1) % teamCount(ev)); const c2 = cands.filter((p) => p.team === st.team); if (c2.length) cands = c2; } else st.team = null;
     let c = cands.filter((p) => !st.done[p.id]); if (!c.length) { cands.forEach((p) => delete st.done[p.id]); c = cands; }
@@ -786,7 +788,7 @@ E.draw = makeRounds({
     if (a === 'stroke' && pid === st.drawer) {
       const s = d.s; if (!s || !Array.isArray(s.p) || s.p.length < 2 || s.p.length > 600) return;
       const stroke = { c: String(s.c || '#000').slice(0, 9), w: clamp(+s.w || 6, 1, 40), p: s.p.map((n) => clamp(Math.round(+n || 0), 0, 1000)), f: s.f ? 1 : 0 };
-      st.strokes.push(stroke); if (st.strokes.length > 2500) st.strokes.shift(); if (ev._emit) ev._emit('stroke', { id: st.cid, s: stroke });
+      st.strokes.push(stroke); if (st.strokes.length > 5000) st.strokes.shift(); if (ev._emit) ev._emit('stroke', { id: st.cid, s: stroke });
     } else if (a === 'clear' && pid === st.drawer) { st.strokes = []; if (ev._emit) ev._emit('clear', { id: st.cid }); }
     else if (a === 'guess' && pid !== st.drawer && !st.winner) {
       if (st.team != null && ev.players[pid].team !== st.team) return;
@@ -796,7 +798,7 @@ E.draw = makeRounds({
     }
   },
   reveal(ev, st, rd) {
-    const pts = ptsOf(st, rd);
+    const pts = ptsOf(st, rd); DESS.keep(ev, st);
     if (st.winner) { awardAuto(ev, st, st.winner, Math.round(pts * (1 + 0.5 * speedMul(st, now()))), 'devine'); awardAuto(ev, st, st.drawer, Math.ceil(pts / 2), 'dessin'); }
     return {};
   },
