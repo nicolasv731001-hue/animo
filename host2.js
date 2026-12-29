@@ -228,7 +228,8 @@
     if (window._H.ME.role !== 'host') return A.toast('Seul l\'animateur peut modifier le programme'); const p = await freshProg(), it = p.find((x) => x.id === id); if (!it) return; const def = (it.kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === it.key); if (!has18(def)) return; const cfg = Object.assign({}, it.cfg);
     modal(it.title || def.name, (bx, close) => { bx.append(box18(def, cfg), row(btn('Enregistrer', async () => { const q = await freshProg(), x = q.find((y) => y.id === id); if (x) { x.cfg = Object.assign({}, x.cfg, { adult: !!cfg.adult, mineurs: cfg.mineurs || 'duels' }); await saveProg(); } close(); window._H.paint(true); A.toast(cfg.adult ? 'Interdit aux moins de 18 ans' : 'Ouvert à tous les âges'); }, 'ok'), btn('Annuler', close, 'ghost'))); });
   }
-  function itemEditor(it, save) {
+  /* quick : jeu libre, pas encore au programme. Mêmes réglages, puis « Lancer maintenant » ou « Ajouter au programme » ; ✕ garde le brouillon */
+  function itemEditor(it, save, quick) {
     const def = defOf(it); if (!def) return; const schema = C.SCHEMAS[def.schema] || [];
     const before = JSON.stringify(it); let saved = false, addQ = null, zeroQ = null;
     const M = modal(((it.cfg && it.cfg.emoji) || def.emoji) + ' ' + def.name, (box0, close) => {
@@ -248,12 +249,12 @@
       const sumB = el('div', 'edsum'), sumUp = () => { const on = it.rounds.filter((x) => !x.off).length, dr = ((it.cfg || {}).draw || []).reduce((a, x) => a + (x.n > 0 ? x.n : 0), 0), nb = Math.round(+((it.cfg || {}).nbRounds) || 0); if (TB.q) TB.q.textContent = (innerWidth > 700 ? 'Questions du jeu (' : 'Questions (') + it.rounds.length + ')'; if (TB.b) TB.b.textContent = 'Ma banque' + (dr ? ' (' + dr + (innerWidth > 700 ? ' à tirer' : '') + ')' : '');
         sumB.textContent = ''; sumB.append(el('b', null, (on + dr) + ' prête' + (on + dr > 1 ? 's' : '')), document.createTextNode(' : ' + on + ' cochée' + (on > 1 ? 's' : '') + (dr ? ' + ' + dr + ' tirée' + (dr > 1 ? 's' : '') + ' de ta banque' : '') + (nb > 1 ? ' · ' + nb + ' manches jouées' + (on + dr && nb > on + dr ? ' (certaines reviendront)' : '') : '') + (!(on + dr) ? '. Le jeu prendra ses exemples.' : ''))); };
       if (schema.length) { addTab('q', 'Questions du jeu'); if (def.schema !== 'none' && def.schema !== 'audio') addTab('b', 'Ma banque'); }
-      if (it.kind === 'game' && window.MUSPC && MUSPC.music(it.key)) { const w = el('div', 'edit myq'); w.append(el('b', null, 'Mes musiques'), el('div', 'small', 'Prends les morceaux dans un dossier de ton PC : le titre et l\'artiste sont remplis tout seuls.'), row(btn('Choisir dans un dossier', () => MUSPC.pickTracks(it.key, (rs) => { it.rounds = rs; it.cfg = it.cfg || {}; it.cfg.src = 'pc'; delete it.cfg.nbRounds; close(); if (window._H.saveProg) saveProg(); itemEditor(it, save); A.toast(rs.length + ' morceaux prêts'); })))); PQ.appendChild(w); }
+      if (it.kind === 'game' && window.MUSPC && MUSPC.music(it.key)) { const w = el('div', 'edit myq'); w.append(el('b', null, 'Mes musiques'), el('div', 'small', 'Prends les morceaux dans un dossier de ton PC : le titre et l\'artiste sont remplis tout seuls.'), row(btn('Choisir dans un dossier', () => MUSPC.pickTracks(it.key, (rs) => { it.rounds = rs; it.cfg = it.cfg || {}; it.cfg.src = 'pc'; delete it.cfg.nbRounds; close(); if (!quick && window._H.saveProg) saveProg(); itemEditor(it, save, quick); A.toast(rs.length + ' morceaux prêts'); })))); PQ.appendChild(w); }
       if (def.how || def.desc) { const ib = el('details', 'card'); ib.style.cssText = 'margin:.4em 0 .8em;border-left:4px solid #22c55e'; ib.append(el('summary', null, 'ℹ️ Comment ça marche ?'), el('div', 'small', def.how || def.desc)); PS.appendChild(ib); }
       if (it.kind === 'game' && C.QUIZ.includes(it.key)) PQ.appendChild(quizTheme(it.key, (k) => {
         const nd = C.GAMES.find((x) => x.key === k), same = (r) => JSON.stringify((r || []).map((x) => x.q)); const own = it.rounds.length && same(it.rounds) !== same(def.sample);
         if (own && !confirm('Garder les questions déjà présentes ? (Annuler = les remplacer par celles du thème « ' + nd.name + ' »)')) it.rounds = JSON.parse(JSON.stringify(nd.sample || [])); else if (!own) it.rounds = JSON.parse(JSON.stringify(nd.sample || []));
-        if (!it.title || it.title === def.name) it.title = nd.name; it.key = k; delete D['t' + it.id]; close(); itemEditor(it, save);
+        if (!it.title || it.title === def.name) it.title = nd.name; it.key = k; delete D['t' + it.id]; close(); itemEditor(it, save, quick);
       }));
       const OLDSEL = /^(fTheme|fSource|fLevel|nTotal|pctEasy|pctMid|pctHard|nEasy|nMid|nHard)$/, usedSel = schema.length && ['fTheme', 'fSource', 'fLevel', 'nTotal', 'nEasy', 'nMid', 'nHard'].some((k) => it.cfg && it.cfg[k] && it.cfg[k] !== '0'); /* choix par thème / niveau / nombre : ils se font maintenant dans l'onglet des questions ; on ne les montre ici que s'ils ont déjà été réglés */
       const cf = (def.cfgf || []).filter((f) => f.k !== 'adult' && f.k !== 'mineurs' && !(schema.length && !usedSel && OLDSEL.test(f.k))); /* réglés dans la colonne d'actions */ if (!cf.some((f) => f.k === 'introSecs')) cf.push({ k: 'introSecs', l: '📖 Explication affichée avant le jeu (secondes) — vide = réglage général, 0 = aucune', t: 'num', ph: 'général', adv: true }); if (it.kind === 'game' && def.schema && !cf.some((f) => f.k === 'practice')) cf.push({ k: 'practice', l: '🧪 Manches d\'exemple qui ne comptent pas (0 à 3) — vide = réglage général', t: 'num', ph: 'général', adv: true });
@@ -296,19 +297,33 @@
       }
       if (has18(def)) { it.cfg = it.cfg || {}; if (innerWidth > 700) bar.append(box18(def, it.cfg)); else { const l18 = () => 'Moins de 18 ans : ' + (it.cfg.adult ? 'interdits' : 'autorisés'), b18 = btn(l18(), () => modal('Moins de 18 ans', (bx, cl) => { bx.append(box18(def, it.cfg), row(btn('OK', () => { cl(); b18.textContent = l18(); }))); }), 'ghost'); bar.append(b18); } }
       if ((EVD().program || []).some((x) => x.id === it.id)) bar.append(btn('Remplacer par un autre jeu', () => { if (window._H.replaceItem(it.id, it.title)) { saved = true; close(); } }, 'ghost'), btn('Supprimer du programme', async () => { if (await window._H.removeItem(it.id, it.title)) { saved = true; close(); } }, 'ghost'));
-      bar.append(btn('✔ Enregistrer', async () => { await save(); saved = true; close(); A.toast('Enregistré dans le programme'); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.'));
+      if (quick) {
+        const go = btn('Lancer maintenant', async () => { const c = SNAP().curInfo; if ((it.cfg || {}).src === 'pc' && !it.rounds.some((x) => x.file)) return A.toast('Choisis d\'abord tes musiques dans un dossier'); if (c && !confirm('Arrêter « ' + c.title + ' » et lancer « ' + it.title + ' » maintenant ?')) return; go.disabled = true; const x = await H('launchAdhoc', { kind: it.kind, key: it.key, item: { title: it.title, cfg: it.cfg, rounds: it.rounds } }).catch(() => null); go.disabled = false; if (!x || x.err) return; saved = true; quick.done(it); close(); if (it.kind === 'game' && it.key === 'actionverite') await H('g', { a: 'start' }); }, 'ok');
+        const pg = btn('Ajouter au programme', () => placeIn(it, () => { saved = true; quick.done(it); close(); })); pg.classList.add('edprog'); bar.append(go, pg); if (quick.extra) bar.append(quick.extra(close)); bar.append(el('span', 'muted small', 'Lancer : tout de suite. Programme : tu choisis quand.')); box0.classList.add('edquick'); if (!schema.length) box0.classList.add('edshort');
+      } else bar.append(btn('✔ Enregistrer', async () => { await save(); saved = true; close(); A.toast('Enregistré dans le programme'); }, 'ok'), el('span', 'muted small', 'Sauvegarde dans le programme de la soirée.'));
       if (PS.children.length) addTab('s', 'Réglages'); if (schema.length) tabs.append(sumB); if (schema.length) box.append(PQ, PB); box.append(PS); box0.append(tabs); show(TB.q ? 'q' : 's'); if (Object.keys(TB).length < 2) tabs.hidden = true; sumUp();
       { const mo = btn('Toutes les actions', () => { const o = bar.classList.toggle('open'); mo.textContent = o ? 'Réduire' : 'Toutes les actions'; mo.setAttribute('aria-expanded', String(o)); }, 'ghost'); mo.classList.add('edmore'); mo.setAttribute('aria-expanded', 'false'); bar.append(mo); if (addQ) bar.firstChild.classList.add('edadd'); }
       wrap.append(box, bar); box0.appendChild(wrap);
     });
     /* fermer avec ✕ ou à côté enregistre aussi : on ne perd jamais ce qui a été écrit */
-    const rm = M.remove.bind(M); M.remove = () => { rm(); if (!saved && JSON.stringify(it) !== before) { saved = true; save(); A.toast('Modifications enregistrées'); } };
+    const rm = M.remove.bind(M); M.remove = () => { rm(); if (quick) { if (!saved && JSON.stringify(it) !== before) { quick.keep(it); A.toast('Tes réglages sont gardés : rouvre ce jeu pour continuer'); } return; } if (!saved && JSON.stringify(it) !== before) { saved = true; save(); A.toast('Modifications enregistrées'); } };
   }
 
   /* ---------- Programme ---------- */
   const mkProg = (kind, key) => { const mk = (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key); return { id: Math.random().toString(36).slice(2, 6), kind, key, title: mk.name, cfg: JSON.parse(JSON.stringify(mk.cfg || {})), rounds: JSON.parse(JSON.stringify(mk.sample || [])), on: true, auto: true, done: false }; };
   /* recharge le programme du serveur (jeux déjà faits compris) avant de le modifier */
   const freshProg = async () => { try { const e = await A.api('/api/event?e=' + CODE()); if (e && e.program) EVD().program = e.program; } catch (e) { /* on garde la copie locale */ } return EVD().program; };
+  /* programmer un jeu réglé : juste après, à la fin ou à la place de son choix */
+  async function placeIn(it, done) {
+    if (notHost()) return; const p = await freshProg(), ci = p.findIndex((x) => isCur(x.id)), fu = p.findIndex((x) => x.on !== false && !x.done), nx = ci >= 0 ? ci + 1 : fu < 0 ? p.length : fu, cur = SNAP().curInfo;
+    const put = async (pos, msg) => { const q = await freshProg(), n = Object.assign(JSON.parse(JSON.stringify(it)), { id: Math.random().toString(36).slice(2, 6), done: false }); q.splice(typeof pos === 'function' ? pos(q) : pos, 0, n); await saveProg(); done(); window._H.paint(true); A.toast('« ' + n.title + ' » ' + msg); };
+    if (!p.slice(nx).some((x) => !x.done)) return put((q) => q.length, 'ajouté au programme');
+    modal('Quand le jouer ?', (box, close) => {
+      const g = el('div', 'gmenu'); g.append(btn(cur ? 'Juste après « ' + cur.title + ' »' : 'En premier', () => { close(); put(nx, 'est le prochain jeu'); }), btn('À la fin du programme', () => { close(); put((q) => q.length, 'ajouté à la fin du programme'); }));
+      const s = el('select'); s.append(Object.assign(el('option', null, 'Après un autre jeu…'), { value: '' })); p.forEach((x, i) => { if (!x.done && i >= nx) s.append(Object.assign(el('option', null, 'Après ' + (i + 1) + '. ' + x.title), { value: x.id })); }); s.setAttribute('aria-label', 'Après un autre jeu'); s.onchange = () => { const id = s.value; if (!id) return; const t = p.find((x) => x.id === id).title; close(); put((q) => { const k = q.findIndex((x) => x.id === id); return k < 0 ? q.length : k + 1; }, 'ajouté après « ' + t + ' »'); };
+      g.append(s, btn('Annuler', close, 'ghost')); box.append(g);
+    });
+  }
   /* ajoute un jeu au programme puis ouvre tout de suite son éditeur */
   const addGame = () => { if (window._H.ME.role !== 'host') return A.toast('Seul l\'animateur peut modifier le programme'); pickGame(async (kind, key) => { const p = await freshProg(), it = mkProg(kind, key); p.push(it); await saveProg(); A.toast('« ' + it.title + ' » ajouté à la fin du programme'); itemEditor(it, saveProg); }); };
   const editItem = async (id) => { if (window._H.ME.role !== 'host') return A.toast('Seul l\'animateur peut modifier le programme'); const it = (await freshProg()).find((x) => x.id === id); if (it) itemEditor(it, saveProg); };
@@ -505,22 +520,16 @@
   }
 
   /* ---------- ⚡ Lancement rapide configurable (boutons « Animations rapides » et « Jeu libre ») ---------- */
+  const DRAFT = {};
   function quickLaunch(kind, key) {
-    const def = (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key); if (!def) return;
-    const prepD = ((EVD() || {}).prep || {})[key]; let saved = {}; try { saved = JSON.parse(A.store.get('ql_' + key) || '{}') || {}; } catch (e) { saved = {}; }
-    if (prepD) { saved = Object.assign({}, prepD.cfg); Object.keys(prepD.bank || {}).forEach((k) => { saved['_bank_' + k] = prepD.bank[k].map((x) => ({ t: x.t, on: x.on })); }); }
-    const cfg = Object.assign(JSON.parse(JSON.stringify(def.cfg || {})), saved);
-    const bankOf = () => { const b = {}; Object.keys(cfg).forEach((k) => { if (/^_bank_/.test(k) && Array.isArray(cfg[k])) b[k.slice(6)] = cfg[k]; }); return b; };
-    let own = null; modal((def.emoji || '') + ' ' + def.name, (box, close) => {
-      if (def.how || def.desc) box.appendChild(el('p', 'small muted', def.how || def.desc));
-      if (kind === 'game' && C.QUIZ.includes(key)) box.appendChild(quizTheme(key, (k) => { close(); quickLaunch('game', k); }));
-      { const more = el('details'), RA = /^(fTheme|fSource|ptsEasy|ptsMid|ptsHard|nTotal|pct\w+|nEasy|nMid|nHard|order|series|breakSecs|times|timeForce)$/; more.appendChild(el('summary', null, 'Plus d\'options')); const fb = el('div'), draw = () => { fb.textContent = ''; const op = more.open; while (more.children.length > 1) more.lastChild.remove(); (def.cfgf || []).forEach((f) => { if (f.k === 'adult' || f.k === 'mineurs' || (f.when && !f.when(cfg))) return; try { (kind === 'game' && RA.test(f.k) ? more : fb).appendChild(window._H.fieldNode(f, cfg, draw, true)); } catch (e) { /* champ non géré */ } }); more.open = op; }; draw(); if (kind === 'game' && window.MUSPC && MUSPC.music(key)) { const mb = btn(own ? own.length + ' morceaux de mon PC choisis (changer)' : 'Choisir mes musiques dans un dossier', () => MUSPC.pickTracks(key, (rs) => { own = rs; cfg.src = 'pc'; draw(); mb.textContent = rs.length + ' morceaux de mon PC choisis (changer)'; }), 'block'); box.appendChild(mb); } box.appendChild(fb); if (more.children.length > 1) box.appendChild(more); }
-      box.appendChild(el('div', 'small muted', '« 🚀 Lancer » diffuse tout de suite ; « 💾 Enregistrer » prépare sans lancer (tes listes et cases cochées sont gardées dans la soirée). Pour des questions ou contenus sur mesure, ajoute le jeu dans le Programme.'));
-      if (kind === 'game' && (C.SCHEMAS[def.schema] || []).length) box.appendChild(btn('Mettre mes propres questions', async () => { if (window._H.ME.role !== 'host') return A.toast('Seul l\'animateur peut modifier le programme'); close(); const p = await freshProg(), it = mkProg(kind, key); it.cfg = Object.assign(it.cfg, cfg); if (own) it.rounds = own; p.push(it); await saveProg(); itemEditor(it, saveProg); }, 'ghost'));
-      const go = btn('🚀 Lancer maintenant', async () => { if (cfg.src === 'pc' && !own && window.MUSPC) return A.toast('Choisis d\'abord tes musiques dans un dossier'); go.disabled = true; try { A.store.set('ql_' + key, JSON.stringify(cfg)); } catch (e) { /* */ } close(); const r = await H('launchAdhoc', { kind, key, cfg, rounds: own || undefined }); if (r && r.err) return A.toast(r.err); if (kind === 'game' && key === 'actionverite') await H('g', { a: 'start' }); });
-      const sv = btn(prepD ? '💾 Mettre à jour la préparation' : '💾 Enregistrer pour plus tard (sans lancer)', async () => { sv.disabled = true; const r = await H('prepSave', { kind, key, cfg, bank: bankOf() }); sv.disabled = false; if (r && r.err) return A.toast(r.err); const E = EVD(); if (E) { E.prep = E.prep || {}; E.prep[key] = { kind, cfg: JSON.parse(JSON.stringify(cfg)), bank: bankOf() }; Object.keys(E.prep[key].cfg).forEach((k) => { if (/^_bank_/.test(k)) delete E.prep[key].cfg[k]; }); } A.toast('Préparé ✔ : retrouve-le ici le soir J'); close(); }, 'ok');
-      { const ft = el('div', 'qlft'); if (has18(def)) ft.appendChild(box18(def, cfg)); ft.appendChild(row(go, sv, btn('Annuler', close, 'ghost'))); box.appendChild(ft); box.classList.add('qlbox'); }
-      if (prepD) box.appendChild(row(el('span', 'small muted', '✔ Préparé pour cette soirée.'), btn('Effacer la préparation', async () => { await H('prepClear', { key }); const E = EVD(); if (E && E.prep) delete E.prep[key]; A.toast('Préparation effacée'); close(); }, 'ghost sm')));
+    const def = (kind === 'anim' ? C.ANIMS : C.GAMES).find((x) => x.key === key); if (!def) return; const dk = CODE() + '/' + kind + '/' + key, prepD = ((EVD() || {}).prep || {})[key]; let it = DRAFT[dk];
+    if (!it) { it = mkProg(kind, key); let sv = {}; try { sv = JSON.parse(A.store.get('ql_' + key) || '{}') || {}; } catch (e) { sv = {}; }
+      if (prepD) { sv = Object.assign({}, prepD.cfg); Object.keys(prepD.bank || {}).forEach((k) => { sv['_bank_' + k] = prepD.bank[k].map((x) => ({ t: x.t, on: x.on })); }); }
+      if (sv.src === 'pc') delete sv.src; Object.assign(it.cfg, sv); }
+    itemEditor(it, null, {
+      done: (x) => { delete DRAFT[dk]; delete DRAFT[CODE() + '/' + x.kind + '/' + x.key]; const c = Object.assign({}, x.cfg); delete c.draw; try { A.store.set('ql_' + x.key, JSON.stringify(c)); } catch (e) { /* */ } },
+      keep: (x) => { DRAFT[CODE() + '/' + x.kind + '/' + x.key] = x; },
+      extra: prepD ? (close) => btn('Effacer la préparation enregistrée', async () => { await H('prepClear', { key }); const E = EVD(); if (E && E.prep) delete E.prep[key]; delete DRAFT[dk]; try { A.store.set('ql_' + key, '{}'); } catch (e) { /* */ } A.toast('Préparation effacée'); close(); }, 'ghost sm') : null
     });
   }
   window._H.importCentre = importCentre; window._H.bankManage = bankManage; window._H.libPick = libPick; window._H.aiPick = aiPick; window._H.commPick = commPick;
