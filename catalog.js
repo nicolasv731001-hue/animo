@@ -760,6 +760,10 @@
     if (!has('times')) a.cfgf.push({ k: 'times', l: '⏱ Temps manche par manche (s), ex : 90, 60, 45 — la dernière valeur se répète. Vide = pas de limite (tu arrêtes toi-même)', t: 'text', d: '' }); });
 
 
+  /* sur tous les jeux et toutes les animations : interdit aux moins de 18 ans, avec d'autres jeux pour eux en même temps */
+  G.concat(ANIMS).forEach((x) => { if (['break', 'slot'].includes(x.key)) return; x.cfgf = (x.cfgf || []).concat([
+    { k: 'adult', l: 'Interdit aux moins de 18 ans', t: 'bool', re: 1, help: 'Les mineurs ne reçoivent rien de ce jeu sur leur téléphone et ne peuvent pas y participer. Attention : ils voient quand même l\'écran de la salle.' },
+    { k: 'mineurs', l: 'Pendant ce temps, les moins de 18 ans font', t: 'sel', o: ['Des duels entre eux', 'Des petits jeux ensemble (vrai ou faux, emojis, calcul…)', 'Rien, ils attendent'], v: ['duels', 'jeux', 'rien'], when: (o) => !!o.adult }]); });
   /* les jeux montrés d'abord ; tous les autres sont dans « Tous les jeux » */
   const TOP = ['quiz', 'vraifaux', 'blindtest', 'corde', 'chevaux', 'loto', 'raffle', 'wheel', 'karaoke', 'mime', 'dessine', 'petitbac', 'tupreferes', 'quidenous', 'emojis', 'top5', 'chaises', 'actionverite', 'duel', 'break', 'finale'];
   /* thèmes d'un même quiz */

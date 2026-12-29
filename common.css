@@ -773,3 +773,4 @@ button.bxi{cursor:pointer}.bxi.open{background:var(--p);color:var(--i);opacity:.
 .pl2{flex-wrap:wrap}.pl2 .n{flex:1 1 8em;min-width:7em;font-weight:700;overflow-wrap:anywhere;white-space:normal}.agt{font-size:.82em;font-weight:700;opacity:.75}.agt.min{background:#c62828!important;color:#fff!important;opacity:1;border-radius:99em;padding:.15em .7em}
 .bxm{display:flex;flex-direction:column;gap:1em;min-width:0}.bkr i{white-space:nowrap}.screen .bxm{font-size:1.2em}.screen .bxm .bko{width:100%}.phone .btn.dq{flex:1 1 45%;font-size:.86em;min-height:44px}
 .phone .btn.ghost.dq{background:color-mix(in srgb,var(--g) 65%,transparent)}
+.a18{display:inline-block;background:#c62828;color:#fff;font-size:.62em;font-weight:800;border-radius:99em;padding:.2em .6em;margin-left:.5em;vertical-align:middle}.a18l{font-weight:600}

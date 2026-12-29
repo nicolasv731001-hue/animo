@@ -24,14 +24,17 @@ function same(a, b) {
   return false;
 }
 
-const allPlayers = (ev) => Object.values(ev.players).filter((p) => !p.kicked);
+/* public du jeu en cours de calcul (voir mineurs.js) : '' = tout le monde, 'adult' = 18 ans et plus, 'minor' = moins de 18 ans */
+const ctx = { aud: '' };
+const young = (p) => !p.bot && !p.walkin && (!!p.minor || p.ageU !== false);
+const allPlayers = (ev) => Object.values(ev.players).filter((p) => !p.kicked && (!ctx.aud || (ctx.aud === 'adult' ? !young(p) : !!p.minor)));
 const isOnline = (p) => p.conn > 0 || now() - (p.seen || 0) < 25000;
 const online = (ev) => allPlayers(ev).filter(isOnline);
 const pname = (ev, id) => (ev.players[id] ? ev.players[id].name : '?');
 const pav = (ev, id) => (ev.players[id] ? ev.players[id].av : '');
 const teamCount = (ev) => (ev.settings && ev.settings.teams) || 0;
 
-function fx(ev, name) { ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name }; }
+function fx(ev, name) { if (ctx.aud === 'minor') return; /* pas de son sur l'écran pour les petits jeux à côté */ ev.live.fx = { seq: ((ev.live.fx && ev.live.fx.seq) || 0) + 1, name }; }
 function setPhase(st, p) { st.phase = p; st.phaseAt = now(); }
 
 function award(ev, st, pid, pts, why) {
@@ -301,4 +304,4 @@ function makeFree(h) {
 
 /* Manches « cochées » : celles marquées off:true sont ignorées (tout décoché = aucune question de la liste : banque ou exemples du jeu). */
 const activeRounds = (rs) => (Array.isArray(rs) ? rs : []).filter((r) => !(r && r.off));
-module.exports = { activeRounds, mancheInit, roundTime, previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };
+module.exports = { ctx, young, activeRounds, mancheInit, roundTime, previewRounds, C, now, rnd, shuffle, pick, clamp, norm, same, lev, allPlayers, online, isOnline, pname, pav, teamCount, fx, setPhase, award, awardTeam, awardAuto, teamTotals, ranking, lbBlocks, optionItems, makeRounds, makeFree, LET };

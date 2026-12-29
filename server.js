@@ -36,7 +36,8 @@ const DB_FILE = path.join(DATA_DIR, 'data.json');
 
 // ---------- Moteurs ----------
 const LOTO = require('./loto'), WAL = require('./wallet');
-const ENG = Object.assign({}, E1, E2.R, CAS.R, SOC.R, LOTO.R, { duel: D.engine }, SP.R);
+const MIN = require('./mineurs');
+const ENG = MIN.wrap(Object.assign({}, E1, E2.R, CAS.R, SOC.R, LOTO.R, { duel: D.engine }, SP.R));
 const GAME = Object.fromEntries(C.GAMES.map((g) => [g.key, g]));
 const ANIM = Object.fromEntries(C.ANIMS.map((a) => [a.key, a]));
 
@@ -221,6 +222,7 @@ function startCur(ev, item) {
   endCur(ev, false);
   const def = item.kind === 'anim' ? ANIM[item.key] : GAME[item.key]; if (!def) return false;
   if (ev.settings.kids && /^(actionverite|casino-.*)$/.test(item.key)) { if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
+  if (ev.settings.kids && item.cfg && item.cfg.adult) { ev.lastErr = 'Mode enfants activé : ce jeu est interdit aux moins de 18 ans'; if (item.id && item.id !== 'adhoc') { item.done = true; item.skipped = 'kids'; } return false; }
   const mode = item.kind === 'anim' ? 'anim:' + item.key : BUZZ.modeOf(def, Object.assign({}, def.cfg, item.cfg)), eng = ENG[mode]; if (!eng) return false;
   ev.lastErr = ''; const rr = item.kind === 'anim' ? item.rounds : roundsFor(ev, item, def); if (rr === null) return false;
   if (item.skipped) delete item.skipped;
@@ -229,7 +231,7 @@ function startCur(ev, item) {
   if (ev.status === 'prep') ev.status = 'live'; ev.live.crashed = null;
   if (item.key === 'break') { try { X2.onBreak(ev); } catch (e) { /* */ } }
   try { XT.vdjAuto(ev, item, 'start'); } catch (e) { /* */ }
-  if (ev.settings.pushAuto !== false && item.id !== 'adhoc-x') PUSH.notify(allPlayers(ev).filter((p) => p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: (def.emoji || '🎮') + ' ' + (item.title || def.name) + ' commence !', url: '/play.html?e=' + ev.code, tag: 'game' }).catch(() => {});
+  if (ev.settings.pushAuto !== false && item.id !== 'adhoc-x') PUSH.notify(allPlayers(ev).filter((p) => !(st.aud === 'adult' && L.young(p)) && p.push && p.push.length && !L.isOnline(p)), { title: ev.name, body: (def.emoji || '🎮') + ' ' + (item.title || def.name) + ' commence !', url: '/play.html?e=' + ev.code, tag: 'game' }).catch(() => {});
   dirty(ev); return true;
 }
 /* pendant la présentation : passer du buzzer aux réponses sur téléphone, et inversement */
@@ -259,7 +261,7 @@ function endCur(ev, done) {
   try { BUZZ.musEnd(ev, c.st); XT.vdjAuto(ev, it, 'end'); } catch (e) { /* */ }
   try { XT.onEnd(ev, c); const h = (ev.hist || [])[(ev.hist || []).length - 1]; if (h) X2.onEnd(ev, c, h); } catch (e) { /* */ }
   Object.keys(ev.duels).forEach((k) => { if (ev.duels[k].main) delete ev.duels[k]; });
-  ev.live.cur = null; ev.live.lobby = 'ranking'; dirty(ev); saveLater();
+  ev.live.cur = null; MIN.clear(ev); ev.live.lobby = 'ranking'; dirty(ev); saveLater();
 }
 function nextItem(ev) { const c = ev.live.cur; const i = c ? ev.program.findIndex((x) => x.id === c.itemId) : -1; return ev.program.slice(i + 1).find((x) => x.on && !x.done) || ev.program.find((x) => x.on && !x.done && (!c || x.id !== c.itemId)); }
 const dirty = (ev) => { ev._dirty = true; };
@@ -281,7 +283,8 @@ function lobbyBlocks(ev, role, pid) {
   }
   return [];
 }
-function curLive(ev, cur) {
+function curLive(ev, cur) { const old = L.ctx.aud; L.ctx.aud = cur.st.aud || ''; try { return curLive0(ev, cur); } finally { L.ctx.aud = old; } }
+function curLive0(ev, cur) {
   const st = cur.st, rd = st.rd || (st.rs && st.r >= 0 ? st.rs[st.r] : null) || null, out = { r: st.r != null ? st.r + 1 : 0, n: st.rs ? st.rs.length : 0, answer: '', correct: null, phase: st.phase };
   try {
     if (rd) {
@@ -318,7 +321,8 @@ function snapFor(ev, cl) {
   if (cur) {
     const eng = ENG[cur.mode]; s.curInfo = { since: cur.startedAt, itemId: cur.itemId, key: cur.key, title: cur.title, emoji: cur.emoji, mode: cur.mode, phase: cur.st.phase };
     const inv = needInv(ev, cur) && role === 'player' && cur.optin[pid] !== true;
-    if (inv) s.view = cur.optin[pid] === false ? [{ t: 'big', text: '👀' }, { t: 'title', text: 'Tu regardes ce jeu' }, { t: 'note', text: 'Tu pourras rejoindre le prochain !' }, { t: 'btns', send: 'optin', items: [{ id: 'y', label: '✋ Finalement je joue', d: { ok: true } }] }] : [{ t: 'big', text: cur.emoji }, { t: 'title', text: cur.title }, { t: 'text', text: (GAME[cur.key] || ANIM[cur.key] || {}).desc || '' }, { t: 'btns', title: 'Tu participes ?', send: 'optin', items: [{ id: 'y', label: '✅ Oui, je joue !', d: { ok: true } }, { id: 'n', label: 'Non merci', cls: 'ghost', d: { ok: false } }] }];
+    if (role === 'player' && MIN.barred(ev, ev.players[pid])) { s.curInfo = { since: cur.startedAt, itemId: 'alt', key: 'alt', title: 'Espace des moins de 18 ans', emoji: '🎮', mode: 'alt', phase: 'play' }; s.view = MIN.view(ev, ev.players[pid], ENG); }
+    else if (inv) s.view = cur.optin[pid] === false ? [{ t: 'big', text: '👀' }, { t: 'title', text: 'Tu regardes ce jeu' }, { t: 'note', text: 'Tu pourras rejoindre le prochain !' }, { t: 'btns', send: 'optin', items: [{ id: 'y', label: '✋ Finalement je joue', d: { ok: true } }] }] : [{ t: 'big', text: cur.emoji }, { t: 'title', text: cur.title }, { t: 'text', text: (GAME[cur.key] || ANIM[cur.key] || {}).desc || '' }, { t: 'btns', title: 'Tu participes ?', send: 'optin', items: [{ id: 'y', label: '✅ Oui, je joue !', d: { ok: true } }, { id: 'n', label: 'Non merci', cls: 'ghost', d: { ok: false } }] }];
     else { try { s.view = eng.view(ev, cur.st, role === 'host' ? 'screen' : role, role === 'player' ? pid : ''); /* jamais null : null === null affichait le mot secret sur l'écran projeté */ } catch (e) { console.error('view', cur.mode, e.stack); s.view = [{ t: 'wait', text: 'Erreur d\'affichage' }]; } }
   } else if (role === 'player') s.view = lobbyBlocks(ev, role, pid);
   if (role === 'screen' || role === 'host') {
@@ -351,7 +355,7 @@ function snapFor(ev, cl) {
       controls: cur ? eng.controls(ev, cur.st) : [], live: cur ? curLive(ev, cur) : null, online: allPlayers(ev).filter(L.isOnline).length, screens: [...ev.clients].filter((c) => c.role === 'screen' && !c.pv).length, bk: { at: BK.at, err: BK.err, locked: BK.locked }, info: cur && eng.info ? eng.info(ev, cur.st) : null,
       kicked: Object.values(ev.players).filter((p) => p.kicked && !p.forgot).map((p) => ({ id: p.id, name: p.name, av: p.av })),
       players: allPlayers(ev).map((p) => ({ id: p.id, tk: p.token, name: p.name, av: p.av, team: p.team, score: p.score || 0, on: L.isOnline(p), n: p.n, rc: p.rc, sex: p.sex || '', band: p.band || '', minor: !!p.minor, ageU: !!p.ageU, jt: p.jt || 0, bot: !!p.bot })).sort((a, b) => b.score - a.score),
-      program: ev.program.map((x) => ({ id: x.id, kind: x.kind, key: x.key, emoji: (x.cfg && x.cfg.emoji) || '', title: x.title, alertMin: x.cfg && x.cfg.alertMin != null ? +x.cfg.alertMin : undefined, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
+      adult: MIN.info(ev), program: ev.program.map((x) => ({ adult: !!(x.cfg && x.cfg.adult), id: x.id, kind: x.kind, key: x.key, emoji: (x.cfg && x.cfg.emoji) || '', title: x.title, alertMin: x.cfg && x.cfg.alertMin != null ? +x.cfg.alertMin : undefined, done: x.done, on: x.on, cur: cur && cur.itemId === x.id })),
       goalsAll: X2.goalsAll(ev), x3: X3.hostData(ev), wallet: WAL.hostData(ev), x4: X4.hostData(ev), x6: X6.hostData(ev), x5: X5.hostData(ev), assist: X2.assist(ev), forecast: (() => { const f = X2.forecast(ev); if (f) f.adj = X2.adjustments(ev, mkItem).map((a) => ({ key: a.key, text: a.text })); return f; })(), sport: SP.hostData(ev), acc: AC.hostData(ev), x: Object.assign(XT.hostData(ev), { pushSubs: allPlayers(ev).filter((p) => p.push && p.push.length).length }), preds: ev.preds, chat: live.chat.slice(-30), duelsOpen: Object.values(ev.duels).filter((d) => !d.over).length, role: cl.perm
     };
     try { const st0 = cur && cur.st; let f = []; if (st0) { if (st0.pair) f = st0.pair.slice(); else if (st0.duel && st0.duel.p) f = st0.duel.p.slice(); else if (st0.drawer) f = [st0.drawer]; else if (st0.turn) f = [st0.turn]; } s.host.focus = f.filter((id) => ev.players[id]).slice(0, 3); } catch (e) { s.host.focus = []; }
@@ -383,6 +387,7 @@ setInterval(() => {
       if (cur) {
         const eng = ENG[cur.mode];
         if (eng.tick(ev, cur.st, t)) dirty(ev);
+        if (MIN.tick(ev, t, ENG)) dirty(ev);
         // mode auto
         if (live.auto) {
           if (AUTO_ACT[cur.mode] && !cur.autoActed && t - cur.startedAt > 3000) { cur.autoActed = true; eng.host(ev, cur.st, AUTO_ACT[cur.mode]); dirty(ev); }
@@ -492,7 +497,7 @@ function hostAction(ev, a, d, sess) {
     case 'adjust': { const keys = d.all ? ['pause', 'start', 'end', 'calm', 'long'] : [String(d.key)]; let n = 0; keys.forEach((k) => { const a = X2.adjustments(ev, mkItem).find((x) => x.key === k); if (a) { ev.program = a.prog; n++; } }); if (!n) return { err: 'Plus rien à ajuster' }; break; }
     case 'prepSave': { const def = d.kind === 'anim' ? ANIM[d.key] : GAME[d.key]; if (!def) return { err: 'Jeu inconnu' }; ev.prep = ev.prep || {}; const c = prepClean(def, d.cfg, d.bank); if (Object.keys(ev.prep).length >= 80 && !ev.prep[d.key]) return { err: 'Trop de préparations' }; ev.prep[d.key] = { kind: d.kind === 'anim' ? 'anim' : 'game', cfg: c.cfg, bank: c.bank, t: now() }; saveLater(); return { ok: true }; }
     case 'prepClear': { if (ev.prep) delete ev.prep[String(d.key)]; saveLater(); return { ok: true }; }
-    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); if (d.kind !== 'anim' && BUZZ.MUSIC.has(d.key) && Array.isArray(d.rounds) && d.rounds.length) { it.own = true; it.rounds = d.rounds.slice(0, 300).map((x) => ({ q: String((x && x.q) || '').slice(0, 200), t: String((x && x.t) || '').slice(0, 200), file: String((x && x.file) || '').slice(0, 400), answers: ((x && x.answers) || []).slice(0, 6).map((y) => String(y).slice(0, 120)) })); } startCur(ev, it); break; }
+    case 'launchAdhoc': { const it = mkItem(d.kind === 'anim' ? 'anim' : 'game', d.key); if (!it) return { err: 'Jeu inconnu' }; it.id = 'adhoc'; Object.assign(it.cfg, adhocCfg(d.kind === 'anim' ? ANIM[d.key] : GAME[d.key], d.cfg)); if (d.kind !== 'anim' && BUZZ.MUSIC.has(d.key) && Array.isArray(d.rounds) && d.rounds.length) { it.own = true; it.rounds = d.rounds.slice(0, 300).map((x) => ({ q: String((x && x.q) || '').slice(0, 200), t: String((x && x.t) || '').slice(0, 200), file: String((x && x.file) || '').slice(0, 400), answers: ((x && x.answers) || []).slice(0, 6).map((y) => String(y).slice(0, 120)) })); } if (startCur(ev, it) === false && ev.lastErr) return { err: ev.lastErr }; break; }
     case 'stop': endCur(ev, true); break;
     case 'settime': { if (!cur) return { err: 'Aucun jeu en cours' }; const n = Math.max(0, Math.min(3600, Math.round(+d.secs || 0))); const st = cur.st; st.cfg = st.cfg || {}; st.cfg.timeForce = n || undefined; if (n && st.phase === 'play' && st.endsAt) { st.endsAt = now() + n * 1000; st.total = n; } const it = ev.program.find((x) => x.id === cur.itemId); if (it) { it.cfg = it.cfg || {}; if (n) it.cfg.timeForce = n; else delete it.cfg.timeForce; } break; }
     case 'program.tpl': { const t = XT.fromTemplate(String(d.tpl || ''), ev.name); if (!t) return { err: 'Modèle introuvable' }; const add = sanitizeProgram(t.program); ev.program = d.replace ? add : ev.program.concat(add).slice(0, 200); break; }
@@ -566,7 +571,8 @@ function hostAction(ev, a, d, sess) {
 const EMOJIS = ['👏', '❤️', '😂', '🔥', '🎉', '😮', '👍', '🥳'];
 function playerAction(ev, p, a, d) {
   const cur = ev.live.cur; p.seen = now(); d = d || {};
-  if (cur && a !== 'react' && a !== 'say' && !a.startsWith('duel.') && a !== 'profile' && a !== 'poll.vote' && a !== 'pred.vote') (cur.actors = cur.actors || {})[p.id] = 1;
+  const alt = MIN.barred(ev, p);
+  if (cur && !alt && a !== 'react' && a !== 'say' && !a.startsWith('duel.') && a !== 'profile' && a !== 'poll.vote' && a !== 'pred.vote') (cur.actors = cur.actors || {})[p.id] = 1;
   if (X3.player(ev, p, a, d)) return;
   if (X4.player(ev, p, a, d) || X5.player(ev, p, a, d)) { dirty(ev); return; }
   { const r6 = X6.player(ev, p, a, d); if (r6) { dirty(ev); return r6 === true ? undefined : r6; } }
@@ -580,6 +586,7 @@ function playerAction(ev, p, a, d) {
   else if (a === 'profile') { if (d.av && okAv(d.av)) p.av = d.av; }
   else if (a === 'pred.vote') { const pr = ev.preds.find((x) => x.id === d.id); if (pr && pr.state === 'open' && pr.opts[+d.i] != null) pr.votes[p.id] = +d.i; }
   else if (a.startsWith('duel.')) { if (a === 'duel.act') D.cornerAct(ev, p.id, d); else D.corner(ev, p.id, a.slice(5), d); }
+  else if (alt) MIN.act(ev, p, a, d, ENG);
   else if (cur) {
     if (needInv(ev, cur) && cur.optin[p.id] !== true) return;
     ENG[cur.mode].act(ev, cur.st, p.id, a, d); if (a === 'buzz') flushSoon(ev);

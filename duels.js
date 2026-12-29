@@ -89,7 +89,7 @@ function corner(ev, pid, a, x) {
   if (a === 'invite') {
     const to = x.to, kind = C.DUEL_KINDS.find((k) => k.id === x.kind) ? x.kind : 'morpion';
     if (!ev.players[to] || to === pid || ev.players[to].kicked) return;
-    const open = Object.values(ev.duels).filter((d) => !d.over && !d.main && d.p.includes(pid)).length;
+    const open = Object.values(ev.duels).filter((d) => !d.over && !d.main && !d.alt && d.p.includes(pid)).length;
     if (open >= 2) return;
     if (Object.values(ev.invites).some((i) => i.from === pid && i.to === to)) return;
     const id = 'i' + Math.random().toString(36).slice(2, 7); ev.invites[id] = { id, from: pid, to, kind, t: now() };
@@ -106,7 +106,7 @@ function cornerBlocks(ev, pid) {
   if (inc.length) bl.push({ t: 'btns', title: 'On te défie !', send: 'duel.accept', items: inc.flatMap((i) => [{ id: i.id, label: '✅ ' + pname(ev, i.from) + ' — ' + C.DUEL_KINDS.find((k) => k.id === i.kind).name, send: 'duel.accept', ctx: { id: i.id } }, { id: i.id + 'n', label: '✖ Refuser', send: 'duel.decline', ctx: { id: i.id }, cls: 'ghost' }]) });
   const out = Object.values(ev.invites).filter((i) => i.from === pid);
   out.forEach((i) => bl.push({ t: 'note', text: '⏳ Défi envoyé à ' + pname(ev, i.to) + '…' }));
-  Object.values(ev.duels).filter((d) => !d.main && d.p.includes(pid)).forEach((d) => {
+  Object.values(ev.duels).filter((d) => !d.main && !d.alt && d.p.includes(pid)).forEach((d) => {
     bl.push({ t: 'card', title: C.DUEL_KINDS.find((k) => k.id === d.kind).emoji + ' ' + C.DUEL_KINDS.find((k) => k.id === d.kind).name }, ...blocks(ev, d, pid, 'player'));
     bl.push({ t: 'btns', send: 'duel.leave', items: [{ id: d.id, label: d.over ? 'Fermer' : 'Abandonner', cls: 'ghost', ctx: { id: d.id } }] });
   });
@@ -152,4 +152,4 @@ R._startRoundKeep = function (ev, st, rd) {
   st.duel = create(ev, rd.kind || 'pfc', s[0].id, s[1].id, true); { const T = require('./lib').roundTime(st) || 120; st.endsAt = now() + T * 1000; st.total = T; }
 };
 
-module.exports = { create, act, blocks, corner, cornerAct, cornerBlocks, cornerTick, engine: R };
+module.exports = { finish, create, act, blocks, corner, cornerAct, cornerBlocks, cornerTick, engine: R };
