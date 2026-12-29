@@ -709,10 +709,11 @@ const server = http.createServer(async (req, res) => {
       if (!ev) return json(res, 404, { err: 'Soirée introuvable' });
       if (!ev.vdjKey || String(b.key || '') !== ev.vdjKey) return json(res, 403, { err: 'Clé incorrecte ou ancienne : télécharge à nouveau le fichier depuis Animo (Connecter VirtualDJ)' });
       if (b.lib && typeof b.lib === 'object') { const x = MUS.receive(ev, b.lib); if (x.done) dirty(ev); return json(res, x.err ? 409 : 200, x); } /* la liste de morceaux, par paquets */
+      if (b.base !== undefined) { if (MUS.setBase(ev, b.base)) X4.reqFlush(ev); dirty(ev); saveLater(); return json(res, 200, { ok: true }); }
       if (b.am && typeof b.am === 'object') { MUS.automix(ev, b.am); dirty(ev); }
       const V = ev.vdj || {}, off = Date.now() - (V.bridgeAt || 0) > 8000; let ch = off || (b.ack || []).length > 0;
       if (b.title !== undefined) { const t = String(b.title || '').replace(/[<>]/g, '').slice(0, 90), a = String(b.artist || '').replace(/[<>]/g, '').slice(0, 70); const N = ev.np || (ev.np = { show: true }); if (t && (t !== N.title || a !== N.artist)) { N.title = t; N.artist = a; N.at = Date.now(); ch = true; X4.npPlayed(ev, t, a); } else if (t) N.at = Date.now(); if (t && BUZZ.onTrack(ev, t, a)) ch = true; }
-      const r = b.poll === false ? { ok: true } : XT.host(ev, 'vdj.poll', { ack: b.ack }, { role: 'host' }); if ((r.cmds || []).length) ch = true; r.lib = MUS.sig(ev); r.am = (ev.vdj && ev.vdj.am && ev.vdj.am.sig) || ''; r.ask = (ev.lib || {}).ask || 0;
+      const r = b.poll === false ? { ok: true } : XT.host(ev, 'vdj.poll', { ack: b.ack }, { role: 'host' }); if ((r.cmds || []).length) ch = true; r.lib = MUS.sig(ev); r.need = MUS.need(ev); r.am = (ev.vdj && ev.vdj.am && ev.vdj.am.sig) || ''; r.ask = (ev.lib || {}).ask || 0;
       { const c = ev.live.cur, st = c && c.st, on = !!st && st.cfg && st.cfg.src === 'vdj' && BUZZ.MUSIC.has(c.key); r.fast = on; r.deck = on ? (st.cfg.deck || '1') : 'master'; }
       if (ch || Date.now() - (ev._vdjAt || 0) > 5000) { ev._vdjAt = Date.now(); dirty(ev); saveLater(); } return json(res, 200, r);
     }

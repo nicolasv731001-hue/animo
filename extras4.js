@@ -71,12 +71,15 @@ function karPlayer(ev, p, a, d) {
 const MUS = require('./musique'), reqs = (ev) => ev.songReq || (ev.songReq = { open: true, list: [] }), ASKMAX = 3;
 /* états : open (en attente), queued (validée, envoyée au DJ), playing, played, hidden (refusée). « fresh » : l'animateur ne l'a pas encore vue. lib : morceau de la liste du DJ */
 function reqGo(ev, r, where) {
-  const p = r.lib && MUS.pathOf(ev, r.lib); if (!p) return { err: 'Ce morceau n\'est pas dans ta liste : ajoute-le à la main dans VirtualDJ' };
+  const p = r.lib && MUS.pathOf(ev, r.lib); if (p === null) { if ((ev.lib || {}).miss) return { err: 'Je ne trouve pas ton dossier de musique sur le PC de VirtualDJ : indique où il est dans Musique, « Ma bibliothèque »' }; r.state = 'queued'; r.fresh = false; r.adds = 'base'; r.where = where; r.qt = now(); return { ok: true, msg: 'Validé : il partira dans l\'Automix dès que VirtualDJ sera connecté' }; }
+  if (!p) return { err: 'Ce morceau n\'est pas dans ta liste : ajoute-le à la main dans VirtualDJ' };
   const at = where === 'next' ? 0 : MUS.place(ev, r); if (at) { r.state = 'queued'; r.fresh = false; r.adds = 'ok'; r.prog = true; r.qt = now(); return { ok: true, msg: 'Déjà dans ton Automix (' + inQ(at) + ') : je ne l\'ajoute pas deux fois' }; }
   const c = require('./extras').vdjQueue(ev, 'mus', (where === 'next' ? 'automix_add_next' : 'playlist_add') + ' "' + p + '"'); if (!c) return { err: 'Impossible d\'envoyer ce morceau' };
   c.label = 'Automix : ' + r.title; c.rid = r.id; r.state = 'queued'; r.fresh = false; r.adds = 'wait'; r.qt = now(); r.where = where; const on = now() - ((ev.vdj || {}).bridgeAt || 0) < 8000; return { ok: true, msg: on ? 'Envoyé dans l\'Automix' : 'VirtualDJ n\'est pas connecté : le morceau partira dès qu\'il le sera' };
 }
 const inQ = (n) => (n === 1 ? 'c\'est le prochain' : 'il passe dans ' + n + ' morceaux');
+/* l'emplacement du dossier vient d'être retrouvé : on envoie ce qui attendait */
+function reqFlush(ev) { reqs(ev).list.filter((x) => x.state === 'queued' && x.adds === 'base').forEach((x) => reqGo(ev, x, x.where)); }
 /* réponse de VirtualDJ */
 const reqAck = (ev, id, ok) => { const r = reqs(ev).list.find((x) => x.id === id); if (r && r.state === 'queued') r.adds = ok ? 'ok' : 'ko'; };
 function reqPlayer(ev, p, a, d) {
@@ -183,7 +186,7 @@ function host(ev, a, d) {
   if (a === 'pts.convert') return convert(ev, d);
   if (a.startsWith('kar.')) return karHost(ev, a, d);
   if (a.startsWith('req.')) return reqHost(ev, a, d);
-  if (a.startsWith('lib.')) return MUS.host(ev, a, d);
+  if (a.startsWith('lib.')) { const x = MUS.host(ev, a, d); if (x.base) reqFlush(ev); return x; }
   if (a.startsWith('booth.')) return boothHost(ev, a, d);
   if (a.startsWith('msgq.')) return msgHost(ev, a, d);
   if (a === 'tpl.lsave') { const ls = DB.layouts || (DB.layouts = []), name = clean(d.name, 40) || 'Ma mise en page'; if (!ev.layout) return { err: 'Aucune mise en page personnalisée à enregistrer : déplace ou règle d\'abord un bloc' }; const old = ls.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (old) { old.layout = JSON.parse(JSON.stringify(ev.layout)); old.t = Date.now(); } else ls.push({ id: rid(4), name, layout: JSON.parse(JSON.stringify(ev.layout)), t: Date.now() }); return { ok: true }; }
@@ -213,4 +216,4 @@ function playerView(ev, p) {
 }
 const nrm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 function npPlayed(ev, title, artist) { const R = reqs(ev), n = nrm(title), na = nrm(artist); if (!n) return; R.list.forEach((r) => { if (!['open', 'playing', 'queued'].includes(r.state)) return; if (r.lib) { if (nrm(r.tt) === n && (!na || !r.ta || nrm(r.ta) === na)) r.state = 'played'; return; } const q = nrm(r.title); if (q && (q === n || (n.length > 3 && q.includes(n)) || (q.length > 3 && n.includes(q)) || (na && q === nrm(artist + ' ' + title)) || (na && q === nrm(title + ' ' + artist)))) r.state = 'played'; }); }
-module.exports = { reqAck, reqs, npPlayed, init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };
+module.exports = { reqFlush, reqAck, reqs, npPlayed, init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };

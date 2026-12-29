@@ -64,6 +64,7 @@ async function pollCmds() {
   try {
     const r = await (KEY ? post('/api/vdjrelay', { e: EV, key: KEY, ack: acks }) : post('/api/host', { e: EV, a: 'vdj.poll', d: { ack: acks } })); acks = []; if (!!r.fast !== fast) console.log(r.fast ? '🎵 Blind test : lecture directe des platines' : '🎵 Fin du blind test'); fast = !!r.fast; dk = r.deck || 'master';
     if (r.ask && r.ask > askAt) { askAt = r.ask; if (lib) scan(); } if (lib && !sending && r.lib !== undefined && r.lib !== lib.sig) sendLib();
+    if (r.need && r.need.at + '|' + drives().join() !== seek) { seek = r.need.at + '|' + drives().join(); findBase(r.need); }
     if (KEY && !fast) { if (Date.now() - amAt > 6000) readAutomix(); if (am && r.am !== undefined && r.am !== am.sig) await post('/api/vdjrelay', { e: EV, key: KEY, poll: false, am }); }
     const n = !FILE && KEY ? await track() : null; if (n) { const k = n.artist + '|' + n.title + '|' + fast; if (k !== live) { live = k; last = n.artist + '|' + n.title; await post('/api/vdjrelay', { e: EV, key: KEY, title: n.title, artist: n.artist, poll: false }); console.log('🎵', n.artist, '-', n.title); } }
     for (const c of (r.cmds || [])) { let o; try { o = await runVdj(c.script); } catch (e) { o = { ok: false, res: 'VirtualDJ injoignable (plugin Network Control actif ?)' }; } console.log(o.ok ? '🎛' : '⚠️', c.script, '→', o.res); acks.push({ id: c.id, ok: o.ok, res: o.res }); }
@@ -93,7 +94,7 @@ async function scan() {
     const keep = [...M.values()]; M.clear(); for (let i = 0; i < keep.length; i += 200) await Promise.all(keep.slice(i, i + 200).map((x) => fsp.access(x.p).then(() => M.set(kn(x.p), x), () => 0))); /* seulement les fichiers présents ce soir */
     const files = []; for (const d of [...D, ...String(arg('music', '')).split(';').map((x) => x.trim()).filter(Boolean)]) { const n = files.length; await walk(d, files, 0); if (files.length > n) console.log('💾', d, '→', files.length - n, 'fichiers audio'); } files.forEach((p) => { if (!M.has(kn(p))) M.set(kn(p), { p, t: '', a: '', g: '' }); });
     const items = [...M.values()].filter((x) => !x.p.includes('"')).slice(0, 60000).map((x) => { const n = x.t ? null : fromName(path.posix.basename(x.p.replace(/\\/g, '/')).replace(/^\d{1,3}\s*[-.)_]\s*(?=\D)/, '')), c = (s) => s.replace(/_/g, ' ').trim(); return { p: x.p, t: x.t || c(n.title), a: x.a || (n && /\D/.test(n.artist) ? c(n.artist) : ''), g: x.g, s: srcOf(x.p) }; }).sort((a, b) => (a.p < b.p ? -1 : 1));
-    lib = { sig: require('crypto').createHash('sha1').update(items.map((x) => x.p + '|' + x.t + '|' + x.a + '|' + x.g).join('\n')).digest('hex').slice(0, 20), items }; console.log(items.length ? '🎧 ' + items.length + ' morceaux prêts pour les invités' : '⚠️ Aucun morceau trouvé. Branche ta clé USB, ou ajoute --music "E:\\Ton dossier" à la commande.');
+    lib = { sig: require('crypto').createHash('sha1').update(items.map((x) => x.p + '|' + x.t + '|' + x.a + '|' + x.g).join('\n')).digest('hex').slice(0, 20), items }; console.log(items.length ? '🎧 ' + items.length + ' morceaux lus sur ce PC (à partager ou non, dans Animo)' : 'Base VirtualDJ : aucun morceau lu. Pas grave si tu as choisi ton dossier dans Animo (Musique › Ma bibliothèque).');
   } catch (e) { console.log('Liste de morceaux illisible :', e.message); } finally { scanning = false; }
 }
 async function sendLib() {
@@ -101,6 +102,15 @@ async function sendLib() {
   try { for (let i = 0; i < n; i++) await post('/api/vdjrelay', { e: EV, key: KEY, lib: { sig: L.sig, i, n, items: L.items.slice(i * N, i * N + N) } }); console.log('✔ Liste envoyée à Animo (' + L.items.length + ' morceaux)'); } catch (e) { console.log('Envoi de la liste interrompu, nouvel essai :', e.message); await new Promise((r) => setTimeout(r, 5000)); } finally { sending = false; }
 }
 if (KEY && !process.argv.includes('--no-lib')) { scan(); setInterval(() => { if (lib && drives().join() !== drv) { console.log('💾 Clé ou disque branché / débranché : je relis la liste.'); scan(); } }, 15000); }
+
+/* ----- où est le dossier que l'animateur a choisi dans Animo ? on cherche ses fichiers témoins sur les disques ----- */
+let seek = '';
+async function findBase(q) {
+  const has = async (b) => { for (const r of q.rel) { try { await fsp.access(path.join(b, r)); } catch (e) { return false; } } return true; }, D = [...drives(), ...(WIN ? ['C:\\'] : []), ...String(arg('music', '')).split(';').filter(Boolean)], rt = (q.root || '').replace(/[\\/:]/g, ''), H = ['Music', 'Musique', 'Documents', 'Desktop', 'Bureau', 'Downloads', 'OneDrive', ''].map((x) => path.join(home, x)), C = [...D, ...(rt ? [...D, ...H].map((d) => path.join(d, rt)) : []), ...H]; let ok = '';
+  for (const c of C) if (await has(c)) { ok = c; break; }
+  if (!ok && rt) { let L = [...D, home], n = 0; for (let lv = 0; lv < 5 && !ok && L.length; lv++) { const N = []; for (const d of L) { if (ok || n > 40000) break; let E; try { E = await fsp.readdir(d, { withFileTypes: true }); } catch (e) { continue; } for (const e of E) { if (!e.isDirectory() || SKIP.test(e.name)) continue; n++; const p = path.join(d, e.name); if (e.name === rt && await has(p)) { ok = p; break; } N.push(p); } } L = N; } }
+  console.log(ok ? '📁 Ta bibliothèque Animo est ici : ' + ok : '⚠️ Je ne trouve pas le dossier « ' + (q.root || '?') + ' » sur ce PC. Branche la clé, ou écris son chemin dans Animo (Musique).'); try { await post('/api/vdjrelay', { e: EV, key: KEY, base: ok }); } catch (e) { seek = ''; }
+}
 
 /* ----- ce qui est déjà dans l'Automix : les morceaux à venir, lus un par un dans VirtualDJ ----- */
 let am = null, amAt = 0, amBusy = false, amKey = '', amFull = 0;

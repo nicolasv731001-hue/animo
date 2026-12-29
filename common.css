@@ -851,3 +851,4 @@ button.bxi{cursor:pointer}.bxi.open{background:var(--p);color:var(--i);opacity:.
 #npill{bottom:calc(132px + env(safe-area-inset-bottom))!important}
 .inprog{font-weight:700;background:var(--p2);border-radius:var(--rb);padding:.5em .8em;margin:.3em 0}.lbi em{display:inline-block;font-style:normal;font-weight:700;font-size:.85em;margin-top:.25em;padding:.1em .6em;border-radius:1em;border:2px solid currentColor}
 .mus{display:block}.mus>*{margin:0 0 .55em}.mus h4{break-after:avoid}
+.musb{display:block;padding:.6em .8em;border-radius:var(--rb);background:var(--p2);break-inside:avoid}.musb>b{display:block}.musb>span{display:block;overflow-wrap:anywhere;margin:.1em 0 .4em}.musb .btn.ghost{background:var(--p);color:var(--i)}
