@@ -94,6 +94,7 @@
   }
 
   (window._cards = window._cards || []).push(copyCard, libCard);
+  window._H.PC = { P, choose, reauth, reauthCat, libCard, CATS };
   const pauseTelCard = () => { const box = el('div'); box.appendChild(el('div', 'small muted', 'Scanne le QR code avec ton téléphone : une page affiche le décompte de chaque pause en grand (vert, orange à 1 minute, rouge à la fin), garde l\'écran allumé et prévient par bips, voix et vibrations à 1 min, 30 s, 15 s, 5 s et à la fin. Tu peux même activer une notification pour être prévenu téléphone verrouillé. Une seule fois pour toute la soirée.')); box.appendChild(row(btn('📱 Afficher le QR code', () => window._pauseQR(), 'ok'))); return sect('📱 Alertes de pause sur mon téléphone', box); };
   (window._cards = window._cards || []).push(pauseTelCard);
   /* le filtre de catégorie (host10) classe ces cartes dans « Outils & sécurité » : on garde les titres reconnus */
@@ -282,7 +283,7 @@
       c.append(el('div', 'small', ({ ok: '✅', pending: '⏳', no: '🚫' }[x.state] || '') + ' ' + (SR[x.s] || '') + ' — ' + (x.av || '') + ' ' + x.name + (x.text ? ' : ' + x.text : '')));
       if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.style.cssText = 'max-height:6em;max-width:100%;border-radius:.4em;background:#fff'; c.appendChild(im); }
       if (x.later) c.appendChild(el('div', 'small muted', 'Gardé pour après : visible ici et dans les diaporamas.'));
-      const b = []; if (x.s !== 'lib') { const ob = { s: x.s, id: x.id, secs: +(A.store.get('insecs') || 15) }; b.push(btn('Afficher en direct', () => H('in.live', ob).then((r) => r && r.msg && A.toast(r.msg)), 'ok sm')); if (x.state !== 'ok') b.push(btn('Garder pour après', () => H('in.keep', ob), 'ghost sm')); if (x.state === 'ok') b.push(btn(x.show ? 'Retirer des diaporamas' : 'Remettre dans les diaporamas', () => H('env.show', { s: x.s, id: x.id, v: !x.show }), 'ghost sm')); b.push(btn('Supprimer définitivement', () => { if (confirm('Supprimer définitivement cet envoi de ' + x.name + ' ? Il ne pourra pas être récupéré.')) H('in.del', ob); }, 'danger sm')); }
+      const b = []; if (x.s !== 'lib') { const ob = { s: x.s, id: x.id, secs: +(A.store.get('insecs') || 15) }; b.push(btn('Afficher en direct', () => H('in.live', ob).then((r) => r && r.msg && A.toast(r.msg)), 'ok sm')); if (x.state !== 'ok') b.push(btn('Garder pour après', () => H('in.keep', ob), 'ghost sm')); if (x.state === 'ok') b.push(btn(x.show ? 'Retirer des diaporamas' : 'Remettre dans les diaporamas', () => H('env.show', { s: x.s, id: x.id, v: !x.show }), 'ghost sm')); b.push(btn('Supprimer définitivement', () => { if (confirm('Supprimer définitivement cet envoi de ' + x.name + ' ? Il ne pourra pas être récupéré.')) H('in.del', ob).then(() => window._H.pcDel && window._H.pcDel([x.img])); }, 'danger sm')); }
       c.appendChild(row(...b)); box.appendChild(c); });
     return sect('📥 Envois des invités', box);
   }

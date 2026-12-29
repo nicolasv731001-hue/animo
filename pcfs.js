@@ -15,6 +15,7 @@
     async sub(dir, path) { let d = dir; for (const p of path.split('/').filter(Boolean)) d = await d.getDirectoryHandle(p, { create: true }); return d; },
     async write(dir, path, blob) { const parts = path.split('/'), fn = parts.pop(), d = await this.sub(dir, parts.join('/')); const f = await d.getFileHandle(fn, { create: true }), w = await f.createWritable(); await w.write(blob); await w.close(); },
     async exists(dir, path) { try { const parts = path.split('/'), fn = parts.pop(); let d = dir; for (const p of parts) d = await d.getDirectoryHandle(p); await d.getFileHandle(fn); return true; } catch (e) { return false; } },
+    async remove(dir, path) { const parts = path.split('/'), fn = parts.pop(); let d = dir; for (const p of parts) d = await d.getDirectoryHandle(p); await d.removeEntry(fn); },
     kind(n) { const x = n.toLowerCase().split('.').pop(); return /^(jpg|jpeg|png|webp|gif|bmp|avif)$/.test(x) ? 'image' : /^(mp3|ogg|wav|m4a|aac|flac|opus)$/.test(x) ? 'audio' : /^(mp4|webm|mov|m4v|mkv)$/.test(x) ? 'video' : ''; }
   };
 })();

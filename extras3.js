@@ -31,6 +31,7 @@ function envItems(ev) {
   return out.sort((a, b) => (a.t || 0) - (b.t || 0));
 }
 const envShown = (ev, src) => envItems(ev).filter((i) => i.state === 'ok' && i.show && (!src || src === 'all' || i.s === src));
+const slideItems = (ev, sl) => { const V = (g) => ({ name: g.name, av: g.av, text: g.s === 'gal' ? '' : g.text, img: g.img || '', kind: SRCS[g.s] }); if (sl.src !== 'sel') return envShown(ev, sl.src || 'gb').slice(-80).map(V); const all = envItems(ev); return (sl.list || []).map((x) => { if (x.m) return { name: x.name || '', av: '', text: '', img: x.m, kind: '📸 Photos' }; const i = all.find((y) => y.s === x.s && y.id === x.id); return i ? V(i) : null; }).filter(Boolean); };
 const gbShown = (ev) => gbOk(ev).filter((x) => x.show !== false && !x.later);
 /* ---------- Équipes : nom + cri ---------- */
 const teamName = (ev, i) => ((ev.teamCustom || {})[i] && ev.teamCustom[i].n) || (C.TEAMS[i] && C.TEAMS[i].n) || ('Équipe ' + (i + 1));
@@ -108,9 +109,14 @@ function host(ev, a, d) {
   if (a === 'env.libadd') { const id = String(d.media || '').replace(/[^a-z0-9]/gi, ''); if (!id) return { err: 'Image introuvable' }; const L = ev.slideLib || (ev.slideLib = []); if (L.length >= 300) return { err: '300 images maximum dans le dossier' }; if (!L.some((z) => z.id === id)) L.push({ id, text: String(d.text || '').slice(0, 120), t: now() }); return { ok: true }; }
   if (a === 'env.libdel') { ev.slideLib = (ev.slideLib || []).filter((z) => z.id !== d.id); return { ok: true }; }
   if (a === 'env.slideReset') { ev.slideSeen = {}; return { ok: true }; }
+  if (a === 'gb.slide' && Array.isArray(d.list)) { /* photos cochées par l'animateur : { s, id } = envoi de la soirée, { m, name } = image du PC déposée sur le serveur */
+    const all = envItems(ev), list = d.list.slice(0, 300).map((x) => { if (x && x.m) return { m: String(x.m).replace(/[^a-z0-9]/gi, ''), name: clean(x.name, 40) }; const it = x && all.find((i) => i.s === x.s && i.id === x.id); return it ? { s: it.s, id: it.id } : null; }).filter((x) => x && (x.id || x.m)); if (!list.length) return { err: 'Coche au moins une photo' };
+    list.forEach((x) => { if (!x.s) return; const o = ({ gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded, msg: ev.msgLog }[x.s] || []).find((i) => i.id === x.id); if (o) o.state = 'ok'; }); if (d.mix) L.shuffle(list).forEach((x, i) => { list[i] = x; });
+    ev.gbSlide = { on: true, secs: Math.max(3, Math.min(60, +d.secs || 8)), src: 'sel', list, i: 0, at: now() }; return { ok: true, n: list.length };
+  }
   if (a === 'gb.slide') { ev.gbSlide = { on: d.on !== false, secs: Math.max(3, Math.min(60, +d.secs || 8)), src: SRCS[d.src] || d.src === 'all' ? d.src : 'gb', i: 0, at: now() }; return { ok: true }; }
   if (a === 'env.show' || a === 'env.ok' || a === 'env.no') { const arr = { gb: ev.gb, wall: ev.wall, gal: ev.gallery, ded: ev.ded, msg: ev.msgLog }[d.s]; const x = (arr || []).find((w) => w.id === d.id); if (!x) return { err: 'Introuvable' }; if (a === 'env.show') x.show = d.v !== false; else x.state = a === 'env.ok' ? 'ok' : 'no'; return { ok: true }; }
-  if (a === 'gb.nav') { const sl = ev.gbSlide; if (!sl) return { err: 'Diaporama non lancé' }; const n = Math.max(1, envShown(ev, sl.src || 'gb').slice(-80).length), cur = (sl.i + Math.floor((now() - sl.at) / (sl.secs * 1000))) % n; sl.i = ((cur + (+d.d || 1)) % n + n) % n; sl.at = now(); return { ok: true }; }
+  if (a === 'gb.nav') { const sl = ev.gbSlide; if (!sl) return { err: 'Diaporama non lancé' }; const n = Math.max(1, slideItems(ev, sl).length), cur = (sl.i + Math.floor((now() - sl.at) / (sl.secs * 1000))) % n; sl.i = ((cur + (+d.d || 1)) % n + n) % n; sl.at = now(); return { ok: true }; }
   if (a === 'gb.del') { ev.gb = (ev.gb || []).filter((w) => w.id !== d.id); return { ok: true }; }
   if (a === 'team.set') return teamSet(ev, d.i, d.n, d.cry, 'animateur');
   if (a === 'team.lock') { ev.settings.teamLock = !!d.on; return { ok: true }; }
@@ -134,12 +140,12 @@ function player(ev, p, a, d) {
 function tick(ev, t) { let ch = false; if (teamTick(ev, t)) ch = true; if (drawTick(ev, t)) ch = true; return ch; }
 function hostData(ev) {
   const seen = ev.slideSeen || {}, cnt = {}; Object.keys(SRCS).forEach((k) => { cnt[k] = envShown(ev, k).filter((i) => (i.img || i.text) && !seen[i.s + ':' + i.id]).length; });
-  return { slideInfo: { cnt, seen: Object.keys(seen).length, lib: (ev.slideLib || []).length }, wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), gbSlide: ev.gbSlide || null, env: envItems(ev).slice(-150).reverse(), envSrcs: SRCS, teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length, mTime: ev.missions.mTime || 0 } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), mTimers: missionTimers(ev), library: MISSIONS };
+  return { slideInfo: { cnt, seen: Object.keys(seen).length, lib: (ev.slideLib || []).length }, wall: (ev.wall || []).slice(-60).reverse(), gb: (ev.gb || []).slice(-60).reverse(), gbSlide: ev.gbSlide ? { on: ev.gbSlide.on, secs: ev.gbSlide.secs, src: ev.gbSlide.src, n: ev.gbSlide.on ? slideItems(ev, ev.gbSlide).length : 0 } : null, env: envItems(ev).slice(-400).reverse(), envSrcs: SRCS, teamCustom: ev.teamCustom || {}, teamLock: !!ev.settings.teamLock, missions: ev.missions ? { list: ev.missions.list, assigned: Object.keys(ev.missions.assign).length, done: Object.values(ev.missions.assign).filter((x) => x.state === 'done').length, mTime: ev.missions.mTime || 0 } : { list: [], assigned: 0, done: 0 }, claims: missionClaims(ev), mTimers: missionTimers(ev), library: MISSIONS };
 }
 function screenData(ev) {
   const mode = ev.live.lobby, out = {}; out.band = resultsBand(ev);
   if (mode === 'wall') out.wall = wallOk(ev).slice(-12).map((w) => ({ id: w.id, name: w.name, av: w.av }));
-  if (mode === 'gb') { out.gb = gbShown(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '' })); const sl = ev.gbSlide; if (sl && sl.on) out.gbSlide = { secs: sl.secs, i: sl.i, at: sl.at, items: envShown(ev, sl.src || 'gb').slice(-80).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '', kind: SRCS[g.s] })) }; }
+  if (mode === 'gb') { out.gb = gbShown(ev).slice(-6).map((g) => ({ name: g.name, av: g.av, text: g.text, img: g.img || '' })); const sl = ev.gbSlide; if (sl && sl.on) out.gbSlide = { secs: sl.secs, i: sl.i, at: sl.at, items: slideItems(ev, sl) }; }
   if (mode === 'draw') out.draw = drawView(ev);
   return out;
 }

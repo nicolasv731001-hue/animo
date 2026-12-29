@@ -51,22 +51,22 @@ function pending(ev) {
 }
 /* ---------- Un envoi reçu : en direct sur l'écran, gardé pour après, ou supprimé pour de bon ----------
    in.live / in.keep / in.del, d = { s: wall|gb|msg|ded|gal|qna, id }. « later » = gardé : absent de l'écran d'attente, présent dans les envois et les diaporamas. */
-const LOGMAX = 300, listOf = (ev, s) => (s === 'wall' ? ev.wall : s === 'gb' ? ev.gb : s === 'ded' ? ev.ded : s === 'gal' ? ev.gallery : s === 'qna' ? require('./extras6').qna(ev).items : null) || [];
+const LOGMAX = 300, listOf = (ev, s) => (s === 'wall' ? ev.wall : s === 'gb' ? ev.gb : s === 'ded' ? ev.ded : s === 'gal' ? ev.gallery : s === 'lib' ? ev.slideLib : s === 'qna' ? require('./extras6').qna(ev).items : null) || [];
 function inHost(ev, a, d) {
   const lv = ev.live, s = String(d.s || ''), id = String(d.id || '');
   if (a === 'in.off') { const o = lv.onAir; if (o) { if (lv.img && lv.img.id === o.id) lv.img = null; if (lv.msg && lv.msg.id === o.id) lv.msg = null; } lv.onAir = null; return { ok: true }; }
   let x; if (s === 'msg') x = (ev.msgQ || []).find((m) => m.id === id) || (ev.msgLog || []).find((m) => m.id === id); else x = listOf(ev, s).find((m) => m.id === id);
   if (!x) return { err: 'Déjà traité ou supprimé' };
   if (a === 'in.del') {
-    const no = (l) => (l || []).filter((m) => m.id !== id); if (s === 'wall') ev.wall = no(ev.wall); else if (s === 'gb') ev.gb = no(ev.gb); else if (s === 'ded') ev.ded = no(ev.ded); else if (s === 'gal') ev.gallery = no(ev.gallery); else if (s === 'msg') { ev.msgQ = no(ev.msgQ); ev.msgLog = no(ev.msgLog); lv.chat = (lv.chat || []).filter((c) => c.mid !== id); } else { const Q = require('./extras6').qna(ev); Q.items = no(Q.items); if (Q.shown === id) Q.shown = ''; }
-    const img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' ? x.id : ''; if (lv.onAir && lv.onAir.ref === s + id) inHost(ev, 'in.off', {});
+    const no = (l) => (l || []).filter((m) => m.id !== id); if (s === 'wall') ev.wall = no(ev.wall); else if (s === 'gb') ev.gb = no(ev.gb); else if (s === 'ded') ev.ded = no(ev.ded); else if (s === 'gal') ev.gallery = no(ev.gallery); else if (s === 'lib') ev.slideLib = no(ev.slideLib); else if (s === 'msg') { ev.msgQ = no(ev.msgQ); ev.msgLog = no(ev.msgLog); lv.chat = (lv.chat || []).filter((c) => c.mid !== id); } else { const Q = require('./extras6').qna(ev); Q.items = no(Q.items); if (Q.shown === id) Q.shown = ''; }
+    const img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' || s === 'lib' ? x.id : ''; if (lv.onAir && lv.onAir.ref === s + id) inHost(ev, 'in.off', {});
     if (img) { ev.slideLib = no(ev.slideLib).filter((m) => m.id !== img); if (ev.booth && ev.booth.shots) ev.booth.shots = ev.booth.shots.filter((m) => m.id !== img); if (ev.booth && ev.booth.img === img) ev.booth.img = ''; if (lv.img && lv.img.src === '/m/' + img) lv.img = null; rmMedia(img); }
     (ev.inDel || (ev.inDel = [])).push(s + id); if (ev.inDel.length > 1000) ev.inDel.shift(); return { ok: true, msg: 'Supprimé définitivement' };
   }
   if (a !== 'in.live' && a !== 'in.keep') return { err: 'Action inconnue' };
   if (s === 'msg' && (ev.msgQ || []).includes(x)) { ev.msgQ.splice(ev.msgQ.indexOf(x), 1); const G = ev.msgLog || (ev.msgLog = []); G.push(x); if (G.length > LOGMAX) G.shift(); }
   x.state = 'ok'; if (a === 'in.keep') { x.later = true; return { ok: true, msg: 'Gardé pour après' }; }
-  x.later = false; const secs = Math.max(4, Math.min(120, +d.secs || 15)), until = now() + secs * 1000, nid = ++lv.seq, pl = s === 'gal' ? (ev.players[x.pid] || {}) : x, by = ((pl.av || '') + ' ' + (pl.name || '')).trim(), img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' ? x.id : '';
+  x.later = false; const secs = Math.max(4, Math.min(120, +d.secs || 15)), until = now() + secs * 1000, nid = ++lv.seq, pl = s === 'gal' ? (ev.players[x.pid] || {}) : x, by = ((pl.av || '') + ' ' + (pl.name || '')).trim(), img = s === 'gb' ? x.img : s === 'wall' || s === 'gal' || s === 'lib' ? x.id : '';
   const text = s === 'ded' ? (x.type === 'birthday' ? '🎂 Joyeux anniversaire ' + x.to + ' !' + (x.text ? '\n' + x.text : '') : '💌 Pour ' + x.to + (x.text ? '\n' + x.text : '')) : s === 'gal' ? '' : x.text || '';
   lv.img = lv.msg = null; if (img) lv.img = { id: nid, src: '/m/' + img, caption: (text ? '« ' + text + ' » ' : '') + by, to: 'screen', until }; else lv.msg = { id: nid, text, by, style: s === 'ded' ? 'party' : 'info', to: 'screen', size: text.length > 90 ? 3 : 4, pos: 'mc', until };
   if (s === 'msg' && !(lv.chat || []).some((c) => c.mid === id)) { (lv.chat || (lv.chat = [])).push({ id: ++lv.seq, mid: id, name: x.name, av: x.av, text: x.text, t: now() }); if (lv.chat.length > 60) lv.chat.shift(); }
@@ -74,7 +74,7 @@ function inHost(ev, a, d) {
   lv.onAir = { id: nid, ref: s + id, who: by, img: !!img, until }; return { ok: true, msg: 'À l\'écran pendant ' + secs + ' s' };
 }
 /* après « Annuler » ou une restauration : ce qui a été supprimé pour de bon ne revient pas */
-function inPurge(ev, gone) { const G = new Set([...(gone || []), ...(ev.inDel || [])]); ev.inDel = [...G].slice(-1000); if (!G.size) return; [['wall', 'wall'], ['gb', 'gb'], ['ded', 'ded'], ['gal', 'gallery'], ['msg', 'msgQ'], ['msg', 'msgLog']].forEach(([s, k]) => { if (ev[k]) ev[k] = ev[k].filter((m) => !G.has(s + m.id)); }); const Q = require('./extras6').qna(ev); Q.items = Q.items.filter((m) => !G.has('qna' + m.id)); }
+function inPurge(ev, gone) { const G = new Set([...(gone || []), ...(ev.inDel || [])]); ev.inDel = [...G].slice(-1000); if (!G.size) return; [['wall', 'wall'], ['gb', 'gb'], ['ded', 'ded'], ['gal', 'gallery'], ['lib', 'slideLib'], ['msg', 'msgQ'], ['msg', 'msgLog']].forEach(([s, k]) => { if (ev[k]) ev[k] = ev[k].filter((m) => !G.has(s + m.id)); }); const Q = require('./extras6').qna(ev); Q.items = Q.items.filter((m) => !G.has('qna' + m.id)); }
 
 /* ---------- Accès modérateur (mur, livre d'or, messages, dédicaces) ---------- */
 const MOD_OK = new Set(['wall.ok', 'wall.no', 'gb.ok', 'gb.no', 'msgq.ok', 'msgq.no', 'ded.ok', 'ded.no', 'qna.ok', 'qna.no', 'in.live', 'in.keep', 'in.del']);
