@@ -36,11 +36,12 @@ function search(ev, q, g, off) {
   const W = nrm(q).split(' ').filter(Boolean), SH = shared(ev); let r = SH; if (g) r = r.filter((x) => x.g === g); if (W.length) { r = r.filter((x) => W.every((w) => x.k.includes(w))); const f = W.join(' '), sc = (x) => (nrm(x.t) === f || nrm(x.a) === f ? 0 : nrm(x.t).startsWith(f) || nrm(x.a).startsWith(f) ? 1 : (' ' + x.k).includes(' ' + W[0]) ? 2 : 3); r = r.map((x) => [sc(x), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); }
   off = Math.max(0, +off || 0); const L = get(ev); return { total: r.length, all: SH.length, genres: (L && L.gen) || [], items: r.slice(off, off + 40).map((x) => ({ id: x.id, t: x.t, a: x.a, pg: place(ev, { lib: x.id, tt: x.t, ta: x.a }) ? 1 : 0 })) };
 }
-function hostView(ev) { const L = get(ev), off = offOf(ev), o = S(ev), v = getM(ev, 'vdj'), m = { mode: modeOf(ev), root: o.root || '', base: o.base || '', miss: !!o.miss, vdj: v ? v.all.length : 0, n: 0, all: 0, src: [] }; if (!L) return m; if (!L.src) { const c = {}; L.all.forEach((x) => { c[x.s] = (c[x.s] || 0) + 1; }); L.src = Object.entries(c).sort((a, b) => a[0].localeCompare(b[0])); } return Object.assign(m, { n: count(ev), all: L.all.length, at: L.at, sig: L.sig, src: L.src.slice(0, 300).map(([s, n]) => ({ s, n, on: !off.has(s) })) }); }
+function hostView(ev) { const L = get(ev), off = offOf(ev), o = S(ev), v = getM(ev, 'vdj'), m = { mode: modeOf(ev), root: o.root || '', base: o.base || '', miss: !!o.miss, next: !o.nextOff, vdj: v ? v.all.length : 0, n: 0, all: 0, src: [] }; if (!L) return m; if (!L.src) { const c = {}; L.all.forEach((x) => { c[x.s] = (c[x.s] || 0) + 1; }); L.src = Object.entries(c).sort((a, b) => a[0].localeCompare(b[0])); } return Object.assign(m, { n: count(ev), all: L.all.length, at: L.at, sig: L.sig, src: L.src.slice(0, 300).map(([s, n]) => ({ s, n, on: !off.has(s) })) }); }
 function host(ev, a, d) {
   const o = S(ev);
   if (a === 'lib.put') { const x = receive(ev, d, 'dir'); if (x.done) { const root = cl(d.root, 120); if (root !== o.root || !o.base) { o.base = ''; o.miss = false; } o.root = root; o.mode = 'dir'; o.off = root === o.offRoot ? o.off : []; o.offRoot = root; o.at = Date.now(); } return x; }
   if (a === 'lib.mode') { o.mode = ['vdj', 'off', 'dir'].includes(d.mode) ? d.mode : 'off'; o.off = []; return { ok: true }; }
+  if (a === 'lib.next') { o.nextOff = !d.on; return { ok: true }; }
   if (a === 'lib.base') { return setBase(ev, d.base) ? { ok: true, base: 1, msg: 'Emplacement enregistré' } : { err: 'Écris le chemin du dossier, par exemple E:\\Musique' }; }
   if (a === 'lib.src') { const L = get(ev), all = L ? [...new Set(L.all.map((x) => x.s))] : [], set = new Set(o.off || []); (Array.isArray(d.s) ? d.s : d.s === '*' ? all : [d.s]).forEach((s) => { if (d.on) set.delete(s); else set.add(String(s)); }); o.off = [...set].slice(0, 2000); return { ok: true }; }
   if (a === 'lib.rescan') { o.ask = Date.now(); return { ok: true, msg: 'Le relais relit tes morceaux' }; }
@@ -52,5 +53,7 @@ function automix(ev, d) { const V = ev.vdj || (ev.vdj = { q: [], seq: 0, log: []
 const fresh = (ev) => { const V = ev.vdj || {}; return V.am && Date.now() - (V.bridgeAt || 0) < 60000 ? V.am : null; };
 /* rang dans l'Automix (1 = le prochain), 0 si absent. r : { lib, tt, ta, title } */
 function place(ev, r) { const m = fresh(ev); if (!m) return 0; const t = nrm(r.tt), a = nrm(r.ta), w = nrm(r.title); return m.list.findIndex((x) => { if (r.lib && x.id === r.lib) return true; const xt = nrm(x.t), xa = nrm(x.a); if (!xt) return false; if (r.lib) return xt === t && (!a || !xa || xa === a); return xa ? (' ' + w + ' ').includes(' ' + xt + ' ') && (' ' + w + ' ').includes(' ' + xa + ' ') : w === xt; }) + 1; }
+/* le morceau qui suit celui en cours, d'après l'Automix */
+function nextOf(ev, np) { const m = fresh(ev); if (!m) return null; const t = nrm((np || {}).title), a = nrm((np || {}).artist), x = m.list.find((y) => y.t && !(nrm(y.t) === t && (!a || !y.a || nrm(y.a) === a))); return x ? { title: x.t, artist: x.a || '' } : null; }
 const sig = (ev) => { const L = getM(ev, 'vdj'); return L ? L.sig : ''; };
-module.exports = { need, setBase, automix, place, fresh, init, receive, search, count, track, pathOf, hostView, host, sig, nrm };
+module.exports = { nextOf, need, setBase, automix, place, fresh, init, receive, search, count, track, pathOf, hostView, host, sig, nrm };

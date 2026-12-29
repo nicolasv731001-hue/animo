@@ -200,10 +200,10 @@
   };
   const popDef = (id) => (id.slice(0, 2) === 'k:' ? [clean(id.slice(2)), () => (ST.cards[id.slice(2)] ? [ST.cards[id.slice(2)]] : [])] : POP[id]);
   function popup(id) { ST.pop = id && ST.pop !== id ? id : null; ST.page.pop = 0; H.paint(true); }
-  const DOCK = [['message', 'Message'], ['son', 'Son'], ['musique', 'Musique'], ['!pause', 'Pause'], ['!raffle', 'Tombola'], ['!rank', 'Classement'], ['!qr', 'QR code'], ['!photos', 'Photos'], ['!dessins', 'Dessins'], ['libre', 'Jeux'], ['joueurs', 'Joueurs'], ['plus', 'Plus']];
+  const DOCK = [['message', 'Message'], ['son', 'Son'], ['musique', 'Musique'], ['!pause', 'Pause'], ['!raffle', 'Tombola'], ['!rank', 'Classement'], ['!qr', 'QR code'], ['!fond', 'Fond d\'écran'], ['!photos', 'Photos'], ['!dessins', 'Dessins'], ['libre', 'Jeux'], ['joueurs', 'Joueurs'], ['plus', 'Plus']];
   const libre = () => H.pickGame((k, key) => H.quickLaunch(k, key));
   function dockGo(id) {
-    if (id === 'libre') return libre(); if (id === '!photos') return H.photos(); if (id === '!dessins') return H.photos('dess');
+    if (id === 'libre') return libre(); if (id === '!photos') return H.photos(); if (id === '!fond') return H.fonds(); if (id === '!dessins') return H.photos('dess');
     if (id[0] !== '!') return popup(id); const h = HS();
     if (id === '!pause') { act('launchAdhoc', { kind: 'anim', key: 'break' }); A.toast('Pause lancée'); }
     else if (id === '!raffle') { act('launchAdhoc', { kind: 'anim', key: 'raffle' }); A.toast('Tombola à l\'écran : touche « Tirer au sort »'); }

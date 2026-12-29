@@ -115,7 +115,7 @@
     if (cur) box.appendChild(row(btn('⏹ Arrêter ce jeu', () => H('stop'), 'ghost'), btn(h.auto ? '🤖 Auto : ON' : '🤖 Auto : OFF', () => H('auto', { on: !h.auto }), h.auto ? '' : 'ghost')));
     const em = el('div', 'btnrow'); ['🎉', '❤️', '🔥', '👏', '🥳', '😂'].forEach((e) => em.appendChild(btn(e, () => H('emoji', { e, n: 10 }), 'ghost'))); box.appendChild(sect('Emojis', em));
     const msg = input('jjm', 'Message à tout le monde…'); box.appendChild(row(msg, btn('📣 Envoyer', () => { if (msg.value.trim()) { H('bcast', { kind: 'message', text: msg.value, to: 'all', secs: 8, style: 'info' }); D.jjm = ''; msg.value = ''; } })));
-    const T = h.ticker || {}; box.appendChild(row(btn(T.on ? '⏹ Couper le bandeau' : '▶ Lancer le bandeau', () => H('ticker', { on: !T.on, text: T.text || 'Bienvenue !' }), 'ghost'), btn('🏆 Classement', () => H('lobby', { mode: 'ranking' }), 'ghost'), btn('👥 Salle', () => H('lobby', { mode: 'join' }), 'ghost')));
+    const T = h.ticker || {}; box.appendChild(row(btn(T.on ? '⏹ Couper le bandeau' : '▶ Lancer le bandeau', () => H('ticker', { on: !T.on, text: T.text || 'Bienvenue !' }), 'ghost'), btn('🏆 Classement', () => H('lobby', { mode: 'ranking' }), 'ghost'), btn('👥 Salle', () => H('lobby', { mode: 'room' }), 'ghost')));
     box.appendChild(el('div', 'small muted', '⌨️ Raccourcis : Espace = action principale · N = suivant · S = arrêter · E = emojis 🎉 · R = classement · A = auto'));
     root.appendChild(box);
   };
