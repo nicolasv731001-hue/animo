@@ -200,7 +200,7 @@ function voteBlocks(ev, st, rd, role, pid, rev) {
 }
 E.vote = makeRounds({
   early: true,
-  empty: 'Aucune photo n\'a été envoyée par les invités pour ce jeu. Demande-leur d\'en ajouter depuis l\'onglet « Moi ».',
+  empty: 'Aucune photo n\'a été envoyée par les invités pour ce jeu. Demande-leur d\'en ajouter dans « Envoyer », puis « Mes photos », sur leur téléphone.',
   init(ev, st, item) { st.photoKind = (item.game.fixed || {}).photoKind; st.rs.forEach((r) => { if (r.scoring === 'truth' && !r.opts && !r.optsFrom) r.opts = [st.cfg.a || 'A', st.cfg.b || 'B']; }); },
   build(ev, st) {
     if (!st.photoKind) return [];

@@ -18,8 +18,8 @@
     A.theme(info.theme); const box=$('#app'); box.textContent=''; const c=el('div','card'); c.append(el('h2',null,'📝 Inscrire mon équipe'),el('div','muted',info.name));
     if(!info.regOpen){ c.append(el('p',null,'Les inscriptions d\'équipes sont closes.')); box.appendChild(c); return }
     const nm=el('input'),cp=el('input'),ph=el('input'),pl=el('textarea'),err=el('div','fb ko hidden'); nm.maxLength=30; nm.placeholder='Ex : Les Lions'; cp.placeholder='Prénom et nom'; ph.placeholder='Téléphone (facultatif)'; ph.type='tel'; pl.rows=6; pl.placeholder='Un joueur par ligne (facultatif)';
-    const lg=el('div','row'),fi=el('input'); fi.type='file'; fi.accept='image/*'; fi.hidden=true; const fb=el('button','btn ghost sm','🖼 Logo de l\'équipe'); fb.type='button'; fb.onclick=()=>fi.click(); const pv=el('span');
-    fi.onchange=async()=>{ if(!fi.files[0])return; try{ const bl=await A.resize(fi.files[0],400); const r=await fetch('/api/reg/logo?e='+e,{method:'POST',headers:{'Content-Type':bl.type||'image/jpeg'},body:bl}); const j=await r.json(); if(!r.ok)throw new Error(j.err); logo=j.id; pv.textContent=' ✔ logo ajouté' }catch(x){ A.toast(x.message) } }; lg.append(fb,fi,pv);
+    const lg=el('div','row'),pv=el('span');
+    lg.append(el('span',null,'Logo de l\'équipe (facultatif)'),A.photo({max:400,cls:'btn ghost sm',send:async bl=>{ const r=await fetch('/api/reg/logo?e='+e,{method:'POST',headers:{'Content-Type':bl.type||'image/jpeg'},body:bl}); const j=await r.json(); if(!r.ok)throw new Error(j.err); logo=j.id; pv.textContent=' ✔ logo ajouté' }}),pv);
     const go=el('button','btn block','Envoyer l\'inscription'); go.onclick=async()=>{ err.classList.add('hidden'); try{ const r=await A.api('/api/reg',{e,name:nm.value,cap:cp.value,phone:ph.value,players:pl.value,logo}); localStorage.setItem(K,JSON.stringify({id:r.id,rk:r.rk})); status() }catch(x){ err.textContent=x.message; err.classList.remove('hidden') } };
     c.append(f('Nom de l\'équipe',nm),f('Capitaine',cp),f('Téléphone',ph),f('Joueurs',pl),lg,err,go); box.appendChild(c);
   }

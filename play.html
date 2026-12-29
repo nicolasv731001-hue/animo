@@ -24,6 +24,7 @@
     <section id="t-duel" class="hidden"><div class="blocks" id="b-duel"></div></section>
     <section id="t-pred" class="hidden"><div class="blocks" id="b-pred"></div></section>
     <section id="t-rank" class="hidden"><div class="blocks" id="b-rank"></div></section>
+    <section id="t-send" class="hidden"></section>
     <section id="t-wallet" class="hidden"></section>
     <section id="t-me" class="hidden"></section>
   </main>
@@ -50,6 +51,7 @@
   Object.assign(DICT.es,{'Tu es…':'Eres…','Âge':'Edad','Ta tranche d\'âge (pour les équipes)':'Tu grupo de edad (para los equipos)','Tu reviens ? Ton code de retour (facultatif)':'¿Vuelves? Tu código de regreso (opcional)','Ton code de retour':'Tu código de regreso','Il te rend ta place et ton score si tu changes de téléphone. Garde-le pour toi.':'Te devuelve tu sitio y tus puntos si cambias de móvil. No lo compartas.'});
   Object.assign(DICT.en,{'Un pseudo et c\'est parti !':'Pick a nickname and go!','Choisir mon avatar':'Choose my avatar','J\'étais déjà inscrit':'I was already in','Âge (pour la buvette)':'Age (for the bar)'});
   Object.assign(DICT.es,{'Un pseudo et c\'est parti !':'¡Un apodo y listo!','Choisir mon avatar':'Elegir mi avatar','J\'étais déjà inscrit':'Ya estaba inscrito','Âge (pour la buvette)':'Edad (para la barra)'});
+  Object.assign(DICT.en,{'Une photo':'A photo','Elle passe sur l\'écran de la salle':'Shown on the big screen','Un message':'A message','Affiché sur l\'écran':'Shown on the screen','Livre d\'or':'Guest book','Un mot, un dessin ou une photo souvenir':'A note, a drawing or a photo','Une dédicace':'A dedication','Un anniversaire à fêter ?':'A birthday to celebrate?','Une musique':'A song','Demande un morceau au DJ':'Ask the DJ for a track','Une question':'A question','Pour l\'animateur':'For the host','Deviens le photographe':'Be the photographer','Mes photos':'My photos','Bébé, enfance… pour les jeux':'Baby, childhood… for the games','Tout ce que je peux envoyer':'Everything I can send'}); Object.assign(DICT.es,{'Une photo':'Una foto','Elle passe sur l\'écran de la salle':'Sale en la pantalla de la sala','Un message':'Un mensaje','Affiché sur l\'écran':'Se muestra en la pantalla','Livre d\'or':'Libro de visitas','Un mot, un dessin ou une photo souvenir':'Unas palabras, un dibujo o una foto','Une dédicace':'Una dedicatoria','Un anniversaire à fêter ?':'¿Un cumpleaños que celebrar?','Une musique':'Una canción','Demande un morceau au DJ':'Pide un tema al DJ','Une question':'Una pregunta','Pour l\'animateur':'Para el animador','Deviens le photographe':'Sé el fotógrafo','Mes photos':'Mis fotos','Bébé, enfance… pour les jeux':'Bebé, infancia… para los juegos','Tout ce que je peux envoyer':'Todo lo que puedo enviar'});
   let LANG=LS('lang')||'fr'; if(!DICT[LANG]&&LANG!=='fr')LANG='fr';
   const tr=s=>(DICT[LANG]&&DICT[LANG][s])||s;
   function applyPrefs(){ document.documentElement.style.fontSize=({1:'100%',2:'118%',3:'138%'})[LS('size')||1]||'100%'; document.body.classList.toggle('hc',LS('hc')==='1'); document.body.classList.toggle('cb',LS('cb')==='1'); document.body.classList.toggle('nomotion',LS('nomo')==='1'); document.documentElement.lang=LANG;
@@ -83,11 +85,11 @@
   }
   $('#jgo').onclick=join; $('#jn').onkeydown=e=>{if(e.key==='Enter')join()};
   /* ---- onglets ---- */
-  const TABS=[['game','🎮','Jeu'],['sport','🏅','Sport'],['rank','🏆','Classement'],['duel','⚔️','Duels'],['pred','🔮','Pronos'],['wallet','🪙','Portefeuille'],['me','👤','Moi']];
+  const TABS=[['game','🎮','Jeu'],['send','📤','Envoyer'],['sport','🏅','Sport'],['rank','🏆','Classement'],['duel','⚔️','Duels'],['pred','🔮','Pronos'],['wallet','🪙','Portefeuille'],['me','👤','Moi']];
   function drawTabs(s){
-    const have={game:1,me:1,rank:1,sport:!!(s.extra&&(s.extra.tour||s.extra.boards||(s.extra.ranks&&s.extra.ranks.length))),duel:s.ev.duels&&!!s.duelBlocks,pred:!!s.predBlocks,wallet:!!s.wallet};
+    const have={game:1,me:1,send:sendList(s).length>0,rank:1,sport:!!(s.extra&&(s.extra.tour||s.extra.boards||(s.extra.ranks&&s.extra.ranks.length))),duel:s.ev.duels&&!!s.duelBlocks,pred:!!s.predBlocks,wallet:!!s.wallet};
     if(!have[tab])tab='game'; const nav=$('#tabs'); nav.textContent='';
-    TABS.filter(t=>have[t[0]]).forEach(t=>{const b=el('button',t[0]===tab?'on':'',[el('b',null,t[1]),tr(t[2])]); if(t[0]==='duel'&&s.duelBadge)b.appendChild(el('span','bd2',s.duelBadge)); b.onclick=()=>{tab=t[0];drawTabs(snap);showTab()}; nav.appendChild(b)});
+    TABS.filter(t=>have[t[0]]).forEach(t=>{const b=el('button',t[0]===tab?'on':'',[el('b',null,t[1]),tr(t[2])]); if(t[0]==='duel'&&s.duelBadge)b.appendChild(el('span','bd2',s.duelBadge)); b.onclick=()=>{if(t[0]==='send'){SV='';drawSend(snap)}tab=t[0];drawTabs(snap);showTab()}; nav.appendChild(b)});
     showTab();
   }
   function showTab(){ TABS.forEach(t=>$('#t-'+t[0]).classList.toggle('hidden',t[0]!==tab)) }
@@ -98,10 +100,6 @@
     if(s.teamInfo){const t=el('div','tm');t.style.setProperty('--c',s.teamInfo.c);t.style.marginTop='.8em';t.textContent='Équipe '+s.teamInfo.e+' '+s.teamInfo.n;c.appendChild(t)}
     if(s.me&&s.me.rc){const r=el('div','small muted','🔑 '+tr('Ton code de retour')+' : ');r.style.marginTop='.7em';r.append(el('b',null,s.me.rc),el('div',null,tr('Il te rend ta place et ton score si tu changes de téléphone. Garde-le pour toi.')));c.appendChild(r)}
     box.appendChild(c); drawMe3(s,box); drawMe4(s,box); drawMe6(s,box); drawMe2(s,box); if(s.wallet&&box.children.length>1){const wc=[...box.children].find(x=>/portefeuille/i.test(x.textContent.slice(0,30))); if(wc)box.appendChild(wc)}
-    if(s.ev.photos){ const pc=el('div','card mine');pc.style.marginTop='.8em';pc.appendChild(el('h3',null,'Mes photos (pour les jeux)'));
-      [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}
-        const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn sm ghost',have?'Changer':'Ajouter');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],900);await ctx.upload(k,bl);A.toast('Photo enregistrée ✔')}catch(e){A.toast(e.message)}b.textContent='Changer'};r.append(b,f);row.appendChild(r);pc.appendChild(row)});box.appendChild(pc)}
-    if(s.ev.messages){const mc=el('div','card');mc.style.marginTop='.8em';mc.appendChild(el('h3',null,'💬 Message sur l\'écran'));const f=el('form','inp');const i=el('input');i.maxLength=100;i.placeholder='Un petit mot pour tout le monde…';const b=el('button','btn','Envoyer');b.type='submit';f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('say',{text:i.value});i.value='';A.toast('Envoyé !')}};f.append(i,b);mc.appendChild(f);box.appendChild(mc)}
   }
   function drawPad(txt){
     const m=el('div','modal'),bx=el('div','box');m.appendChild(bx);bx.appendChild(el('h3',null,'✏️ Ton dessin pour le livre d\'or'));
@@ -118,6 +116,58 @@
     const ok=el('button','btn','📖 Envoyer');ok.onclick=()=>{ok.textContent='…';cv.toBlob(async b=>{try{await A.upload(b,{kind:'gb',txt:txt||'',e:code,pid:sess.pid,t:sess.token});A.toast('Merci pour ton dessin ! 💌');m.remove()}catch(e){A.toast(e.message);ok.textContent='📖 Envoyer'}},'image/png')};
     const no=el('button','btn ghost','Fermer');no.onclick=()=>m.remove();
     bt.append(un,cl,ok,no);bx.append(cv,cs,sl,bt);m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);
+  }
+  /* ---------- Envoyer : tout ce qu'un invité peut envoyer, au même endroit ---------- */
+  let SV='', SD={};
+  const SEND=[
+    ['wall','📸','Une photo','Elle passe sur l\'écran de la salle',s=>s.wallOn!==false&&s.ev.wall,(s,card)=>{ const x=s.x4p||{};
+    if(s.wallOn!==false&&s.ev.wall){ const c=card('📸 Mur de photos'); c.append(el('div','small muted','Elle s\'affichera sur l\'écran de la salle.'),A.photo({max:1000,cls:'btn block',send:async bl=>{await ctx.upload('wall',bl);A.toast('Photo envoyée ✔')}})) }
+    }],
+    ['msg','💬','Un message','Affiché sur l\'écran',s=>s.ev.messages,(s,card)=>{ const x=s.x4p||{};
+    if(s.ev.messages){const mc=card('Un message à l\'écran');const f=el('form','inp');const i=el('input');i.maxLength=100;i.placeholder='Un petit mot pour tout le monde…';const b=el('button','btn','Envoyer');b.type='submit';f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('say',{text:i.value});i.value='';A.toast('Envoyé !')}};f.append(i,b);mc.appendChild(f);}
+    }],
+    ['gb','📖','Livre d\'or','Un mot, un dessin ou une photo souvenir',s=>s.gbOn!==false&&s.ev.gb,(s,card)=>{ const x=s.x4p||{};
+    if(s.gbOn!==false&&s.ev.gb){ const c=card('📖 Livre d\'or'); const f=el('form','inp'); const i=el('input'); i.maxLength=300; i.placeholder='Un petit mot pour les organisateurs…'; const b=el('button','btn','Envoyer'); b.type='submit'; f.append(i,b); f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('gb.add',{text:i.value});i.value='';A.toast('Merci ! 💌')}}; c.appendChild(f);
+      const r=el('div','row');r.style.cssText='display:flex;gap:.4em;margin-top:.5em;flex-wrap:wrap';
+      const db=el('button','btn ghost','✏️ Faire un dessin');db.onclick=()=>drawPad(i.value);
+      r.append(db,A.photo({max:900,cls:'btn ghost',send:async bl=>{await A.upload(bl,{kind:'gb',txt:i.value,e:code,pid:sess.pid,t:sess.token});i.value='';A.toast('Merci ! 💌')}}));c.appendChild(r) }
+    }],
+    ['ded','🎂','Une dédicace','Un anniversaire à fêter ?',s=>s.x4p&&s.ev.dedOn!==false,(s,card)=>{ const x=s.x4p||{};
+    if(s.ev.dedOn!==false){ const c=card('🎂 Dédicace / anniversaire'); const ty=el('select'); [['birthday','🎂 Joyeux anniversaire'],['ded','💌 Dédicace']].forEach(([v,l])=>{const o=el('option',null,l);o.value=v;ty.appendChild(o)}); const to=el('input'); to.placeholder='Pour qui ?'; to.maxLength=40; const tx=el('input'); tx.placeholder='Ton petit mot (facultatif)'; tx.maxLength=120; const b=el('button','btn block','Envoyer à l\'animateur'); b.onclick=()=>{ if(!to.value.trim()){A.toast('Dis pour qui !');return} act('ded.add',{type:ty.value,to:to.value,text:tx.value}); to.value=tx.value=''; A.toast('Envoyé : l\'animateur valide avant l\'écran ✔') }; c.append(ty,to,tx,b) }
+    }],
+    ['req','🎧','Une musique','Demande un morceau au DJ',s=>{const q=(s.x4p||{}).req;return q&&(q.open||q.list.length||q.now)},(s,card)=>{ const x=s.x4p||{};
+    if(x.req&&(x.req.open||x.req.list.length||x.req.now)){ const c=card('🎧 Demandes pour le DJ'); if(x.req.now) c.appendChild(el('div',null,'▶ En ce moment : '+x.req.now)); if((x.req.played||[]).length) c.appendChild(el('div','small muted','Déjà passés : '+x.req.played.join(' · '))); if(x.req.open){ const f=el('form','inp'); const i=el('input'); i.placeholder='Titre – artiste'; i.maxLength=80; const b=el('button','btn','Proposer'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault(); if(!i.value.trim())return; act('req.add',{title:i.value}); i.value=''; A.toast('Proposé ✔')}; c.appendChild(f) }
+      x.req.list.forEach(r=>{ const b=el('button','btn block '+(r.mine?'':'ghost'),(r.mine?'👍 ':'☆ ')+r.n+' · '+r.title+' ('+r.name+')'); b.onclick=()=>act('req.vote',{id:r.id}); c.appendChild(b) }) }
+    }],
+    ['qna','❓','Une question','Pour l\'animateur',s=>(s.x6p||{}).qna,(s,card)=>{ const x=s.x6p||{};
+    const inp=(ph,type)=>{const i=el('input');i.placeholder=ph;if(type)i.type=type;i.style.cssText='width:100%;margin:.3em 0';return i};
+    const bt=(t,fn,cls)=>{const b=el('button','btn '+(cls||'block'),t);b.onclick=fn;b.style.margin='.2em 0';return b};
+    const q=x.qna; if(q){ const c=card('❓ Questions à l\'animateur'); if(q.open){const i=inp('Ta question');c.appendChild(i);c.appendChild(bt('Envoyer',()=>{act('qna.ask',{text:i.value});i.value='';A.toast(q.mod?'Question envoyée, en attente de validation':'Envoyée !')},'block ok'))} if(q.mine)c.appendChild(el('div','small muted',q.mine+' question(s) en attente de validation')); q.items.forEach(it=>{ const r=el('div','row sb'); r.style.margin='.3em 0'; r.appendChild(el('span','small',it.text)); if(!it.mine){const b=el('button','btn sm '+(it.me?'':'ghost'),'👍 '+it.v);b.onclick=()=>act('qna.vote',{id:it.id});r.appendChild(b)} else r.appendChild(el('span','small muted','👍 '+it.v)); c.appendChild(r) }) }
+    }],
+    ['booth','🎞️','Photo-booth','Deviens le photographe',s=>(s.x4p||{}).booth,(s,card)=>{ const x=s.x4p||{};
+    if(x.booth){ const c=card('📸 Photo-booth'); const b=x.booth;
+      if(b.photographer){ if(b.state==='count') c.appendChild(el('div','wbal','⏱ '+b.left)); else if(b.state==='shoot'){ c.append(A.photo({max:1400,cls:'btn block',take:'📸 PRENDS LA PHOTO MAINTENANT !',pick:'Choisir la photo si tu l\'as déjà prise',send:async bl=>{await ctx.upload('booth',bl);A.toast('Photo sur l\'écran ✔')}})) } else c.appendChild(el('div','small muted','Tu es le photographe : garde ton téléphone en main, l\'animateur lance le compte à rebours.'));
+        const r=el('button','btn sm ghost','Je ne suis plus photographe'); r.onclick=()=>act('booth.release'); c.appendChild(r) }
+      else if(!b.taken){ const t=el('button','btn block','📸 Je prends la photo (mon téléphone = appareil)'); t.onclick=()=>act('booth.claim'); c.appendChild(t) }
+      else c.appendChild(el('div','small muted','Un photographe est prêt : regarde l\'écran géant et souris ! 😄')) }
+    }],
+    ['mine','👶','Mes photos','Bébé, enfance… pour les jeux',s=>s.ev.photos,(s,card)=>{ const x=s.x4p||{};
+    if(s.ev.photos){ const pc=card(tr('Mes photos (pour les jeux)'));pc.classList.add('mine');
+      [['bebe','👶 Ma photo de bébé'],['enfance','🧒 Ma photo d\'enfance'],['photo','📸 Une photo de moi']].forEach(([k,l])=>{const have=(s.myPhotos||[]).find(p=>p.kind===k);const row=el('div','row sb');row.style.margin='.4em 0';row.appendChild(el('span',null,l));const r=el('div','row');if(have){const im=el('img');im.src='/m/'+have.id;im.style.cssText='width:3em;height:3em;object-fit:cover;border-radius:.5em';r.appendChild(im)}
+        r.append(A.photo({max:900,cls:'btn sm ghost',front:k==='photo',take:'📷 Prendre',pick:have?'Changer':'Choisir',send:async bl=>{await ctx.upload(k,bl);A.toast('Photo enregistrée ✔')}}));row.appendChild(r);pc.appendChild(row)});}
+    }]
+  ];
+  const sendList=s=>SEND.filter(x=>{try{return x[4](s)}catch(e){return false}});
+  function drawSend(s){
+    const box=$('#t-send'), L=sendList(s); if(SV&&!L.some(x=>x[0]===SV))SV=''; const cur=L.find(x=>x[0]===SV);
+    const data=cur?{wall:0,msg:0,gb:0,ded:0,req:(s.x4p||{}).req,qna:(s.x6p||{}).qna,booth:(s.x4p||{}).booth,mine:s.myPhotos}[SV]:0, sig=JSON.stringify([SV,LANG,L.map(x=>x[0]),data]); if(box._s===sig)return;
+    /* la page se redessine : ce qui est déjà tapé reste, et le curseur aussi */
+    const F='input:not([type=file]),textarea,select', keep=()=>{ if(!box._v)return; const a=[...box.querySelectorAll(F)]; SD[box._v]=a.map(i=>i.value); return a.indexOf(document.activeElement) }, foc=keep(), same=box._v===SV;
+    box._s=sig; box._v=SV; box.textContent='';
+    if(!cur){ box.appendChild(el('h2','sndt',tr('Envoyer'))); const g=el('div','sndg'); L.forEach(x=>{ const b=el('button','sndb',[el('i',null,x[1]),el('b',null,tr(x[2])),el('span',null,tr(x[3]))]); b.onclick=()=>{SV=x[0];drawSend(snap);window.scrollTo(0,0)}; g.appendChild(b) }); box.appendChild(g); return }
+    const bk=el('button','btn ghost sndk','← '+tr('Tout ce que je peux envoyer')); bk.onclick=()=>{SV='';drawSend(snap)}; box.appendChild(bk);
+    cur[5](s,t=>{const c=el('div','card');c.style.marginTop='.6em';c.appendChild(el('h3',null,t));box.appendChild(c);return c});
+    const a=[...box.querySelectorAll(F)], v=SD[SV]||[]; if(v.length===a.length)a.forEach((i,k)=>{ if(v[k])i.value=v[k] }); if(same&&foc>=0&&a[foc]){ a[foc].focus(); try{a[foc].setSelectionRange(a[foc].value.length,a[foc].value.length)}catch(e){} }
   }
   /* ---- extras 6 : mini-jeux, navale, chasse, vote, questions, table, menu, équipes libres ---- */
   let lastX6Msg='';
@@ -148,7 +198,6 @@
       else { const enemy=nv.my===nv.A.t?nv.B:nv.my===nv.B.t?nv.A:null; if(enemy){ c.appendChild(el('b',null,'Grille de '+enemy.n+' ('+enemy.left+' bateaux)')); c.appendChild(grid(enemy,true)); const own=nv.my===nv.A.t?nv.A:nv.B; c.appendChild(el('b',null,'Ta flotte ('+own.left+' bateaux restants)')); c.appendChild(grid(own,false)) } else { c.appendChild(grid(nv.A,false)); c.appendChild(grid(nv.B,false)) } } }
     const h=x.hunt; if(h){ const c=card('🗺 Chasse au trésor'); c.appendChild(el('div',null,h.n+'/'+h.total+' étapes · '+h.pts+' pts')); if(h.hint&&h.hint.length)h.hint.forEach(t=>c.appendChild(el('div','small muted','💡 '+t))); c.appendChild(el('div','small muted','Scanne les QR cachés avec l\'appareil photo de ton téléphone, ou tape le code ci-dessous.')); const i=inp('Code de l\'étape'); c.appendChild(i); c.appendChild(bt('Valider le code',()=>{act('hunt.scan',{code:i.value});i.value=''},'block ghost')); if(h.ready&&!h.fin){const f=inp('🏁 Code de la finale');c.appendChild(f);c.appendChild(bt('Valider la finale',()=>act('hunt.final',{code:f.value}),'block ok'))} if(h.fin)c.appendChild(el('b',null,'🏆 Finale validée !')) }
     const v=x.vote; if(v){ const c=card('🗳 '+v.title); if(v.on){ v.cands.forEach(k=>{ if(k.me){c.appendChild(el('div','small muted','⭐ '+k.name+' (toi)'));return} c.appendChild(bt((v.mine===k.id?'✔ ':'')+k.name,()=>act('vote.cast',{id:k.id}),'block '+(v.mine===k.id?'ok':'ghost'))) }); if(v.self&&!v.joined){const n=inp('Ton nom de candidat');c.appendChild(n);c.appendChild(bt('🙋 Je me présente',()=>act('vote.add',{name:n.value}),'block ghost'))} } else (v.board||[]).forEach(b=>c.appendChild(el('div',null,b.l+' — '+b.r))) }
-    const q=x.qna; if(q){ const c=card('❓ Questions à l\'animateur'); if(q.open){const i=inp('Ta question');c.appendChild(i);c.appendChild(bt('Envoyer',()=>{act('qna.ask',{text:i.value});i.value='';A.toast(q.mod?'Question envoyée, en attente de validation':'Envoyée !')},'block ok'))} if(q.mine)c.appendChild(el('div','small muted',q.mine+' question(s) en attente de validation')); q.items.forEach(it=>{ const r=el('div','row sb'); r.style.margin='.3em 0'; r.appendChild(el('span','small',it.text)); if(!it.mine){const b=el('button','btn sm '+(it.me?'':'ghost'),'👍 '+it.v);b.onclick=()=>act('qna.vote',{id:it.id});r.appendChild(b)} else r.appendChild(el('span','small muted','👍 '+it.v)); c.appendChild(r) }) }
     if(x.table){ const c=card('🍽 Ta table : '+x.table.name); c.appendChild(el('div','small',x.table.mates.length?'Avec : '+x.table.mates.join(', '):'Tu es seul(e) à ta table pour l\'instant')) }
     const t=x.teams; if(t){ const c=card('👥 Équipes'); if(t.my==null)c.appendChild(el('div','small muted','Choisis une équipe ou crée la tienne !')); t.list.forEach(e=>{ const b=el('button','btn block '+(t.my===e.i?'':'ghost'),e.e+' '+e.n+' ('+e.k+')'+(t.my===e.i?' ✔':'')); b.style.margin='.2em 0'; b.disabled=!!t.lock; b.onclick=()=>act('tm.join',{i:e.i}); c.appendChild(b) }); if(t.canCreate&&!t.lock){ const n=inp('Nom de ta nouvelle équipe'),cr=inp('Cri de guerre (facultatif)'); c.append(n,cr,bt('➕ Créer mon équipe',()=>act('tm.create',{n:n.value,cry:cr.value}),'block ok')) } if(t.my!=null&&!t.lock)c.appendChild(bt('Quitter mon équipe',()=>act('tm.leave'),'sm ghost')) }
     const m=x.menu; if(m){ const c=card('🍽 Menu & allergies'); m.dishes.forEach(d=>{ const r=el('div',null,'🍴 '+d.course+' — '+d.name); if(d.warn.length){r.style.color='#ef4444';r.appendChild(el('div','small','⚠ Contient : '+d.warn.join(', ')))} else if(!d.dietOk)r.appendChild(el('div','small muted','Ne convient pas à ton régime')); else if(d.allergens.length)r.appendChild(el('div','small muted','Contient : '+d.allergens.join(', '))); c.appendChild(r) });
@@ -162,14 +211,6 @@
     if(x.kar){ const c=card('🎤 Karaoké'); if(x.kar.cur) c.appendChild(el('div',null,'🎶 En scène : '+x.kar.cur.name+' — '+x.kar.cur.title+' · 👏 '+x.kar.cur.claps)); if(x.kar.cur&&!x.kar.cur.me){const b=el('button','btn block','👏 Applaudir');b.onclick=()=>act('kar.clap');c.appendChild(b)}
       x.kar.queue.forEach((q,i)=>{ const r=el('div','small',(i+1)+'. '+q.name+' — '+q.title+(q.me?' (toi)':'')); if(q.me){const b=el('button','btn sm ghost','Retirer');b.style.marginLeft='.5em';b.onclick=()=>act('kar.leave',{id:q.id});r.appendChild(b)} c.appendChild(r) });
       if(x.kar.open){ c.appendChild(el('div','small muted','Je veux chanter :')); x.kar.songs.forEach(sg=>{const b=el('button','btn block ghost','🎵 '+sg.title+(sg.artist?' — '+sg.artist:''));b.onclick=()=>{act('kar.sign',{id:sg.id});A.toast('Tu es dans la file ✔')};c.appendChild(b)}) } }
-    if(x.req&&(x.req.open||x.req.list.length||x.req.now)){ const c=card('🎧 Demandes pour le DJ'); if(x.req.now) c.appendChild(el('div',null,'▶ En ce moment : '+x.req.now)); if((x.req.played||[]).length) c.appendChild(el('div','small muted','Déjà passés : '+x.req.played.join(' · '))); if(x.req.open){ const f=el('form','inp'); const i=el('input'); i.placeholder='Titre – artiste'; i.maxLength=80; const b=el('button','btn','Proposer'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault(); if(!i.value.trim())return; act('req.add',{title:i.value}); i.value=''; A.toast('Proposé ✔')}; c.appendChild(f) }
-      x.req.list.forEach(r=>{ const b=el('button','btn block '+(r.mine?'':'ghost'),(r.mine?'👍 ':'☆ ')+r.n+' · '+r.title+' ('+r.name+')'); b.onclick=()=>act('req.vote',{id:r.id}); c.appendChild(b) }) }
-    if(s.ev.dedOn!==false){ const c=card('🎂 Dédicace / anniversaire'); const ty=el('select'); [['birthday','🎂 Joyeux anniversaire'],['ded','💌 Dédicace']].forEach(([v,l])=>{const o=el('option',null,l);o.value=v;ty.appendChild(o)}); const to=el('input'); to.placeholder='Pour qui ?'; to.maxLength=40; const tx=el('input'); tx.placeholder='Ton petit mot (facultatif)'; tx.maxLength=120; const b=el('button','btn block','Envoyer à l\'animateur'); b.onclick=()=>{ if(!to.value.trim()){A.toast('Dis pour qui !');return} act('ded.add',{type:ty.value,to:to.value,text:tx.value}); to.value=tx.value=''; A.toast('Envoyé : l\'animateur valide avant l\'écran ✔') }; c.append(ty,to,tx,b) }
-    if(x.booth){ const c=card('📸 Photo-booth'); const b=x.booth;
-      if(b.photographer){ if(b.state==='count') c.appendChild(el('div','wbal','⏱ '+b.left)); else if(b.state==='shoot'){ const f=el('input');f.type='file';f.accept='image/*';f.setAttribute('capture','environment');f.hidden=true; const bt=el('button','btn block','📸 PRENDS LA PHOTO MAINTENANT !'); bt.onclick=()=>f.click(); f.onchange=async()=>{ if(!f.files[0])return; bt.textContent='…'; try{ const bl=await A.resize(f.files[0],1400); await ctx.upload('booth',bl); A.toast('Photo sur l\'écran ✔') }catch(e){A.toast(e.message||'Échec')} bt.textContent='📸 PRENDS LA PHOTO MAINTENANT !' }; c.append(bt,f) } else c.appendChild(el('div','small muted','Tu es le photographe : garde ton téléphone en main, l\'animateur lance le compte à rebours.'));
-        const r=el('button','btn sm ghost','Je ne suis plus photographe'); r.onclick=()=>act('booth.release'); c.appendChild(r) }
-      else if(!b.taken){ const t=el('button','btn block','📸 Je prends la photo (mon téléphone = appareil)'); t.onclick=()=>act('booth.claim'); c.appendChild(t) }
-      else c.appendChild(el('div','small muted','Un photographe est prêt : regarde l\'écran géant et souris ! 😄')) }
   }
   function drawWallet(s){ const box=$('#t-wallet'); if(!box)return; const sig=JSON.stringify([s.wallet,s.me&&s.me.n]); if(box._s===sig)return; box._s=sig; box.textContent=''; if(!s.wallet)return; const card=(t)=>{const c=el('div','card');c.appendChild(el('h3',null,t));box.appendChild(c);return c};
     if(s.wallet&&s.wallet.open===false){ const c=card('🪙 Mon portefeuille'); c.appendChild(el('div','muted','Ton portefeuille n\'est pas encore créé. Demande à l\'animateur ou à la buvette : ils le créent pour toi (n° de ticket : '+(s.me&&s.me.n!=null?s.me.n:'')+').')); }
@@ -190,13 +231,6 @@
     if(s.mission){ const c=card('🎯 Ta mission secrète'); c.appendChild(el('div',null,s.mission.text)); c.appendChild(el('div','small muted','+'+s.mission.pts+' pts si l\'animateur valide')); if(s.mission.end&&s.mission.state==='open'){const tm=el('div','pill','');tm.style.cssText='font-size:1.3em;font-weight:800;margin:.4em 0';A.tick(tm,()=>{const l=Math.max(0,s.mission.end-A.now());tm.textContent=l>0?'⏱ '+A.fmt(l):'⏰ Temps écoulé !';tm.style.color=l<30000?'#f87171':''});c.appendChild(tm)}
       if(s.mission.state==='open'){const b=el('button','btn block','✅ Mission accomplie !');b.onclick=()=>{act('mission.claim');A.toast('Envoyé à l\'animateur')};c.appendChild(b)} else c.appendChild(el('div','pill',s.mission.state==='claimed'?'⏳ En attente de validation':'🏅 Validée !')) }
     if(s.canName&&s.teamInfo){ const c=card('🚩 Nom et cri de mon équipe'); const f=el('form','inp'); f.style.cssText='display:flex;flex-direction:column;gap:.4em'; const n=el('input'); n.maxLength=22; n.placeholder='Nom de l\'équipe'; n.value=s.teamInfo.n||''; const cr=el('input'); cr.maxLength=60; cr.placeholder='Notre cri de guerre'; cr.value=s.teamInfo.cry||''; const b=el('button','btn','Valider'); b.type='submit'; f.append(n,cr,b); f.onsubmit=e=>{e.preventDefault();act('team.set',{n:n.value,cry:cr.value});A.toast('Envoyé !')}; c.appendChild(f) }
-    if(s.wallOn!==false&&s.ev.wall){ const c=card('📸 Mur de photos'); const f=el('input');f.type='file';f.accept='image/*';f.hidden=true;const b=el('button','btn block','📸 Envoyer une photo sur l\'écran');b.onclick=()=>f.click();f.onchange=async()=>{if(!f.files[0])return;b.textContent='…';try{const bl=await A.resize(f.files[0],1000);await ctx.upload('wall',bl);A.toast('Photo envoyée ✔')}catch(e){A.toast(e.message)}b.textContent='📸 Envoyer une photo sur l\'écran'}; c.append(b,f) }
-    if(s.gbOn!==false&&s.ev.gb){ const c=card('📖 Livre d\'or'); const f=el('form','inp'); const i=el('input'); i.maxLength=300; i.placeholder='Un petit mot pour les organisateurs…'; const b=el('button','btn','Envoyer'); b.type='submit'; f.append(i,b); f.onsubmit=e=>{e.preventDefault();if(i.value.trim()){act('gb.add',{text:i.value});i.value='';A.toast('Merci ! 💌')}}; c.appendChild(f);
-      const r=el('div','row');r.style.cssText='display:flex;gap:.4em;margin-top:.5em;flex-wrap:wrap';
-      const db=el('button','btn ghost','✏️ Faire un dessin');db.onclick=()=>drawPad(i.value);
-      const pf=el('input');pf.type='file';pf.accept='image/*';pf.hidden=true;const pb=el('button','btn ghost','📷 Envoyer une image');pb.onclick=()=>pf.click();
-      pf.onchange=async()=>{if(!pf.files[0])return;pb.textContent='…';try{const bl=await A.resize(pf.files[0],900);await A.upload(bl,{kind:'gb',txt:i.value,e:code,pid:sess.pid,t:sess.token});i.value='';A.toast('Merci ! 💌')}catch(e){A.toast(e.message)}pb.textContent='📷 Envoyer une image';pf.value=''};
-      r.append(db,pb,pf);c.appendChild(r) }
   }
   function drawMe2(s,box){
     if(s.souv){ const sc=el('div','card'); sc.style.marginTop='.8em'; sc.appendChild(el('h3',null,'🎞️ Ton souvenir')); sc.appendChild(el('div','small muted','Tes stats, les photos et une vidéo-souvenir à télécharger.')); const sa=el('a','btn block','Ouvrir mon souvenir'); sa.href=s.souv; sa.target='_blank'; sc.appendChild(sa); box.appendChild(sc) }
@@ -257,8 +291,8 @@
     if(ex.poll){ if(!pb.firstChild){const c=el('div','pollcard');c.id='pc';pb.appendChild(c)} A.render($('#pc'),ex.poll,ctx) } else pb.textContent='';
     A.render($('#b-sport'),[].concat(ex.boards||[],ex.tour||[],...(ex.ranks||[])),ctx);
     A.render($('#b-duel'),s.duelBlocks||[],ctx); A.render($('#b-pred'),s.predBlocks||[],ctx);
-    drawMe(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
-    const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
+    drawMe(s); drawSend(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
+    const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels,!!s.wallet,sendList(s).length>0]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
     const rb=$('#reactbar'); if(s.ev.reactions&&!rb.firstChild)EMO.forEach(e=>{const b=el('button',null,e);b.onclick=()=>act('react',{e});rb.appendChild(b)}); if(!s.ev.reactions)rb.textContent='';
     const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+'|'+s.ev.tickerSecs+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize,secs:s.ev.tickerSecs});n.className='ticker';t.appendChild(n)}}
     A.overlays(s,{reacts:$('#reacts'),sound:false}); if(s.fx&&s.fx.name&&snap._fxv!==s.fx.seq){snap._fxv=s.fx.seq}

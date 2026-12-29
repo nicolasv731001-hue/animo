@@ -47,6 +47,16 @@
     img.onerror = () => ko(new Error('Image illisible')); img.src = u;
   });
 
+  /* ---------- photo : la prendre avec l'appareil OU la choisir dans le téléphone (même bloc partout) ----------
+     o : { max, cls, front, take, pick, send(blob) }. Deux champs séparés : sur Android récent, un champ « image » seul n'ouvre que la galerie. */
+  A.photo = (o) => {
+    const w = el('div', 'phot'), touch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window, bs = [];
+    const one = (label, cap) => { const b = el('button', o.cls || 'btn', label); b.type = 'button'; bs.push(b); w.appendChild(b);
+      b.onclick = () => { document.querySelectorAll('.photf').forEach((x) => x.remove()); const f = el('input', 'photf'); f.type = 'file'; f.accept = 'image/*'; if (cap) f.setAttribute('capture', o.front ? 'user' : 'environment'); f.hidden = true; document.body.appendChild(f); /* hors de la page du jeu : elle peut se redessiner pendant qu'on cadre */
+        f.onchange = async () => { const x = f.files[0]; f.remove(); if (!x) return; bs.forEach((y) => { y.disabled = true; }); b.textContent = 'Envoi…'; try { await o.send(await A.resize(x, o.max || 1000)); } catch (e) { A.toast(e.message || 'Envoi impossible'); } b.textContent = label; bs.forEach((y) => { y.disabled = false; }); }; f.click(); }; };
+    if (touch) one(o.take || '📷 Prendre une photo', true); if (!o.only || !touch) one(o.pick || '🖼 Choisir dans mes photos', false); return w;
+  };
+
   /* ---------- lecture d'un QR code avec la caméra (Android, iPhone, ordinateur) ---------- */
   A.scan = async (box, onCode) => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('caméra non accessible');
@@ -499,9 +509,7 @@
     },
     cam(b) {
       const w = el('div', 'camwrap'), key = 'cam' + b.send; if (b.sent) { w.appendChild(el('div', 'note', 'Photo envoyée ✔')); return w; }
-      const f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.capture = 'environment'; f.hidden = true; const btn = sendBtn('📷 Prendre / choisir une photo', () => f.click());
-      f.onchange = async () => { if (!f.files[0]) return; btn.disabled = true; btn.textContent = 'Envoi…'; try { const bl = await A.resize(f.files[0], 1000); const r = await CTX.upload(b.kind || 'defi', bl); send(b.send, { media: r.id }); btn.textContent = '✔ Envoyée'; } catch (e) { A.toast(e.message); btn.disabled = false; btn.textContent = '📷 Réessayer'; } };
-      w.append(btn, f); return w;
+      w.append(A.photo({ max: 1000, cls: 'btn block', send: async (bl) => { const r = await CTX.upload(b.kind || 'defi', bl); await send(b.send, { media: r.id }); A.toast('Photo envoyée ✔'); } })); return w;
     },
     sketch(b) {
       if (b.sent) return el('div', 'note', 'Dessin envoyé ✔');

@@ -35,7 +35,7 @@
     rb.appendChild(btn('🧹 Effacer les jouées / masquées', () => H('req.clear'), 'ghost sm')); box.appendChild(rb);
     /* photo-booth */
     const B = X.booth || {}, bb = el('div'); bb.appendChild(el('h4', null, '📸 Photo-booth'));
-    bb.appendChild(el('div', 'small muted', B.photographer ? '📱 Photographe : ' + B.photographer + ' · photos prises : ' + (B.n || 0) : 'Un invité doit toucher « 📸 Je prends la photo » dans l\'appli (onglet Moi) : son téléphone sert d\'appareil.'));
+    bb.appendChild(el('div', 'small muted', B.photographer ? '📱 Photographe : ' + B.photographer + ' · photos prises : ' + (B.n || 0) : 'Un invité doit toucher « 📸 Je prends la photo » dans l\'appli (onglet Envoyer, Photo-booth) : son téléphone sert d\'appareil.'));
     const sec = input('bo_s', 'Secondes', { type: 'number', min: 3, max: 10, v: 5 }); sec.style.width = '5em';
     bb.appendChild(row(sec, btn('📸 Lancer le compte à rebours', () => err(H('booth.start', { secs: +sec.value })), 'ok'), btn('Libérer le photographe', () => H('booth.free'), 'ghost sm'))); box.appendChild(bb);
     return sect('🎉 Karaoké, demandes DJ, photo-booth, messages', box);
