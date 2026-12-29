@@ -46,6 +46,7 @@ function pending(ev) {
   P(ev.gb).forEach((g) => add('g', 'gb', g, '📖 Livre d\'or', g.text, g.img, 'gb.ok', 'gb.no'));
   (ev.msgQ || []).forEach((m) => add('m', 'msg', m, '💬 Message', m.text, '', 'msgq.ok', 'msgq.no'));
   P(ev.ded).forEach((x) => add('d', 'ded', x, x.type === 'birthday' ? '🎂 Anniversaire' : '💌 Dédicace', 'Pour ' + x.to + (x.text ? ' : ' + x.text : ''), '', 'ded.ok', 'ded.no'));
+  { const R = ev.songReq; if (R && R.ask !== false) R.list.filter((x) => x.fresh && (x.state === 'open' || (x.state === 'queued' && x.prog))).forEach((x) => out.push({ k: 'r' + x.id, s: 'req', id: x.id, t: x.t, lib: !!x.lib, at: require('./musique').place(ev, x), prog: !!x.prog, who: ((x.av || '') + ' ' + x.name).trim(), kind: '🎧 Demande de musique', text: x.title, img: '', ok: ['in.keep', { s: 'req', id: x.id }], no: ['in.del', { s: 'req', id: x.id }] })); }
   try { P(require('./extras6').qna(ev).items).forEach((x) => add('q', 'qna', x, '❓ Question', x.text, '', 'qna.ok', 'qna.no')); } catch (er) { /* ignore */ }
   return out.sort((a, b) => a.t - b.t);
 }
@@ -55,6 +56,7 @@ const LOGMAX = 300, listOf = (ev, s) => (s === 'wall' ? ev.wall : s === 'gb' ? e
 function inHost(ev, a, d) {
   const lv = ev.live, s = String(d.s || ''), id = String(d.id || '');
   if (a === 'in.off') { const o = lv.onAir; if (o) { if (lv.img && lv.img.id === o.id) lv.img = null; if (lv.msg && lv.msg.id === o.id) lv.msg = null; } lv.onAir = null; return { ok: true }; }
+  if (s === 'req') { const X4 = require('./extras4'), q = X4.reqs(ev).list.find((m) => m.id === id); if (!q || !(q.state === 'open' || (q.state === 'queued' && q.prog && q.fresh))) return { err: 'Déjà traitée' }; if (q.state === 'queued' && a !== 'in.live') { q.fresh = false; return { ok: true }; } if (a === 'in.live') return X4.host(ev, 'req.go', { id, where: d.where }); q.fresh = false; if (a === 'in.del') { q.state = 'hidden'; return { ok: true, msg: 'Demande refusée' }; } return { ok: true, msg: 'Gardée dans les demandes' }; }
   let x; if (s === 'msg') x = (ev.msgQ || []).find((m) => m.id === id) || (ev.msgLog || []).find((m) => m.id === id); else x = listOf(ev, s).find((m) => m.id === id);
   if (!x) return { err: 'Déjà traité ou supprimé' };
   if (a === 'in.del') {

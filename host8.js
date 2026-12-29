@@ -27,18 +27,12 @@
     (K.queue || []).forEach((x, i) => kb.appendChild(row(el('span', null, (i + 1) + '. ' + x.name + ' — ' + x.title), btn('✖', () => H('kar.rm', { id: x.id }), 'ghost sm'))));
     (K.songs || []).forEach((s) => kb.appendChild(row(el('span', null, '🎵 ' + s.title + (s.artist ? ' — ' + s.artist : '') + (s.lyrics ? '' : ' ⚠️ sans paroles')), btn('✏️', () => songModal(s), 'ghost sm'), btn('🗑', () => confirm('Supprimer ?') && H('kar.songDel', { id: s.id }), 'ghost sm'))));
     kb.appendChild(btn('➕ Ajouter une chanson (coller les paroles)', () => songModal(null), 'ghost')); box.appendChild(kb);
-    /* demandes DJ */
-    const R = X.req || { list: [] }, rb = el('div'); rb.appendChild(el('h4', null, '🎧 Demandes de morceaux (votes des invités)'));
-    rb.appendChild(check('req_open', 'Demandes ouvertes', { v: R.open !== false, on: (v) => H('req.open', { on: v }) }));
-    R.list.filter((x) => x.state === 'open').forEach((x) => rb.appendChild(row(el('span', null, '👍 ' + x.n + ' · ' + x.title + ' (' + x.name + ')'), btn('✔ Joué', () => H('req.state', { id: x.id, state: 'played' }), 'ok sm'), btn('🙈', () => H('req.state', { id: x.id, state: 'hidden' }), 'ghost sm'))));
-    if (!R.list.some((x) => x.state === 'open')) rb.appendChild(el('div', 'muted small', 'Aucune demande pour l\'instant.'));
-    rb.appendChild(btn('🧹 Effacer les jouées / masquées', () => H('req.clear'), 'ghost sm')); box.appendChild(rb);
     /* photo-booth */
     const B = X.booth || {}, bb = el('div'); bb.appendChild(el('h4', null, '📸 Photo-booth'));
     bb.appendChild(el('div', 'small muted', B.photographer ? '📱 Photographe : ' + B.photographer + ' · photos prises : ' + (B.n || 0) : 'Un invité doit toucher « 📸 Je prends la photo » dans l\'appli (onglet Envoyer, Photo-booth) : son téléphone sert d\'appareil.'));
     const sec = input('bo_s', 'Secondes', { type: 'number', min: 3, max: 10, v: 5 }); sec.style.width = '5em';
     bb.appendChild(row(sec, btn('📸 Lancer le compte à rebours', () => err(H('booth.start', { secs: +sec.value })), 'ok'), btn('Libérer le photographe', () => H('booth.free'), 'ghost sm'))); box.appendChild(bb);
-    return sect('🎉 Karaoké, demandes DJ, photo-booth, messages', box);
+    return sect('🎉 Karaoké, photo-booth, messages', box);
   }
   function songModal(s) {
     modal(s ? 'Modifier la chanson' : 'Nouvelle chanson', (box, close) => {
@@ -88,7 +82,7 @@
     const beep = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.connect(g); g.connect(ac.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); o.stop(ac.currentTime + 0.18); } catch (e) { /* */ } try { navigator.vibrate && navigator.vibrate(120); } catch (e) { /* */ } };
     const all = () => { try { return ((HS().x5 || {}).pending || []).filter((x) => x.k !== busy); } catch (e) { return []; } };
     window._H.inboxOpen = () => { min = false; shown = ''; render(); };
-    const go = async (x, a) => { busy = x.k; const L = all(); cur = L.length ? L[0].k : ''; render(); const r = await H(a, { s: x.s, id: x.id, secs }).catch(() => null); if (r && r.msg && a !== 'in.live') A.toast(r.msg); setTimeout(() => { busy = ''; }, 1200); };
+    const go = async (x, a, where) => { busy = x.k; const L = all(); cur = L.length ? L[0].k : ''; render(); const r = await H(a, { s: x.s, id: x.id, secs, where }).catch(() => null); if (r && r.msg && (a !== 'in.live' || x.s === 'req')) A.toast(r.msg); setTimeout(() => { busy = ''; }, 1200); };
     function render() {
       const L = all(), fresh = L.filter((x) => !known.has(x.k));
       if (fresh.length) { if (!first) { beep(); min = false; } else if (HS().x3) min = false; try { if (!first && window.Notification && Notification.permission === 'granted' && document.hidden) new Notification('Reçu : ' + fresh[0].kind, { body: fresh[0].who + (fresh[0].text ? ' : ' + fresh[0].text : '') }); } catch (e) { /* */ } }
@@ -97,10 +91,10 @@
       if (!L.length || min) { box.hidden = true; shown = ''; return; }
       let i = L.findIndex((x) => x.k === cur); if (i < 0) { i = 0; cur = L[0].k; } cnt.textContent = L.length > 1 ? (i + 1) + ' sur ' + L.length : ''; nav.hidden = L.length < 2; box.hidden = false; if (shown === cur) return; shown = cur; const x = L[i]; box.textContent = '';
       const hd = el('div', 'inhd'); hd.append(el('b', null, x.kind), el('span', 'inwho', 'de ' + x.who), cnt, btn('Plus tard', () => { min = true; render(); }, 'ghost sm')); box.append(hd);
-      const bd = el('div', 'inbd'); if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.alt = 'Photo de ' + x.who; bd.append(im); } if (x.text) bd.append(el('p', null, x.text)); box.append(bd);
-      const live = btn('Afficher en direct', () => go(x, 'in.live'), 'ok'), keep = btn('Garder pour après', () => go(x, 'in.keep')), del = btn('Supprimer définitivement', () => { if (del._y) return go(x, 'in.del'); del._y = 1; del.textContent = 'Sûr ? Supprimer pour toujours'; setTimeout(() => { del._y = 0; del.textContent = 'Supprimer définitivement'; }, 4000); }, 'danger'); [live, keep, del].forEach((b) => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 450); }); /* le pop-up vient d'apparaître sous le doigt : on évite le clic involontaire */
+      const bd = el('div', 'inbd'); if (x.img) { const im = el('img'); im.src = '/m/' + x.img; im.alt = 'Photo de ' + x.who; bd.append(im); } if (x.text) bd.append(el('p', null, x.text)); if (x.at || x.prog) bd.append(el('div', 'inprog', 'Déjà programmé dans ton Automix' + (x.at ? (x.at === 1 ? ' : c\'est le prochain' : ' : dans ' + x.at + ' morceaux') : '') + (x.prog ? '. ' + x.who + ' est prévenu.' : '')));box.append(bd);
+      const mus = x.s === 'req', live = btn(mus ? 'Ajouter à la fin de l\'Automix' : 'Afficher en direct', () => go(x, 'in.live'), 'ok'), keep = btn(mus ? 'Garder dans les demandes' : 'Garder pour après', () => go(x, 'in.keep')), del = mus ? btn('Refuser', () => go(x, 'in.del'), 'danger') : btn('Supprimer définitivement', () => { if (del._y) return go(x, 'in.del'); del._y = 1; del.textContent = 'Sûr ? Supprimer pour toujours'; setTimeout(() => { del._y = 0; del.textContent = 'Supprimer définitivement'; }, 4000); }, 'danger'); [live, keep, del].forEach((b) => { b.disabled = true; setTimeout(() => { b.disabled = false; }, 450); }); /* le pop-up vient d'apparaître sous le doigt : on évite le clic involontaire */
       const sel = el('select'); [[8, '8 secondes'], [15, '15 secondes'], [30, '30 secondes'], [60, '1 minute']].forEach(([v, t]) => { const p = el('option', null, t); p.value = v; p.selected = v === secs; sel.append(p); }); sel.onchange = () => { secs = +sel.value; try { A.store.set('insecs', String(secs)); } catch (e) { /* */ } }; const du = el('label', 'indu'); du.append(el('span', null, 'À l\'écran pendant'), sel);
-      const ac3 = el('div', 'inac'); ac3.append(live, keep, del); box.append(ac3, du);
+      const ac3 = el('div', 'inac'); if (mus && x.prog) keep.textContent = 'OK, je le laisse à sa place'; if (!mus || (x.lib && !x.prog && !x.at)) ac3.append(live); if (mus && x.lib) { const nx = btn('Passer juste après le morceau en cours', () => go(x, 'in.live', 'next')); nx.classList.add('wide'); ac3.append(nx); } if (mus && x.prog) { keep.classList.add('wide', 'ok'); ac3.prepend(keep); } else ac3.append(keep, del); box.append(ac3); if (mus && !x.lib) box.append(el('p', 'small', 'Titre écrit à la main : il n\'est pas dans ta liste, à chercher toi-même dans VirtualDJ.')); if (!mus) box.append(du);
       nav.textContent = ''; const step = (n) => { const M = all(), k = M.findIndex((y) => y.k === cur); cur = M[(k + n + M.length) % M.length].k; render(); }; nav.append(btn('‹ Précédent', () => step(-1), 'ghost sm'), btn('Suivant ›', () => step(1), 'ghost sm'), btn('Tout garder pour après', async () => { for (const y of all()) await H('in.keep', { s: y.s, id: y.id }).catch(() => null); }, 'ghost sm')); box.append(nav);
       try { if (window.Notification && Notification.permission === 'default') box.append(btn('Me prévenir aussi quand je suis sur un autre onglet', () => { Notification.requestPermission(); shown = ''; }, 'ghost sm')); } catch (e) { /* */ }
     }

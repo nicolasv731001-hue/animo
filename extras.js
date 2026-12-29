@@ -244,8 +244,9 @@ function partyStats(ev) {
 /* ---------- Pilotage de VirtualDJ (via le relais sur le PC : plugin « Network Control ») ---------- */
 const VDJ_PRESETS = { play: 'play', pause: 'pause', stop: 'stop', next: 'automix_skip', playpause: 'play_pause' };
 const VDJ_LABEL = { play: '▶ Lecture', pause: '⏸ Pause', stop: '⏹ Stop', next: '⏭ Morceau suivant', playpause: '⏯ Lecture/Pause' };
+const vdjLib = (sc) => /^(playlist_add|automix_add_next) "/.test(sc);
 function vdjQueue(ev, cmd, script, fresh) {
-  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 }); const sc = String(script || VDJ_PRESETS[cmd] || '').trim().slice(0, 200); if (!sc) return null;
+  const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 }); const sc = String(script || VDJ_PRESETS[cmd] || '').trim().slice(0, cmd === 'mus' ? 600 : 200); if (!sc) return null;
   if (fresh) v.q = v.q.filter((q) => q.sent || q.done || !q.fresh); /* musique d'un jeu : seul le dernier ordre compte */ const c = { fresh: !!fresh, id: ++v.seq, script: sc, label: VDJ_LABEL[cmd] || ('📜 ' + sc), t: Date.now(), sent: false }; v.q.push(c); if (v.q.filter((q) => !q.done).length > 50) { const i = v.q.findIndex((q) => !q.done); v.q.splice(i, 1); } return c;
 }
 function vdjAuto(ev, item, when) { const k = when === 'start' ? 'vdjStart' : 'vdjEnd', cmd = item && item.cfg && item.cfg[k]; if (cmd && VDJ_PRESETS[cmd]) vdjQueue(ev, cmd); }
@@ -253,7 +254,7 @@ function vdjHost(ev, a, d) {
   const v = ev.vdj || (ev.vdj = { q: [], seq: 0, log: [], bridgeAt: 0 });
   if (a === 'vdj.cmd') { const c = vdjQueue(ev, String(d.cmd || ''), d.cmd === 'script' ? d.script : ''); return c ? { ok: true, id: c.id } : { err: 'Commande vide' }; }
   if (a === 'vdj.poll') {
-    v.bridgeAt = Date.now(); (Array.isArray(d.ack) ? d.ack : []).slice(0, 20).forEach((k) => { const c = v.q.find((x) => x.id === +k.id); if (c) { c.res = String(k.res || '').slice(0, 80); c.tries = (c.tries || 0) + 1; if (k.ok || c.tries >= 5) { c.done = true; c.ok = !!k.ok; v.log.unshift({ t: Date.now(), label: c.label, ok: !!k.ok, res: c.res + (k.ok ? '' : ' (abandonné après 5 essais)') }); } else c.sent = false; /* VirtualDJ injoignable : on réessaie */ } }); v.log = v.log.slice(0, 8);
+    v.bridgeAt = Date.now(); (Array.isArray(d.ack) ? d.ack : []).slice(0, 20).forEach((k) => { const c = v.q.find((x) => x.id === +k.id); if (c) { c.res = String(k.res || '').slice(0, 80); c.tries = (c.tries || 0) + 1; if (k.ok || c.tries >= (vdjLib(c.script) && !/injoignable/i.test(c.res) ? 1 : 5)) { c.done = true; if (c.rid) require('./extras4').reqAck(ev, c.rid, !!k.ok); c.ok = !!k.ok; v.log.unshift({ t: Date.now(), label: c.label, ok: !!k.ok, res: c.res + (k.ok ? '' : ' (non fait)') }); } else c.sent = false; /* VirtualDJ injoignable : on réessaie */ } }); v.log = v.log.slice(0, 8);
     v.q.forEach((c) => { if (c.sent && !c.done && Date.now() - (c.sentAt || 0) > 20000) c.sent = false; }); const out = v.q.filter((c) => !c.sent && !c.done); out.forEach((c) => { c.sent = true; c.sentAt = Date.now(); }); v.q = v.q.filter((c) => !c.done || Date.now() - c.t < 600000); return { ok: true, cmds: out.map((c) => ({ id: c.id, script: c.script })) };
   }
   if (a === 'vdj.key') { if (!ev.vdjKey || d.reset) ev.vdjKey = X.rid(14); return { ok: true, key: ev.vdjKey, bridge: Date.now() - (v.bridgeAt || 0) < 8000 }; }

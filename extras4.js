@@ -68,22 +68,41 @@ function karPlayer(ev, p, a, d) {
 }
 
 /* ---------- Demandes de morceaux (DJ) ---------- */
-const reqs = (ev) => ev.songReq || (ev.songReq = { open: true, list: [] });
+const MUS = require('./musique'), reqs = (ev) => ev.songReq || (ev.songReq = { open: true, list: [] }), ASKMAX = 3;
+/* états : open (en attente), queued (validée, envoyée au DJ), playing, played, hidden (refusée). « fresh » : l'animateur ne l'a pas encore vue. lib : morceau de la liste du DJ */
+function reqGo(ev, r, where) {
+  const p = r.lib && MUS.pathOf(ev, r.lib); if (!p) return { err: 'Ce morceau n\'est pas dans ta liste : ajoute-le à la main dans VirtualDJ' };
+  const at = where === 'next' ? 0 : MUS.place(ev, r); if (at) { r.state = 'queued'; r.fresh = false; r.adds = 'ok'; r.prog = true; r.qt = now(); return { ok: true, msg: 'Déjà dans ton Automix (' + inQ(at) + ') : je ne l\'ajoute pas deux fois' }; }
+  const c = require('./extras').vdjQueue(ev, 'mus', (where === 'next' ? 'automix_add_next' : 'playlist_add') + ' "' + p + '"'); if (!c) return { err: 'Impossible d\'envoyer ce morceau' };
+  c.label = 'Automix : ' + r.title; c.rid = r.id; r.state = 'queued'; r.fresh = false; r.adds = 'wait'; r.qt = now(); r.where = where; const on = now() - ((ev.vdj || {}).bridgeAt || 0) < 8000; return { ok: true, msg: on ? 'Envoyé dans l\'Automix' : 'VirtualDJ n\'est pas connecté : le morceau partira dès qu\'il le sera' };
+}
+const inQ = (n) => (n === 1 ? 'c\'est le prochain' : 'il passe dans ' + n + ' morceaux');
+/* réponse de VirtualDJ */
+const reqAck = (ev, id, ok) => { const r = reqs(ev).list.find((x) => x.id === id); if (r && r.state === 'queued') r.adds = ok ? 'ok' : 'ko'; };
 function reqPlayer(ev, p, a, d) {
   const R = reqs(ev);
-  if (a === 'req.add') { if (!R.open) return true; const title = clean(d.title, 80); if (!title) return true; if (R.list.filter((x) => x.pid === p.id && x.state === 'open').length >= 3) return true; if (R.list.some((x) => (x.state === 'played' || x.state === 'playing') && x.title.toLowerCase() === title.toLowerCase())) return true; const same = R.list.find((x) => x.state === 'open' && x.title.toLowerCase() === title.toLowerCase()); if (same) same.votes[p.id] = 1; else R.list.push({ id: rid(3), title, pid: p.id, name: p.name, av: p.av, votes: { [p.id]: 1 }, state: 'open', t: now() }); return true; }
+  if (a === 'req.add') {
+    if (!R.open) return { err: 'Les demandes sont fermées pour le moment' }; const tr = d.lib ? MUS.track(ev, d.lib) : null; if (d.lib && !tr) return { err: 'Ce morceau n\'est plus dans la liste' }; const title = tr ? clean(tr.t + (tr.a ? ' – ' + tr.a : ''), 160) : clean(d.title, 80); if (!title) return true;
+    const eq = (x) => (tr ? x.lib === tr.id : false) || x.title.toLowerCase() === title.toLowerCase(), done = R.list.find((x) => ['played', 'playing', 'queued'].includes(x.state) && eq(x)); if (done) { if (done.state === 'queued') done.votes[p.id] = 1; const n = done.state === 'queued' && MUS.place(ev, done); return { err: done.state === 'queued' ? 'Bonne nouvelle : ce morceau est déjà programmé' + (n ? ', ' + inQ(n) : '') : done.state === 'playing' ? 'Il passe en ce moment !' : 'Ce morceau est déjà passé ce soir' }; }
+    const same = R.list.find((x) => x.state === 'open' && eq(x)); if (same) { if (same.votes[p.id]) return { err: 'Tu l\'as déjà demandé' }; same.votes[p.id] = 1; return { msg: 'Déjà demandé : ton vote est ajouté' }; }
+    if (R.list.filter((x) => x.pid === p.id && x.state === 'open').length >= ASKMAX) return { err: ASKMAX + ' demandes en attente maximum : patiente un peu' };
+    const r = { id: rid(3), title, pid: p.id, name: p.name, av: p.av, votes: { [p.id]: 1 }, state: 'open', fresh: true, t: now() }; if (tr) { r.lib = tr.id; r.tt = tr.t; r.ta = tr.a; } R.list.push(r); if (R.list.length > 500) R.list.shift();
+    /* déjà dans l'Automix : l'invité le sait tout de suite, l'animateur aussi, et rien n'est ajouté en double */ { const n = MUS.place(ev, r); if (n) { r.state = 'queued'; r.adds = 'ok'; r.prog = true; r.qt = now(); return { msg: 'Bonne nouvelle : ce morceau est déjà programmé, ' + inQ(n) }; } } if (R.auto && tr) { reqGo(ev, r, 'end'); return { msg: 'C\'est noté : ton morceau est dans la liste du DJ' }; } return { msg: 'Demande envoyée au DJ' }; }
   if (a === 'req.vote') { const r = R.list.find((x) => x.id === d.id && x.state === 'open'); if (!r) return true; if (r.votes[p.id]) delete r.votes[p.id]; else r.votes[p.id] = 1; return true; }
   return false;
 }
 function reqHost(ev, a, d) {
-  const R = reqs(ev);
+  const R = reqs(ev), r = R.list.find((x) => x.id === d.id);
   if (a === 'req.open') { R.open = !!d.on; return { ok: true }; }
-  if (a === 'req.next') { const top = R.list.filter((x) => x.state === 'open').sort((a, b) => Object.keys(b.votes).length - Object.keys(a.votes).length || a.t - b.t)[0]; if (!top) return { err: 'Aucune demande en attente' }; R.list.forEach((x) => { if (x.state === 'playing') x.state = 'played'; }); top.state = 'playing'; top.pt = now(); return { ok: true, title: top.title }; }
-  if (a === 'req.state') { const r = R.list.find((x) => x.id === d.id); if (!r) return { err: 'Introuvable' }; r.state = ['open', 'played', 'hidden', 'playing'].includes(d.state) ? d.state : 'open'; return { ok: true }; }
-  if (a === 'req.clear') { R.list = R.list.filter((x) => x.state === 'open'); return { ok: true }; }
+  if (a === 'req.auto') { R.auto = !!d.on; return { ok: true }; }
+  if (a === 'req.ask') { R.ask = !!d.on; return { ok: true }; }
+  if (a === 'req.go') return r ? reqGo(ev, r, d.where === 'next' ? 'next' : 'end') : { err: 'Introuvable' };
+  if (a === 'req.next') { const top = R.list.filter((x) => x.state === 'open').sort((a, b) => Object.keys(b.votes).length - Object.keys(a.votes).length || a.t - b.t)[0]; if (!top) return { err: 'Aucune demande en attente' }; R.list.forEach((x) => { if (x.state === 'playing') x.state = 'played'; }); top.state = 'playing'; top.fresh = false; top.pt = now(); return { ok: true, title: top.title }; }
+  if (a === 'req.state') { if (!r) return { err: 'Introuvable' }; r.state = ['open', 'played', 'hidden', 'playing', 'queued'].includes(d.state) ? d.state : 'open'; r.fresh = false; return { ok: true }; }
+  if (a === 'req.clear') { R.list = R.list.filter((x) => x.state === 'open' || x.state === 'queued'); return { ok: true }; }
   return { err: 'Action inconnue' };
 }
-const reqView = (ev, pid) => { const R = reqs(ev), pl = R.list.find((x) => x.state === 'playing'); return { open: R.open, now: pl ? pl.title : '', played: R.list.filter((x) => x.state === 'played').slice(-8).reverse().map((x) => x.title), list: R.list.filter((x) => x.state === 'open').map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, mine: !!(pid && x.votes[pid]) })).sort((a, b) => b.n - a.n).slice(0, 30) }; };
+const reqView = (ev, pid) => { const R = reqs(ev), pl = R.list.find((x) => x.state === 'playing'); return { open: R.open, lib: MUS.count(ev), now: pl ? pl.title : '', played: R.list.filter((x) => x.state === 'played').slice(-8).reverse().map((x) => x.title), soon: R.list.filter((x) => x.state === 'queued').sort((a, b) => a.qt - b.qt).slice(-12).map((x) => x.title), my: pid ? R.list.filter((x) => x.pid === pid && x.state !== 'open').slice(-5).map((x) => ({ id: x.id, title: x.title, s: x.state, pg: x.prog ? 1 : 0 })) : [], list: R.list.filter((x) => x.state === 'open').map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, mine: !!(pid && x.votes[pid]) })).sort((a, b) => b.n - a.n).slice(0, 30) }; };
 
 /* ---------- Photo-booth ---------- */
 const booth = (ev) => ev.booth || (ev.booth = { state: 'idle', photographer: null, left: 0 });
@@ -164,6 +183,7 @@ function host(ev, a, d) {
   if (a === 'pts.convert') return convert(ev, d);
   if (a.startsWith('kar.')) return karHost(ev, a, d);
   if (a.startsWith('req.')) return reqHost(ev, a, d);
+  if (a.startsWith('lib.')) return MUS.host(ev, a, d);
   if (a.startsWith('booth.')) return boothHost(ev, a, d);
   if (a.startsWith('msgq.')) return msgHost(ev, a, d);
   if (a === 'tpl.lsave') { const ls = DB.layouts || (DB.layouts = []), name = clean(d.name, 40) || 'Ma mise en page'; if (!ev.layout) return { err: 'Aucune mise en page personnalisée à enregistrer : déplace ou règle d\'abord un bloc' }; const old = ls.find((x) => x.name.toLowerCase() === name.toLowerCase()); if (old) { old.layout = JSON.parse(JSON.stringify(ev.layout)); old.t = Date.now(); } else ls.push({ id: rid(4), name, layout: JSON.parse(JSON.stringify(ev.layout)), t: Date.now() }); return { ok: true }; }
@@ -178,7 +198,7 @@ const player = (ev, p, a, d) => { d = d || {}; return msgPlayer(ev, p, a, d) || 
 const tick = (ev, t) => boothTick(ev, t);
 function hostData(ev) {
   const K = ev.kar, D = door(ev), R = reqs(ev), B = booth(ev);
-  return { lays: (DB.layouts || []).map((l) => ({ id: l.id, name: l.name, def: DB.defaultLayout === l.id })), door: { key: D.key, stats: doorStats(ev), guests: D.guests.slice(0, 400) }, kar: K ? { songs: K.songs, queue: K.queue, cur: K.cur ? { title: K.cur.title, name: K.cur.name, claps: K.cur.claps, running: K.cur.running } : null, open: K.open, speed: K.speed } : { songs: [], queue: [], cur: null, open: true, speed: 30 }, req: { open: R.open, list: R.list.map((x) => ({ id: x.id, title: x.title, name: x.name, n: Object.keys(x.votes).length, state: x.state })).sort((a, b) => b.n - a.n) }, booth: { state: B.state, photographer: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '', n: B.n || 0, left: B.left }, msgQ: (ev.msgQ || []).slice(-30), audit: audit(ev), tpls: tplList() };
+  return { lays: (DB.layouts || []).map((l) => ({ id: l.id, name: l.name, def: DB.defaultLayout === l.id })), door: { key: D.key, stats: doorStats(ev), guests: D.guests.slice(0, 400) }, kar: K ? { songs: K.songs, queue: K.queue, cur: K.cur ? { title: K.cur.title, name: K.cur.name, claps: K.cur.claps, running: K.cur.running } : null, open: K.open, speed: K.speed } : { songs: [], queue: [], cur: null, open: true, speed: 30 }, lib: MUS.hostView(ev), am: (() => { const m = MUS.fresh(ev); return m ? { on: m.on, n: m.list.length, next: m.list.slice(0, 5).map((x) => x.t + (x.a ? ' – ' + x.a : '')) } : null; })(), req: { open: R.open, auto: !!R.auto, ask: R.ask !== false, list: R.list.slice(-200).map((x) => ({ id: x.id, title: x.title, name: x.name, av: x.av, n: Object.keys(x.votes).length, state: x.state, lib: !!x.lib, adds: x.adds || '', prog: !!x.prog, at: ['open', 'queued'].includes(x.state) ? MUS.place(ev, x) : 0, t: x.t })).sort((a, b) => b.n - a.n) }, booth: { state: B.state, photographer: B.photographer && ev.players[B.photographer] ? ev.players[B.photographer].name : '', n: B.n || 0, left: B.left }, msgQ: (ev.msgQ || []).slice(-30), audit: audit(ev), tpls: tplList() };
 }
 function screenData(ev) {
   const m = ev.live.lobby, out = {};
@@ -192,5 +212,5 @@ function playerView(ev, p) {
   return { kar: K && (K.songs.length || K.cur) ? { open: K.open, songs: K.songs.map((s) => ({ id: s.id, title: s.title, artist: s.artist })), queue: K.queue.map((q) => ({ id: q.id, name: q.name, title: q.title, me: q.pid === pid })), cur: K.cur ? { title: K.cur.title, name: K.cur.name, me: K.cur.pid === pid, claps: K.cur.claps } : null } : null, req: reqView(ev, pid), booth: { photographer: B.photographer === pid, taken: !!B.photographer, state: B.state, left: B.left }, door: !!(p && p.present) };
 }
 const nrm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-function npPlayed(ev, title, artist) { const R = reqs(ev), n = nrm(title), na = nrm(artist); if (!n) return; R.list.forEach((r) => { if (r.state !== 'open' && r.state !== 'playing') return; const q = nrm(r.title); if (q && (q === n || (n.length > 3 && q.includes(n)) || (q.length > 3 && n.includes(q)) || (na && q === nrm(artist + ' ' + title)) || (na && q === nrm(title + ' ' + artist)))) r.state = 'played'; }); }
-module.exports = { npPlayed, init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };
+function npPlayed(ev, title, artist) { const R = reqs(ev), n = nrm(title), na = nrm(artist); if (!n) return; R.list.forEach((r) => { if (!['open', 'playing', 'queued'].includes(r.state)) return; if (r.lib) { if (nrm(r.tt) === n && (!na || !r.ta || nrm(r.ta) === na)) r.state = 'played'; return; } const q = nrm(r.title); if (q && (q === n || (n.length > 3 && q.includes(n)) || (q.length > 3 && n.includes(q)) || (na && q === nrm(artist + ' ' + title)) || (na && q === nrm(title + ' ' + artist)))) r.state = 'played'; }); }
+module.exports = { reqAck, reqs, npPlayed, init, host, player, tick, hostData, screenData, playerView, doorAct, doorSnap, boothPhoto, tplList, tplApply, audit, convert };

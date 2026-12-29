@@ -9,6 +9,7 @@
   /* règles (la première qui correspond gagne). Une carte sans règle suit l'onglet d'où elle vient. */
   const RULES = [
     ['reg', /Notifications push|Télécommande|Page publique|Récap de la soirée|Alertes de pause|Fin de la soirée/],
+    ['mus', /Demandes de musique et VirtualDJ/],
     ['now', /Mini-jeux express|Pronostics|Bataille navale|Musique en cours/],
     ['now', /^(📋 Programme$|👥 Joueurs|📺 Aperçu|🍹 Dernier tour|🧭|📺 Écran$|🎁 Animations rapides|Aucun jeu|🎬|🎮)/],
     ['mus', /Karaoké|Musique en cours|Playlist|Mes morceaux|Bibliothèque|🎧|Demandes DJ/],

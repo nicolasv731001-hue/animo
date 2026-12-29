@@ -1,0 +1,28 @@
+/* Animo — « Demandes de musique et VirtualDJ » : connexion, morceaux partagés avec les invités, demandes à valider vers l'Automix */
+(function () {
+  'use strict';
+  const { H, el, btn, check, sect, modal } = window._H, HS = () => (window._H.SNAP || {}).host || {}, say = (p) => Promise.resolve(p).then((r) => { if (r && (r.err || r.msg)) A.toast(r.err || r.msg); return r; }).catch(() => null);
+  const nf = (n) => Number(n || 0).toLocaleString('fr-FR');
+  function folders() {
+    modal('Morceaux que les invités peuvent voir', (box) => {
+      const list = el('div', 'mfl'), hd = el('div', 'row'), draw = () => { const L = (HS().x4 || {}).lib || { src: [] }; hd.textContent = ''; hd.append(el('b', null, nf(L.n) + ' morceaux partagés sur ' + nf(L.all)), btn('Tout cocher', async () => { await H('lib.src', { s: '*', on: true }); setTimeout(draw, 400); }, 'ghost sm'), btn('Tout décocher', async () => { await H('lib.src', { s: '*', on: false }); setTimeout(draw, 400); }, 'ghost sm')); const top = list.scrollTop; list.textContent = ''; (L.src || []).forEach((x) => { const l = el('label', 'mfi'), c = el('input'); c.type = 'checkbox'; c.checked = x.on; c.onchange = async () => { await H('lib.src', { s: x.s, on: c.checked }); setTimeout(draw, 400); }; l.append(c, el('span', null, x.s), el('em', null, nf(x.n))); list.append(l); }); list.scrollTop = top; };
+      box.append(el('p', null, 'Décoche les dossiers que tu ne veux pas montrer. Les invités voient seulement le titre et l\'artiste, jamais tes fichiers.'), hd, list); draw();
+    });
+  }
+  function musCard() {
+    const X = HS().x4 || {}, V = ((HS().x || {}).vdj) || {}, L = X.lib || {}, R = X.req || { list: [] }, on = !!V.bridge, box = el('div', 'mus'), np = (window._H.SNAP.ev || {}).np;
+    const st = el('div', 'must ' + (on ? 'ok' : 'ko')); st.append(el('i'), el('b', null, on ? 'VirtualDJ est connecté' : 'VirtualDJ n\'est pas connecté'), el('span', null, on && np && np.title ? np.title + (np.artist ? ' – ' + np.artist : '') : ''), btn(on ? 'Réglages de connexion' : 'Connecter VirtualDJ', () => window._H.vdjConnect(), on ? 'ghost sm' : 'ok sm')); box.append(st);
+    if (on) { const t = el('div', 'row'); [['play', 'Lecture', 'sm'], ['pause', 'Pause', 'ghost sm'], ['stop', 'Stop', 'ghost sm'], ['next', 'Morceau suivant', 'ghost sm']].forEach(([c, l, k]) => t.append(btn(l, () => say(H('vdj.cmd', { cmd: c })), k))); box.append(t); }
+    const op = R.list.filter((x) => x.state === 'open'), qd = R.list.filter((x) => x.state === 'queued').sort((a, b) => a.t - b.t), line = (x) => { const d = el('div', 'musr'), t = el('div'); t.append(el('b', null, x.title), el('span', null, (x.av || '') + ' ' + x.name + (x.n > 1 ? ' · ' + x.n + ' votes' : '') + (x.lib ? '' : ' · titre écrit à la main') + (x.at ? (x.at === 1 ? ' · déjà dans l\'Automix, le prochain' : ' · déjà dans l\'Automix, dans ' + x.at + ' morceaux') : ''))); d.append(t); return d; };
+    box.append(el('h4', null, 'Demandes à valider (' + op.length + ')')); if (!op.length) box.append(el('div', 'small', 'Aucune demande en attente.'));
+    op.forEach((x) => { const d = line(x); if (x.lib) d.append(btn(x.at ? 'Le laisser à sa place' : 'Ajouter à l\'Automix', () => say(H('req.go', { id: x.id })), 'ok sm'), btn('Juste après', () => say(H('req.go', { id: x.id, where: 'next' })), 'sm')); else d.append(btn('Passé', () => H('req.state', { id: x.id, state: 'played' }), 'sm')); d.append(btn('Refuser', () => H('req.state', { id: x.id, state: 'hidden' }), 'ghost sm')); box.append(d); });
+    if (qd.length) { box.append(el('h4', null, 'Validées (' + qd.length + ')')); qd.forEach((x) => { const d = line(x); d.append(el('em', 'musa ' + x.adds, x.adds === 'ok' ? 'Dans l\'Automix' : x.adds === 'ko' ? 'Refusé par VirtualDJ' : on ? 'Envoi…' : 'En attente de connexion')); if (x.adds === 'ko') d.append(btn('Réessayer', () => say(H('req.go', { id: x.id })), 'sm')); d.append(btn('Passé', () => H('req.state', { id: x.id, state: 'played' }), 'ghost sm')); box.append(d); }); }
+    box.append(el('h4', null, 'Réglages'));
+    if (on) { const m = X.am; box.append(el('div', 'small', m && m.n ? 'Automix : ' + m.n + ' morceau' + (m.n > 1 ? 'x' : '') + ' à venir. Prochains : ' + m.next.slice(0, 3).join(' · ') : 'Je ne vois pas de morceaux dans l\'Automix. Démarre l\'Automix dans VirtualDJ pour que je puisse repérer ceux qui sont déjà programmés.')); }
+    const li = el('div', 'musl'); if (L.all) { li.append(el('span', null, nf(L.n) + ' morceaux partagés avec les invités'), btn('Choisir les dossiers', folders, 'ghost sm'), btn('Relire ma clé USB', () => say(H('lib.rescan')), 'ghost sm')); }
+    else li.append(el('span', null, on ? 'Ta liste de morceaux n\'est pas encore là. Si tu viens de mettre Animo à jour : ferme la fenêtre noire, puis relance lancer-virtualdj.bat. Sinon, patiente un peu.' : 'Branche ta clé USB, connecte VirtualDJ : ta liste de morceaux arrivera toute seule ici.')); box.append(li);
+    const sw = el('div', 'muss'); sw.append(check('rq_open', 'Les invités peuvent demander', { v: R.open !== false, on: (v) => H('req.open', { on: v }) }), check('rq_ask', 'M\'ouvrir une fenêtre à chaque demande', { v: R.ask !== false, on: (v) => H('req.ask', { on: v }) }), check('rq_auto', 'Ajouter tout seul à l\'Automix, sans me demander', { v: !!R.auto, on: (v) => H('req.auto', { on: v }) })); box.append(sw);
+    if (R.list.some((x) => x.state === 'played' || x.state === 'hidden')) box.append(btn('Effacer les demandes passées et refusées', () => H('req.clear'), 'ghost sm')); return sect('🎧 Demandes de musique et VirtualDJ', box);
+  }
+  (window._cards = window._cards || []).push(musCard);
+})();

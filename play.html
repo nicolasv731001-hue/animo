@@ -118,6 +118,15 @@
     const no=el('button','btn ghost','Fermer');no.onclick=()=>m.remove();
     bt.append(un,cl,ok,no);bx.append(cv,cs,sl,bt);m.onclick=e=>{if(e.target===m)m.remove()};document.body.appendChild(m);
   }
+  /* la liste de morceaux du DJ : recherche sur le serveur, demande en un geste */
+  const LQ={q:'',g:'',items:null,total:0,gen:[],seq:0,box:null,n:0};
+  async function reqAdd(d,b){ if(b){b.disabled=true} try{ const r=await act('req.add',d), j=r?await r.json():null; if(!j)return; A.toast(j.err||j.msg||'Demande envoyée au DJ'); if(b&&!j.err){b.textContent='Demandé ✔';LQ.done=LQ.done||{};LQ.done[d.lib]=1;return} }catch(e){} if(b)b.disabled=false }
+  async function libGo(q,g,off){ LQ.q=q;LQ.g=g; const my=++LQ.seq; try{ const r=await A.api('/api/lib?e='+code+'&pid='+sess.pid+'&t='+encodeURIComponent(sess.token)+'&q='+encodeURIComponent(q)+'&g='+encodeURIComponent(g)+'&off='+off); if(my!==LQ.seq)return; LQ.items=off?LQ.items.concat(r.items):r.items; LQ.total=r.total; LQ.gen=r.genres; libDraw() }catch(e){} }
+  function libDraw(){ const w=LQ.box; if(!w)return; const gs=w.querySelector('.lbg'), sl=gs?gs.scrollLeft:0; w.textContent=''; if(LQ.gen.length>1){ const t=el('div','lbg'); [''].concat(LQ.gen).forEach(g=>{const b=el('button',g===LQ.g?'on':'',g||'Tout');b.type='button';b.onclick=()=>libGo(LQ.q,g,0);t.appendChild(b)}); w.appendChild(t); t.scrollLeft=sl }
+    if(!LQ.items){w.appendChild(el('div','small','Chargement…'));return} const l=el('div','lbl'); LQ.items.forEach(x=>{const d=el('div','lbi'),t=el('div');t.append(el('b',null,x.t),el('span',null,x.a||''));if(x.pg)t.append(el('em',null,'Déjà programmé'));const b=el('button','btn sm',(LQ.done||{})[x.id]?'Demandé ✔':'Demander');b.type='button';b.disabled=!!(LQ.done||{})[x.id];b.onclick=()=>reqAdd({lib:x.id},b);d.append(t,b);l.appendChild(d)}); if(!LQ.items.length)l.appendChild(el('div',null,'Aucun morceau trouvé. Essaie juste un mot du titre ou de l\'artiste.')); if(LQ.total>LQ.items.length){const b=el('button','btn ghost block','Voir plus ('+(LQ.total-LQ.items.length)+')');b.type='button';b.onclick=()=>libGo(LQ.q,LQ.g,LQ.items.length);l.appendChild(b)} w.appendChild(l) }
+  /* « validé » / « refusé » : l'invité est prévenu, même s'il est sur un autre onglet */
+  let myReq=null; function reqNews(s){ const m=((s.x4p||{}).req||{}).my; if(!m)return; const n={}; m.forEach(x=>{n[x.id]=x.s; if(myReq&&myReq[x.id]!==x.s&&!(x.s==='queued'&&x.pg)){ if(x.s==='queued')A.toast('🎧 Programmé par le DJ : '+x.title); else if(x.s==='hidden')A.toast('Pas possible cette fois : '+x.title) }}); myReq=n }
+
   /* ---------- Envoyer : tout ce qu'un invité peut envoyer, au même endroit ---------- */
   let SV='', SD={};
   const SEND=[
@@ -136,9 +145,15 @@
     ['ded','🎂','Une dédicace','Un anniversaire à fêter ?',s=>s.x4p&&s.ev.dedOn!==false,(s,card)=>{ const x=s.x4p||{};
     if(s.ev.dedOn!==false){ const c=card('🎂 Dédicace / anniversaire'); const ty=el('select'); [['birthday','🎂 Joyeux anniversaire'],['ded','💌 Dédicace']].forEach(([v,l])=>{const o=el('option',null,l);o.value=v;ty.appendChild(o)}); const to=el('input'); to.placeholder='Pour qui ?'; to.maxLength=40; const tx=el('input'); tx.placeholder='Ton petit mot (facultatif)'; tx.maxLength=120; const b=el('button','btn block','Envoyer à l\'animateur'); b.onclick=()=>{ if(!to.value.trim()){A.toast('Dis pour qui !');return} act('ded.add',{type:ty.value,to:to.value,text:tx.value}); to.value=tx.value=''; A.toast('Envoyé : l\'animateur valide avant l\'écran ✔') }; c.append(ty,to,tx,b) }
     }],
-    ['req','🎧','Une musique','Demande un morceau au DJ',s=>{const q=(s.x4p||{}).req;return q&&(q.open||q.list.length||q.now)},(s,card)=>{ const x=s.x4p||{};
-    if(x.req&&(x.req.open||x.req.list.length||x.req.now)){ const c=card('🎧 Demandes pour le DJ'); if(x.req.now) c.appendChild(el('div',null,'▶ En ce moment : '+x.req.now)); if((x.req.played||[]).length) c.appendChild(el('div','small muted','Déjà passés : '+x.req.played.join(' · '))); if(x.req.open){ const f=el('form','inp'); const i=el('input'); i.placeholder='Titre – artiste'; i.maxLength=80; const b=el('button','btn','Proposer'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault(); if(!i.value.trim())return; act('req.add',{title:i.value}); i.value=''; A.toast('Proposé ✔')}; c.appendChild(f) }
-      x.req.list.forEach(r=>{ const b=el('button','btn block '+(r.mine?'':'ghost'),(r.mine?'👍 ':'☆ ')+r.n+' · '+r.title+' ('+r.name+')'); b.onclick=()=>act('req.vote',{id:r.id}); c.appendChild(b) }) }
+    ['req','🎧','Une musique','Choisis dans la liste du DJ',s=>{const q=(s.x4p||{}).req;return q&&(q.open||q.list.length||q.now)},(s,card)=>{ const x=s.x4p||{};
+const R=x.req; if(!R)return; const c=card(R.lib?'🎧 '+tr('La musique du DJ'):'🎧 Demandes pour le DJ'), S={hidden:'Pas possible cette fois',queued:'Programmé, il arrive bientôt',played:'Déjà passé',playing:'En ce moment'};
+    if(R.now) c.appendChild(el('div',null,'▶ En ce moment : '+R.now));
+    if(!R.open) c.appendChild(el('p',null,'Les demandes sont fermées pour le moment.'));
+    else if(R.lib){ const i=el('input'); i.placeholder='Titre ou artiste…'; i.type='search'; i.setAttribute('aria-label','Chercher un morceau'); i.value=LQ.q; let tm; i.oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>libGo(i.value,LQ.g,0),220)}; const r=el('div','lbr'); c.append(el('div','small',R.lib.toLocaleString('fr-FR')+' morceaux : cherche, puis touche « Demander ».'),i,r); LQ.box=r; libDraw(); if(!LQ.items||LQ.n!==R.lib){LQ.n=R.lib;libGo(LQ.q,LQ.g,0)} }
+    if(R.open){ const f=el('form','inp'); const i=el('input'); i.placeholder='Titre – artiste'; i.maxLength=80; const b=el('button','btn','Proposer'); b.type='submit'; f.append(i,b); f.onsubmit=ev=>{ev.preventDefault(); if(!i.value.trim())return; reqAdd({title:i.value}); i.value=''}; if(R.lib){const d=el('details');d.append(el('summary',null,'Je ne trouve pas mon morceau'),f);c.appendChild(d)} else c.appendChild(f) }
+    if(R.my&&R.my.length){ const c2=card('Mes demandes'); R.my.slice().reverse().forEach(m=>{const d=el('div','lbm '+m.s);d.append(el('b',null,m.title),el('span',null,S[m.s]||''));c2.appendChild(d)}) }
+    if(R.list.length){ const c3=card('Demandes en attente'); c3.appendChild(el('div','small','Touche un morceau pour voter.')); R.list.forEach(r=>{ const b=el('button','btn block '+(r.mine?'':'ghost'),(r.mine?'👍 ':'☆ ')+r.n+' · '+r.title); b.onclick=()=>act('req.vote',{id:r.id}); c3.appendChild(b) }) }
+    if((R.soon||[]).length||(R.played||[]).length){ const c4=card('Ce soir'); if(R.soon.length)c4.appendChild(el('div',null,'Bientôt : '+R.soon.join(' · '))); if(R.played.length)c4.appendChild(el('div','small','Déjà passés : '+R.played.join(' · '))) }
     }],
     ['qna','❓','Une question','Pour l\'animateur',s=>(s.x6p||{}).qna,(s,card)=>{ const x=s.x6p||{};
     const inp=(ph,type)=>{const i=el('input');i.placeholder=ph;if(type)i.type=type;i.style.cssText='width:100%;margin:.3em 0';return i};
@@ -292,7 +307,7 @@
     if(ex.poll){ if(!pb.firstChild){const c=el('div','pollcard');c.id='pc';pb.appendChild(c)} A.render($('#pc'),ex.poll,ctx) } else pb.textContent='';
     A.render($('#b-sport'),[].concat(ex.boards||[],ex.tour||[],...(ex.ranks||[])),ctx);
     A.render($('#b-duel'),s.duelBlocks||[],ctx); A.render($('#b-pred'),s.predBlocks||[],ctx);
-    drawMe(s); drawSend(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
+    try{reqNews(s)}catch(e){} drawMe(s); drawSend(s); drawWallet(s); A.render($('#b-rank'),[{t:'rank',title:'🏆 '+tr('Classement'),rows:(s.lb||[]).map(r=>Object.assign({},r,{me:s.me&&r.id===s.me.id}))}],ctx);
     const sig=JSON.stringify([!!ex.tour,!!ex.boards,(ex.ranks||[]).length,!!s.predBlocks,!!s.duelBlocks,s.duelBadge,s.ev.duels,!!s.wallet,sendList(s).length>0]); if(drawTabs._s!==sig){drawTabs._s=sig;drawTabs(s)}
     const rb=$('#reactbar'); if(s.ev.reactions&&!rb.firstChild)EMO.forEach(e=>{const b=el('button',null,e);b.onclick=()=>act('react',{e});rb.appendChild(b)}); if(!s.ev.reactions)rb.textContent='';
     const tk=s.ev.ticker||''; const t=$('#tick'); const tsg=tk+'|'+s.ev.tickerSpeed+'|'+s.ev.tickerSecs+s.ev.tickerColor+s.ev.tickerBg+s.ev.tickerSize; if(t._t!==tsg){t._t=tsg;t.textContent='';if(tk){const n=A.tickerNode(tk,s.ev.tickerSpeed,{color:s.ev.tickerColor,bg:s.ev.tickerBg,size:s.ev.tickerSize,secs:s.ev.tickerSecs});n.className='ticker';t.appendChild(n)}}
