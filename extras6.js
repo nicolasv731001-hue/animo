@@ -209,13 +209,14 @@ const MG_HOW = {
 const mg = (ev) => X(ev).mg || null;
 const mgWait = (m) => !!(m && m.until && now() < m.until);
 const online = (ev) => PL(ev).filter((p) => !p.bot && L.isOnline(p));
+const mgOut = (m, p) => !!(m && m.only && !m.only.includes(p.id)); /* « Qui joue ? » */
 function mgStart(ev, d) {
   const type = d.type; if (!MG_TYPES[type]) return { err: 'Mini-jeu inconnu' };
-  const m = { id: rid(3), type, state: 'open', prompt: clean(d.prompt, 160), subs: {}, pts: Math.max(1, Math.min(1000, +d.pts || 50)), res: null, t0: now() }; { const lim = Math.round(+d.limit || 0); if (lim > 0 && ['qui', 'prix', 'pyramide', 'sondage'].includes(type)) m.limit = Math.min(600, Math.max(5, lim)); }
+  const m = { id: rid(3), type, state: 'open', prompt: clean(d.prompt, 160), subs: {}, pts: Math.max(1, Math.min(1000, +d.pts || 50)), res: null, t0: now() }; { const o = require('./mineurs').cleanOnly(ev, d.only); if (o) m.only = o; } { const lim = Math.round(+d.limit || 0); if (lim > 0 && ['qui', 'prix', 'pyramide', 'sondage'].includes(type)) m.limit = Math.min(600, Math.max(5, lim)); }
   if (type === 'qui') { m.answer = clean(d.answer, 60); m.hints = String(d.hints || '').split(/\r?\n/).map((x) => clean(x, 100)).filter(Boolean).slice(0, 10); if (!m.answer || !m.hints.length) return { err: "Réponse et au moins un indice (un par ligne) requis" }; m.shown = 1; m.found = []; m.prompt = m.prompt || 'Qui suis-je ?'; }
   if (type === 'prix') { m.answer = +String(d.answer).replace(',', '.'); if (!(m.answer > 0)) return { err: 'Prix juste requis' }; m.emoji = clean(d.emoji, 4) || '🎁'; if (!m.prompt) return { err: "Nom de l'objet requis" }; m.pts = Math.max(1, +d.pts || 100); }
   if (type === 'pyramide' && !m.prompt) return { err: 'Thème requis' };
-  if (type === 'commun') { const o = L.shuffle(online(ev)).slice(0, 2); if (o.length < 2) return { err: 'Il faut au moins 2 joueurs connectés' }; m.pair = o.map((p) => p.id); m.round = 1; m.last = null; m.prompt = m.prompt || 'Tapez le même mot !'; }
+  if (type === 'commun') { const o = L.shuffle(online(ev).filter((p) => !mgOut(m, p))).slice(0, 2); if (o.length < 2) return { err: 'Il faut au moins 2 joueurs connectés' }; m.pair = o.map((p) => p.id); m.round = 1; m.last = null; m.prompt = m.prompt || 'Tapez le même mot !'; }
   if (type === 'vrai') { m.state = 'collect'; m.stmts = []; m.cur = null; m.prompt = m.prompt || 'Écris une phrase sur toi : vraie ou fausse ?'; }
   if (type === 'doigts') { m.secs = Math.max(3, Math.min(60, +d.secs || 10)); m.state = 'ready'; m.prompt = 'Tapote le plus vite possible !'; }
   if (type === 'sondage' && !m.prompt) return { err: 'Question requise (ex. « le plus susceptible d\'oublier son sac »)' };
@@ -225,7 +226,7 @@ function mgStart(ev, d) {
 }
 const nm = (ev, pid) => (ev.players[pid] || {}).name || '?';
 function mgPlayer(ev, p, a, d) {
-  const m = mg(ev); if (!/^mg\./.test(a)) return false; if (!m) return true; d = d || {}; if (mgWait(m) && a === 'mg.sub') return true;
+  const m = mg(ev); if (!/^mg\./.test(a)) return false; if (!m || mgOut(m, p)) return true; d = d || {}; if (mgWait(m) && a === 'mg.sub') return true;
   if (a === 'mg.sub') {
     const v = clean(d.v, m.type === 'vrai' ? 120 : 60); if (!v && m.type !== 'pari') return true;
     if (m.type === 'qui' && m.state === 'open') { if (m.found.includes(p.id)) return true; if (norm(v) === norm(m.answer) || (norm(m.answer).length > 4 && L.lev && L.lev(norm(v), norm(m.answer)) <= 1)) { const pts = Math.max(5, Math.round(m.pts * (m.hints.length - m.shown + 1) / m.hints.length)); m.found.push(p.id); m.subs[p.id] = { v: '✔', pts }; L.award(ev, null, p.id, pts, 'Qui suis-je ?'); p._x6msg = { t: now(), m: '🎉 Bravo ! +' + pts + ' pts' }; } else p._x6msg = { t: now(), m: '❌ Raté, essaie encore' }; return true; }
@@ -267,7 +268,7 @@ function mgHost(ev, a, d) {
   if (a === 'mg.reveal') { if (m.type === 'qui') { m.state = 'reveal'; m.res = { lines: [{ l: '🕵 ' + m.answer, r: m.found.length + ' trouvé(s)' }] }; return { ok: true }; } return mgReveal(ev, m, d); }
   if (a === 'mg.next' && m.type === 'vrai') { const used = m.used || (m.used = []); const c = L.shuffle(m.stmts.filter((x) => !used.includes(x.pid)))[0]; if (!c) return { err: 'Plus de phrases' }; used.push(c.pid); m.cur = c; m.state = 'vote'; m.res = null; return { ok: true }; }
   if (a === 'mg.go' && m.type === 'doigts') { m.state = 'run'; m.endAt = now() + m.secs * 1000; m.subs = {}; return { ok: true }; }
-  if (a === 'mg.again' && m.type === 'commun') { m.pair = L.shuffle(online(ev)).slice(0, 2).map((p) => p.id); m.subs = {}; m.round = 1; m.state = 'open'; m.last = null; m.res = null; return { ok: true }; }
+  if (a === 'mg.again' && m.type === 'commun') { m.pair = L.shuffle(online(ev).filter((p) => !mgOut(m, p))).slice(0, 2).map((p) => p.id); m.subs = {}; m.round = 1; m.state = 'open'; m.last = null; m.res = null; return { ok: true }; }
   return { err: 'Action inconnue' };
 }
 function mgTick(ev, t) {
@@ -278,7 +279,7 @@ function mgTick(ev, t) {
   m.res = { lines: arr.slice(0, 8).map(([pid, s], i) => ({ l: ['🥇 ', '🥈 ', '🥉 '][i] || '' + nm(ev, pid), r: s.v + ' taps' })).map((x, i) => (i < 3 ? { l: x.l + nm(ev, arr[i][0]), r: x.r } : x)) }; return true;
 }
 function mgView(ev, p) {
-  const m = mg(ev); if (!m) return null; const mine = m.subs[p.id], base = { id: m.id, type: m.type, state: m.state, prompt: m.prompt, name: MG_TYPES[m.type], limitAt: m.limit && m.state === 'open' ? m.limitAt || 0 : 0 };
+  const m = mg(ev); if (!m || mgOut(m, p)) return null; const mine = m.subs[p.id], base = { id: m.id, type: m.type, state: m.state, prompt: m.prompt, name: MG_TYPES[m.type], limitAt: m.limit && m.state === 'open' ? m.limitAt || 0 : 0 };
   if (mgWait(m)) return Object.assign(base, { explain: { how: MG_HOW[m.type] || '', hold: !!m.hold, until: m.until } });
   if (m.type === 'qui') return Object.assign(base, { hints: m.hints.slice(0, m.shown), found: m.found.includes(p.id), res: m.state === 'reveal' ? m.res : null });
   if (m.type === 'prix') return Object.assign(base, { emoji: m.emoji, mine: mine ? mine.v : null, res: m.res });
@@ -286,7 +287,7 @@ function mgView(ev, p) {
   if (m.type === 'commun') return Object.assign(base, { inPair: m.pair.includes(p.id), pair: m.pair.map((id) => nm(ev, id)), mine: mine ? mine.v : '', round: m.round, last: m.last, res: m.res });
   if (m.type === 'vrai') return Object.assign(base, { mine: !!m.stmts.find((x) => x.pid === p.id), cur: m.cur ? { text: m.cur.text, who: nm(ev, m.cur.pid), mineStmt: m.cur.pid === p.id, my: m.cur.votes[p.id] } : null, res: m.res });
   if (m.type === 'doigts') return Object.assign(base, { left: m.state === 'run' ? Math.max(0, m.endAt - now()) : 0, mine: mine ? mine.v : 0, res: m.res });
-  if (m.type === 'sondage') return Object.assign(base, { mine: mine ? mine.v : '', cands: PL(ev).filter((x) => !x.bot && x.id !== p.id).slice(0, 80).map((x) => ({ id: x.id, n: x.name, av: x.av })), res: m.res });
+  if (m.type === 'sondage') return Object.assign(base, { mine: mine ? mine.v : '', cands: PL(ev).filter((x) => !mgOut(m, x) && !x.bot && x.id !== p.id).slice(0, 80).map((x) => ({ id: x.id, n: x.name, av: x.av })), res: m.res });
   if (m.type === 'pari') return Object.assign(base, { opts: m.opts, mine: mine || null, max: Math.min(500, Math.max(0, p.score || 0)), win: m.win, res: m.res });
   return base;
 }

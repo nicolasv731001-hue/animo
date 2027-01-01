@@ -12,14 +12,20 @@
 </div>
 <div id="wclock" class="hidden"></div><div id="wrank" class="hidden"></div>
 <div class="reacts" id="reacts"></div><div class="chatov" id="chat"></div>
-<div class="soundgate" id="gate">🔊 Clique pour activer le son</div>
+<button class="soundgate" id="gate" type="button">Clique ici : plein écran et son</button>
 <div class="panelov hidden" id="panel"><div class="in"><div class="blocks" id="pblocks"></div></div></div>
 <script>if(/[?&]preview=1/.test(location.search)){var _st=document.createElement('style');_st.textContent='#gate,.soundgate{display:none!important}';document.head.appendChild(_st);HTMLMediaElement.prototype.play=function(){return Promise.resolve()};window.AudioContext=window.webkitAudioContext=undefined;try{window.speechSynthesis.speak=function(){}}catch(e){}}</script><script src="catalog.js"></script><script src="qr.js"></script><script src="common.js"></script><script src="pcfs.js"></script>
 <script>
 (function(){
   if(A.q('cb')==='1'||(function(){try{return localStorage.getItem('animo_cb')==='1'}catch(e){return false}})())document.body.classList.add('cb'); const code=A.q('e'); if(!code){document.body.innerHTML='<p style="padding:2em">Ajoute ?e=CODE à l\'adresse.</p>';return}
   const stage=A.$('#stage'), panel=A.$('#panel'), pb=A.$('#pblocks'), ctx={role:'screen',send(){}};
-  const gate=A.$('#gate'); gate.onclick=()=>{A.unlock();A.sound('ding');gate.remove()}; setTimeout(()=>{if(A.unlock())gate.remove()},400);
+  /* premier clic ou première touche, n'importe où : plein écran + son. Le bouton revient quand on bouge la souris hors du plein écran */
+  const gate=A.$('#gate'), pvw=/[?&]preview=1/.test(location.search); let gOk=false, gT=0, idle=0;
+  const gUp=()=>{ const full=A.fs.on()||!A.fs.can(); gate.textContent=gOk?'Plein écran':full?'Clique pour activer le son':'Clique ici : plein écran et son'; gate.classList.toggle('big',!gOk); gate.style.display=gOk&&(full||Date.now()>gT)?'none':'' };
+  const gGo=e=>{ if(pvw||(e&&e.type==='keydown'&&['F11','Escape','F5','Tab','Alt','Control','Shift','Meta'].includes(e.key)))return; const f=!gOk; A.unlock(); gOk=true; if(f)A.sound('ding'); A.fs.go(); gT=0; setTimeout(gUp,500); gUp() };
+  if(!pvw){ document.addEventListener('click',gGo); document.addEventListener('keydown',gGo); A.awake(); gUp();
+    window.addEventListener('message',e=>{ if(e.origin===location.origin&&e.data==='animo-fs')gGo() });
+    document.addEventListener('mousemove',()=>{ document.body.style.cursor=''; clearTimeout(idle); idle=setTimeout(()=>{document.body.style.cursor='none'},3000); if(gOk){ gT=Date.now()+4000; gUp(); setTimeout(gUp,4100) } }); ['fullscreenchange','webkitfullscreenchange','resize'].forEach(k=>addEventListener(k,gUp)) }
   let lastTick='', spTimer=null, spKey='';
   function lobby(s){
     const url=location.origin+'/play.html?e='+s.ev.code, w=document.createElement('div'); w.className='lobby';

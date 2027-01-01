@@ -25,9 +25,10 @@ function same(a, b) {
 }
 
 /* public du jeu en cours de calcul (voir mineurs.js) : '' = tout le monde, 'adult' = 18 ans et plus, 'minor' = moins de 18 ans */
-const ctx = { aud: '' };
+/* only : liste des joueurs choisis par l'animateur pour ce jeu (null = tout le monde) */
+const ctx = { aud: '', only: null };
 const young = (p) => !p.bot && !p.walkin && (!!p.minor || p.ageU !== false);
-const allPlayers = (ev) => Object.values(ev.players).filter((p) => !p.kicked && (!ctx.aud || (ctx.aud === 'adult' ? !young(p) : !!p.minor)));
+const allPlayers = (ev) => Object.values(ev.players).filter((p) => !p.kicked && (!ctx.only || ctx.only.includes(p.id)) && (!ctx.aud || (ctx.aud === 'adult' ? !young(p) : !!p.minor)));
 const isOnline = (p) => p.conn > 0 || now() - (p.seen || 0) < 25000;
 const online = (ev) => allPlayers(ev).filter(isOnline);
 const pname = (ev, id) => (ev.players[id] ? ev.players[id].name : '?');
@@ -169,7 +170,7 @@ const needBreak = (st) => { const n = Math.round(+st.cfg.series || 0), pc = st.n
       const st = { phase: 'intro', phaseAt: now(), r: -1, rs: (item.rounds || []).map((r) => Object.assign({}, fixed, r)), cfg, ans: {}, fb: {}, res: null, gain: {}, tgain: {}, name: item.title || game.name, emoji: cfg.emoji || game.emoji, key: game.key, desc: game.desc, startedAt: 0, endsAt: 0, total: 0, rd: null, how: game.gh || (game.mode ? game.how : '') || '', exs: (game.sample || []).slice(0, 8), fixedR: fixed };
       filterRounds(st, ev); st.repOk = require('./buzz').canBuzz(game);
       if (h.init) h.init(ev, st, item);
-      if (h.build && (h.always || !st.rs.length)) st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r)); filterRounds(st, ev);
+      if (h.build && (h.always || !st.rs.length || (st.key === 'blindtest' && cfg.src === 'vdj'))) /* musique du DJ : c'est le morceau joué qui fait la question, avec ou sans buzzer */ st.rs = (h.build(ev, st) || st.rs).map((r) => Object.assign({}, fixed, r)); filterRounds(st, ev);
       { const nb = Math.min(200, Math.round(+st.cfg.nbRounds || 0)); if (nb > 0 && st.rs.length) { if (nb <= st.rs.length) st.rs = st.rs.slice(0, nb); else { let out = st.rs.slice(); while (out.length < nb) out = out.concat(shuffle(st.rs.slice())); st.rs = out.slice(0, nb); } } }
       { const pr = explainCfg(ev, st).practice; if (pr > 0) addPractice(ev, st, pr); }
       introStart(ev, st);

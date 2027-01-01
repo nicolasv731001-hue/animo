@@ -44,7 +44,7 @@
   A.resize = (file, max, q) => new Promise((ok, ko) => {
     const img = new Image(), u = URL.createObjectURL(file);
     img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((b) => (b ? ok(b) : ko(new Error('Image illisible'))), 'image/jpeg', q || 0.82); };
-    img.onerror = () => ko(new Error('Image illisible')); img.src = u;
+    img.onerror = () => ko(new Error('Image illisible : essaie avec « Prendre une photo »')); img.src = u;
   });
 
   /* ---------- choix de l'avatar : familles + grille qui défile (inscription et « Moi ») ---------- */
@@ -78,28 +78,62 @@
     await v.play(); return stop;
   };
 
+  /* ---------- l'écran ne s'éteint pas pendant la soirée (téléphones des joueurs, écran de la salle) ---------- */
+  A.awake = () => { let l = null, want = 0; const go = async () => { if (!want || l || document.hidden || !navigator.wakeLock) return; try { l = await navigator.wakeLock.request('screen'); l.addEventListener('release', () => { l = null; }); } catch (e) { l = null; } };
+    const first = () => { want = 1; go(); }; document.addEventListener('click', first); document.addEventListener('visibilitychange', go); first(); };
+  /* plein écran : Chrome, Edge, Firefox, Safari d'ordinateur, téléviseurs */
+  A.fs = { can: () => { const d = document.documentElement; return !!(d.requestFullscreen || d.webkitRequestFullscreen); }, on: () => !!(document.fullscreenElement || document.webkitFullscreenElement) || (innerHeight >= screen.height - 2 && innerWidth >= screen.width - 2), go: () => { const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen; if (!f || document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = f.call(d, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* */ } } };
+
   /* ---------- flux temps réel ---------- */
   A.connect = (o) => {
-    const qs = new URLSearchParams({ e: o.e, role: o.role }); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok()); if (/[?&](preview=1|pv=)/.test(location.search)) qs.set('pv', '1');
-    let es, dead = 0, stopped = 0, lost = 0;
+    const qs = new URLSearchParams({ e: o.e, role: o.role }), pv = /[?&](preview=1|pv=)/.test(location.search); if (o.pid) { qs.set('pid', o.pid); qs.set('t', o.t); } if (o.role === 'host') qs.set('k', A.tok()); if (pv) qs.set('pv', '1');
+    let es, dead = 0, stopped = 0, lost = 0, hid = 0, otm = 0, heard = Date.now(), good = Date.now(), opened = Date.now(), slow = 0, polling = 0, pb = 0;
     const nb = () => { let b = document.getElementById('netbar'); if (!b) { b = document.createElement('div'); b.id = 'netbar'; b.setAttribute('role', 'status'); document.body.appendChild(b); } return b; };
-    const netLost = () => { if (stopped) return; lost = 1; const b = nb(); b.className = 'bad'; b.textContent = '📡 Connexion perdue — reconnexion automatique… ne ferme pas la page, ton score est gardé.'; };
-    const netBack = () => { if (!lost) return; lost = 0; const b = nb(); b.className = 'good'; b.textContent = '✅ Reconnecté !'; setTimeout(() => { if (!lost) b.className = 'hide'; }, 2200); A._flush && A._flush(); };
-    window.addEventListener('offline', netLost); window.addEventListener('online', () => { try { es && es.close(); } catch (e) { /* */ } dead = 0; open(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped && (!es || es.readyState !== 1)) { try { es && es.close(); } catch (e) { /* */ } open(); } });
+    const netLost = () => { if (stopped || lost) return; lost = 1; const b = nb(); b.className = 'bad'; b.textContent = '📡 Connexion perdue — reconnexion automatique… ne ferme pas la page, ton score est gardé.'; o.onStatus && o.onStatus(false); };
+    const netBack = () => { good = Date.now(); if (!lost) return; lost = 0; const b = nb(); b.className = 'good'; b.textContent = '✅ Reconnecté !'; setTimeout(() => { if (!lost) b.className = 'hide'; }, 2200); o.onStatus && o.onStatus(true); A._flush && A._flush(); };
+    const bye = () => { stopped = 1; es && es.close(); o.onBye && o.onBye(); };
+
+    /* l'état est reçu par morceaux, chacun avec son numéro : on garde toujours le plus récent, d'où qu'il vienne (flux, réponse directe, secours) */
+    const K = new Map();
+    const take = (d) => {
+      const v = d._v || 0; let ch = 0; for (const k in d) { if (k === '_v' || k === '_d' || k === '_x') continue; const c = K.get(k); if (c && c.v > v) continue; K.set(k, { v, s: JSON.stringify(d[k]) }); ch = 1; }
+      (d._d ? d._x || [] : [...K.keys()].filter((k) => !(k in d))).forEach((k) => { const c = K.get(k); if (c && c.s !== undefined && c.v <= v) { K.set(k, { v }); ch = 1; } }); if (!ch) return;
+      const r = [], h = []; K.forEach((c, k) => { if (c.s === undefined) return; if (k.slice(0, 5) === 'host/') h.push(JSON.stringify(k.slice(5)) + ':' + c.s); else r.push(JSON.stringify(k) + ':' + c.s); }); if (h.length) r.push('"host":{' + h.join(',') + '}');
+      try { o.onSnap(JSON.parse('{' + r.join(',') + '}')); } catch (e) { console.error(e); }
+    };
+    A._take = (d) => { if (d && d._v) take(d); };
+
+    /* secours : on va chercher l'état soi-même quand le flux se tait ou arrive en retard */
+    const poll = async () => { if (pb || stopped || document.hidden) return; pb = 1; const ac = window.AbortController ? new AbortController() : null, tm = setTimeout(() => ac && ac.abort(), 7000);
+      try { const r = await fetch('/api/now?' + qs, { cache: 'no-store', signal: ac ? ac.signal : undefined }); if (r.status === 204) return bye(); if (r.ok) { take(await r.json()); netBack(); } } catch (e) { /* pas de réseau : le bandeau s'affichera */ } finally { clearTimeout(tm); pb = 0; } };
+    const again = () => { if (stopped) return; try { es && es.close(); } catch (e) { /* */ } clearTimeout(otm); dead = 0; open(); };
+    window.addEventListener('offline', netLost); window.addEventListener('online', () => { again(); poll(); });
+    /* au retour sur la page, un iPhone croit souvent la ligne encore ouverte alors qu'elle est morte : on en rouvre une neuve, et on se met à jour sans attendre */
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); return; } good = Date.now(); if (!es || es.readyState !== 1 || Date.now() - hid > 3000) { poll(); again(); } });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) { poll(); again(); } });
+    let lp = 0; setInterval(() => {
+      if (stopped || document.hidden) return; const t = Date.now(), mute = t - heard; /* le serveur donne signe de vie toutes les 5 s */
+      polling = mute > 9000 || slow >= 2 ? 1 : 0; if (polling && t - lp > 1400) { lp = t; poll(); } if (mute > 12000 && t - opened > 12000) again(); if (t - good > 9000) netLost();
+    }, 500);
+
+    /* heure du serveur, au plus juste : on garde la mesure la plus rapide (sert aux minuteurs et à repérer un flux en retard) */
+    let best = 1e9, bn = 0; const beat = async () => { if (stopped || document.hidden) return; const a = Date.now(); try { const r = await fetch('/api/beat', { cache: 'no-store' }); const s = +(await r.text()), rt = Date.now() - a; if (!s) return; A.rtt = rt; best += 40; if (rt < best) { best = rt; A.off = Math.round(s + rt / 2 - Date.now()); A._hs = 1; } } catch (e) { /* */ } };
+    const beats = () => { beat(); setTimeout(beats, ++bn < 4 ? 1500 : 25000); }; if (!pv) beats();
+
     function open() {
-      es = new EventSource('/api/stream?' + qs);
-      es.onopen = () => { dead = 0; netBack(); o.onStatus && o.onStatus(true); };
-      es.onmessage = (m) => { try { o.onSnap(JSON.parse(m.data)); } catch (e) { console.error(e); } };
+      const me = es = new EventSource('/api/stream?' + qs); opened = Date.now();
+      const ok = () => { heard = Date.now(); if (slow < 2) netBack(); };
+      es.onopen = () => { dead = 0; ok(); };
+      es.onmessage = (m) => { if (me !== es) return; ok(); let d = null; try { d = JSON.parse(m.data); } catch (e) { return; } take(d); };
       es.addEventListener('kicked', (e) => { let d = {}; try { d = JSON.parse(e.data) || {}; } catch (er) { /* */ } stopped = 1; es.close(); o.onKicked && o.onKicked(d); });
-      es.addEventListener('bye', () => { stopped = 1; es.close(); o.onBye && o.onBye(); });
-      es.addEventListener('ping', (m) => { const s = +m.data; if (s) A.off = s - Date.now(); });
+      es.addEventListener('bye', bye);
+      es.addEventListener('ping', (m) => { ok(); const s = +m.data; if (!s) return; if (!A._hs) { A.off = s - Date.now(); return; } const lag = A.now() - s; if (lag > 2500) slow = Math.min(4, slow + 1); else if (lag < 1500) slow = Math.max(0, slow - 1); });
       es.addEventListener('stroke', (m) => { const d = JSON.parse(m.data); cvEvent('stroke', d); });
       es.addEventListener('clear', (m) => cvEvent('clear', JSON.parse(m.data)));
       es.addEventListener('strokes', (m) => cvEvent('strokes', JSON.parse(m.data)));
-      es.onerror = () => { if (stopped) return; netLost(); o.onStatus && o.onStatus(false); if (es.readyState === 2) { es.close(); dead++; if (dead > 4 && o.onFatal) o.onFatal(); setTimeout(open, Math.min(8000, 1500 * dead)); } };
+      es.onerror = () => { if (stopped || me !== es) return; poll(); if (es.readyState === 2) { es.close(); dead++; if (dead > 4 && o.onFatal) o.onFatal(); clearTimeout(otm); otm = setTimeout(open, Math.min(8000, 1500 * dead)); } };
     }
-    open(); return () => es && es.close();
+    open(); return () => { stopped = 1; es && es.close(); };
   };
   /* actions mises en file d'attente si le réseau saute, rejouées à la reconnexion */
   const Q = []; A._flush = () => { const t = Date.now(); while (Q.length) { const x = Q.shift(); if (t - x.t < 45000) x.f(); } };
@@ -627,7 +661,7 @@
     const ae = document.activeElement; let fk = null, fs = null; if (ae && root.contains(ae) && ae.dataset && ae.dataset.keep) { fk = ae.dataset.keep; fs = ae.dataset.f; }
     const wl = B.wheel && (blocks.find((b) => b.t === 'wheel') || null);
     const frag = document.createDocumentFragment();
-    blocks.forEach((b) => { try { const f = B[b.t]; const n = f && f(b, ctx.role); if (n) frag.appendChild(n); if (b.t === 'wheel' && n) spinTo(n, b.spin); } catch (e) { console.error('bloc', b.t, e); } });
+    blocks.forEach((b, bi) => { try { const f = B[b.t]; const n = f && f(b, ctx.role); if (n && b.t === 'head' && blocks[bi + 1] && blocks[bi + 1].t === 'timer') n.classList.add('ht'); if (n) frag.appendChild(n); if (b.t === 'wheel' && n) spinTo(n, b.spin); } catch (e) { console.error('bloc', b.t, e); } });
     Object.keys(root._p).forEach((k) => { if (!root._used.has(k)) delete root._p[k]; });
     root.replaceChildren(frag);
     if (fk != null) { const t = [...root.querySelectorAll('[data-keep]')].find((x) => x.dataset.keep === fk && (x.dataset.f || null) === (fs || null)); if (t) { t.focus(); try { t.setSelectionRange(t.value.length, t.value.length); } catch (e) { /* */ } } }

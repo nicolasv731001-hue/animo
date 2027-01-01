@@ -81,10 +81,11 @@
       else if (prog.some((p) => p.done) && isHost()) c.append(btn('Recommencer la soirée', () => H.restart(), 'ok'));
       c.append(btn('Jeux libres', libre, 'ghost'), btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'ghost onlytel'), btn('Prêt pour ce soir ?', () => popup('pret'), 'ghost')); box.append(ambLine(), c); return box;
     }
-    const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), end = timerOf(); if (end) tm.dataset.end = end;
+    const ph = lv.phase || cur.phase, top = el('div', 'rtop'), tm = el('div', 'rtime'), held = !!cur.hold, end = timerOf(); if (held) { tm.textContent = 'En pause'; tm.classList.add('held'); } else if (end) tm.dataset.end = end;
     top.append(el('h2', null, clean(cur.title)), h.adult ? el('span', 'a18', '18+') : '', el('span', 'rst', (PH[ph] || ph || '') + (lv.n ? ' · Manche ' + Math.max(1, lv.r) + ' / ' + lv.n : '')), el('span', 'grow'), tm); box.appendChild(top); if (h.adult) { const a = h.adult; box.appendChild(el('div', 'a18l', (a.n ? a.n + ' mineur' + (a.n > 1 ? 's' : '') + ' ' + a.what : 'Aucun mineur connecté') + (a.unknown.length ? ' · âge à confirmer : ' + a.unknown.slice(0, 4).join(', ') + (a.unknown.length > 4 ? '…' : '') : ''))); }
+    if (h.who) box.appendChild(el('div', 'a18l', 'Jouent : ' + h.who.names.slice(0, 8).join(', ') + (h.who.names.length > 8 ? ' et ' + (h.who.names.length - 8) + ' autres' : '') + (h.who.on < h.who.ids.length ? ' · ' + (h.who.ids.length - h.who.on) + ' pas en ligne' : '')));
     if (lv.n) { const p = el('div', 'prog'), f = el('div'); f.style.width = Math.min(100, Math.round(Math.max(0, lv.r - (ph === 'play' || ph === 'intro' ? 1 : 0)) * 100 / lv.n)) + '%'; p.appendChild(f); box.appendChild(p); }
-    if (lv.buzz) { const z = el('div', 'rbz'); if (lv.buzz.color) z.style.borderColor = lv.buzz.color; z.append(el('b', null, lv.buzz.name), el('span', null, 'a buzzé' + (lv.buzz.team ? ' (' + lv.buzz.team + ')' : ''))); tm.dataset.end = lv.buzz.endsAt; box.appendChild(z); if (lv.q) box.appendChild(el('div', 'rline', lv.q)); }
+    if (lv.buzz) { const z = el('div', 'rbz'); if (lv.buzz.color) z.style.borderColor = lv.buzz.color; z.append(el('b', null, lv.buzz.name), el('span', null, 'a buzzé' + (lv.buzz.team ? ' (' + lv.buzz.team + ')' : ''))); if (!held) tm.dataset.end = lv.buzz.endsAt; box.appendChild(z); if (lv.q) box.appendChild(el('div', 'rline', lv.q)); }
     else if (lv.q) { const q = el('div', 'rq', lv.q); if (lv.q.length > 90) q.style.fontSize = '1.7em'; box.appendChild(q); }
     else if (cur.key === 'loto') { const lb = (s.view || []).find((b) => b && b.t === 'lotoboard'), bl = (lb && lb.balls) || []; box.appendChild(el('div', 'rball', bl.length ? String(bl[bl.length - 1]) : '–')); box.appendChild(el('div', 'rline', bl.length ? bl.length + ' boule' + (bl.length > 1 ? 's' : '') + ' sortie' + (bl.length > 1 ? 's' : '') + (bl.length > 1 ? ' · avant : ' + bl.slice(-6, -1).reverse().join(', ') : '') : 'Aucune boule tirée')); }
     else { const vb = (s.view || []).find((b) => b && ['q', 'title', 'big', 'word', 'secret', 'text'].includes(b.t) && b.text); if (vb) { const q = el('div', 'rq', bare(vb.text)); if (q.textContent.length > 70) q.style.fontSize = '1.5em'; box.appendChild(q); if (vb.sub) box.appendChild(el('div', null, bare(vb.sub))); } }
@@ -94,17 +95,17 @@
     } else if (lv.answer) { const a = el('div', 'ans'); a.append(el('small', null, 'Bonne réponse (visible seulement par toi)'), document.createTextNode(lv.answer)); box.appendChild(a); }
     const key = cur.itemId + '|' + (lv.r || 0), okN = lv.correct ? lv.correct.length : 0;
     if (seen[key] == null) seen[key] = okN; else if (okN > seen[key]) { const nw = lv.correct.slice(seen[key]); seen[key] = okN; try { A.sound('ding'); } catch (e) { /* */ } A.toast('✅ ' + nw.join(', ') + (nw.length > 1 ? ' ont' : ' a') + ' la bonne réponse !'); }
-    const on = h.adult ? h.adult.of : h.online || 0, n = h.info && h.info.n != null ? h.info.n : null, some = (L, k) => L.slice(0, k).join(', ') + (L.length > k ? ' et ' + (L.length - k) + ' autres' : ''), rl = el('div', 'rline');
+    const on = h.who ? h.who.on : h.adult ? h.adult.of : h.online || 0, n = h.info && h.info.n != null ? h.info.n : null, some = (L, k) => L.slice(0, k).join(', ') + (L.length > k ? ' et ' + (L.length - k) + ' autres' : ''), rl = el('div', 'rline');
     if (n != null && cur.key !== 'loto') rl.appendChild(el('b', null, n + (n > 1 ? ' réponses' : ' réponse') + (on ? ' sur ' + on : ''))); if (lv.wrong) rl.appendChild(el('span', null, lv.wrong + (lv.wrong > 1 ? ' fausses' : ' fausse')));
     if (ph === 'play' && lv.waiting && lv.waiting.length) rl.appendChild(el('span', null, 'On attend ' + some(lv.waiting, 3))); else if (okN) rl.appendChild(el('span', null, 'Ont trouvé : ' + some(lv.correct, 4)));
     if (lv.optin) rl.appendChild(el('span', null, 'Participent ' + lv.optin.yes.length + ' · refusent ' + lv.optin.no.length + ' · en attente ' + lv.optin.wait.length));
     if (lv.tried && lv.tried.length) rl.appendChild(el('span', null, 'Se sont trompés : ' + some(lv.tried, 5)));
     if (!rl.childNodes.length && h.info && h.info.who && h.info.who.length) rl.appendChild(el('span', null, some(h.info.who, 8))); box.appendChild(rl); if (lv.mus && window.MUSPC) box.append(MUSPC.musLine());
-    const L = (h.controls || []).slice(), main = L.filter((x) => x.primary), oth = L.filter((x) => !x.primary), room = 5 - Math.min(2, main.length);
+    const L = (h.controls || []).filter((x) => x.a !== 'zz.hold'), main = L.filter((x) => x.primary), oth = L.filter((x) => !x.primary), room = 5 - Math.min(2, main.length);
     main.concat(oth.slice(0, oth.length > room ? room - 1 : room)).forEach((x) => c.appendChild(btn(clean(x.l) || x.l, () => H.ctl(x), x.cls === 'danger' ? 'danger' : x.primary ? 'ok' : 'ghost')));
     if (oth.length > room) c.appendChild(btn('Plus (' + (oth.length - room + 1) + ')', () => popup('cmds'), 'ghost'));
     if (!main.length && c.firstChild) c.firstChild.classList.add('solo'); box.append(ambLine(), c);
-    const nx = el('div', 'next'); nx.append(btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', btn('Donner des points', () => H.givePts(), 'ghost sm'), el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
+    const nx = el('div', 'next'); if (cur.key !== 'break' && !held) nx.append(btn('Mettre en pause', () => H.H('g', { a: 'zz.hold' }), 'sm')); nx.append(cur.key === 'break' ? '' : btn(h.who ? 'Qui joue : ' + h.who.ids.length : 'Qui joue ?', () => H.whoNow(), h.who ? 'sm' : 'ghost sm'), btn('Réponses et temps', () => popup('rep'), 'ghost sm'), cur.key === 'loto' ? btn('Vérifier un carton', () => popup('carton'), 'sm') : '', btn('Donner des points', () => H.givePts(), 'ghost sm'), el('span', 'grow')); if (nxt) nx.append(btn('Jeu suivant', () => act('next'), 'ghost sm')); nx.append(btn('Arrêter ce jeu', () => act('stop'), 'ghost sm')); box.appendChild(nx);
     return box;
   }
 
@@ -154,7 +155,7 @@
     const c = el('div', 'card sec'), L = readyList(), ko = L.filter((x) => x[0] === 'ko').length, todo = L.filter((x) => x[0] === 'todo').length, good = !ko && !todo;
     c.append(el('h3', null, '✅ Prêt pour ce soir'), el('div', 'rdy ' + (good ? 'yes' : ko ? 'no' : 'mid'), good ? 'Tout est prêt' : ko ? ko + (ko > 1 ? ' points à régler' : ' point à régler') : 'Reste le son à tester'));
     L.forEach(([k, t, d]) => { const r = el('div', 'rdl ' + k); r.append(el('i', null, k === 'ok' ? '✔' : k === 'ko' ? '✖' : '!'), el('b', null, t), el('span', null, d)); c.appendChild(r); });
-    const r = el('div', 'row'); r.append(btn('Tester le son', async () => { await act('bcast', { kind: 'sound', sound: 'ding', to: 'screen' }); setTimeout(() => { ST.son = confirm('As-tu entendu le « ding » dans la salle ?') ? 1 : 0; H.paint(true); }, 900); }), btn('Ouvrir l\'écran projeté', () => window.open('/screen.html?e=' + H.CODE, '_blank'), 'ghost')); c.appendChild(r); return c;
+    const r = el('div', 'row'); r.append(btn('Tester le son', async () => { await act('bcast', { kind: 'sound', sound: 'ding', to: 'screen' }); setTimeout(() => { ST.son = confirm('As-tu entendu le « ding » dans la salle ?') ? 1 : 0; H.paint(true); }, 900); }), btn('Ouvrir l\'écran projeté', () => H.openScreen(), 'ghost')); c.appendChild(r); return c;
   }
   (window._cards = window._cards || []).push(readyCard, lotoPrintCard);
 
@@ -163,9 +164,9 @@
     const h = HS(), L = (h.program || []).filter((p) => p.on !== false), box = el('div', 'card nprog'), i0 = L.findIndex((p) => p.cur), todo = L.filter((p) => !p.done && !p.cur), list = el('div', 'plist');
     const hd = el('div', 'row sb'); hd.append(el('h3', null, 'Programme'), el('span', 'small muted', L.filter((p) => p.done).length + ' / ' + L.length + ' faits')); if (isHost() && L.some((p) => p.done)) { const rs = btn('Recommencer', () => H.restart(), 'ghost sm'); rs.title = 'Recommencer la soirée depuis le début'; hd.appendChild(rs); } box.appendChild(hd);
     if (i0 >= 0) list.appendChild(el('div', 'pcur', [el('small', null, 'En cours'), el('div', null, clean(L[i0].title))]));
-    todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); if (p.adult) t.appendChild(el('span', 'a18', '18+')); t.type = 'button'; t.title = 'Modifier, remplacer ou supprimer'; t.onclick = () => H.itemMenu(p.id, clean(p.title)); const ed = btn('✏️', () => H.itemMenu(p.id, clean(p.title)), 'ghost sm'); ed.title = t.title; ed.setAttribute('aria-label', 'Modifier, remplacer ou supprimer ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
+    todo.forEach((p) => { const r = el('div', 'pr1'); const t = el('button', 'ptl', clean(p.title)); if (p.adult) t.appendChild(el('span', 'a18', '18+')); if (p.who) t.appendChild(el('span', 'whot', p.who === 'ask' ? 'à choisir' : p.who + (p.who > 1 ? ' joueurs' : ' joueur'))); t.type = 'button'; t.title = 'Modifier, remplacer ou supprimer'; t.onclick = () => H.itemMenu(p.id, clean(p.title)); const ed = btn('✏️', () => H.itemMenu(p.id, clean(p.title)), 'ghost sm'); ed.title = t.title; ed.setAttribute('aria-label', 'Modifier, remplacer ou supprimer ' + clean(p.title)); r.append(t, ed, btn('Lancer', () => act('launch', { id: p.id }), 'ghost sm')); list.appendChild(r); });
     if (!todo.length) list.appendChild(el('div', 'muted small', L.length ? 'Plus rien à lancer.' : 'Ajoute des jeux dans Avant › Programme.'));
-    box.appendChild(list); const foot = el('div', 'pfoot');
+    box.appendChild(list); if (H.retourOn && H.retourOn()) box.appendChild(el('div', 'rvph')); const foot = el('div', 'pfoot');
     const more = btn('Tout le programme', () => popup('programme'), 'ghost sm block'); foot.append(btn('Ajouter un jeu ou mes questions', () => H.addGame(), 'sm block'), more); box.appendChild(foot);
     /* on ne montre que les lignes qui tiennent, le reste est dans « Tout le programme » */
     const cut = () => { if (!list.isConnected) return; let hid = 0; Array.from(list.children).forEach((r) => { r.style.display = ''; }); const lim = list.getBoundingClientRect().bottom + 1; Array.from(list.children).forEach((r) => { if (r.getBoundingClientRect().bottom > lim) { hid++; r.style.visibility = 'hidden'; } else r.style.visibility = ''; }); more.textContent = hid ? 'Tout le programme (encore ' + hid + ')' : 'Tout le programme'; };
@@ -177,7 +178,7 @@
   const POP = {
     message: ['Message', () => card(/^💬 Envoyer|^⚡|^🖼 Envoyer|^📜/)],
     son: ['Sons et emojis', () => card(/^🔊 Envoyer|^😀/)],
-    musique: ['Musique', () => card(/Demandes de musique et VirtualDJ/).concat(card(/Musique en cours|Karaoké, photo/))],
+    musique: ['Musique', () => card(/Demandes de musique et logiciel/).concat(card(/Musique en cours|Karaoké, photo/))],
     joueurs: ['Joueurs', () => card(/^👥 Joueurs/)],
     ecran: ['Écran projeté', () => card(/^📺 Écran$|^📱 Écran QR|^🎁 Animations rapides/)],
     libre: ['Lancer un jeu', () => card(/^🎁 Animations rapides|Mini-jeux express|Bataille navale|Pronostics|^🧠|Quiz express/)],
@@ -200,12 +201,13 @@
   };
   const popDef = (id) => (id.slice(0, 2) === 'k:' ? [clean(id.slice(2)), () => (ST.cards[id.slice(2)] ? [ST.cards[id.slice(2)]] : [])] : POP[id]);
   function popup(id) { ST.pop = id && ST.pop !== id ? id : null; ST.page.pop = 0; H.paint(true); }
-  const DOCK = [['message', 'Message'], ['son', 'Son'], ['musique', 'Musique'], ['!pause', 'Pause'], ['!raffle', 'Tombola'], ['!rank', 'Classement'], ['!qr', 'QR code'], ['!fond', 'Fond d\'écran'], ['!photos', 'Photos'], ['!dessins', 'Dessins'], ['libre', 'Jeux'], ['joueurs', 'Joueurs'], ['plus', 'Plus']];
+  const DOCK = [['message', 'Message'], ['son', 'Son'], ['musique', 'Musique'], ['!pause', 'Pause'], ['!raffle', 'Tombola'], ['!rank', 'Classement'], ['!retour', 'Retour d\'écran'], ['!qr', 'QR code'], ['!fond', 'Fond d\'écran'], ['!photos', 'Photos'], ['!dessins', 'Dessins'], ['libre', 'Jeux'], ['joueurs', 'Joueurs'], ['plus', 'Plus']];
   const libre = () => H.pickGame((k, key) => H.quickLaunch(k, key));
   function dockGo(id) {
-    if (id === 'libre') return libre(); if (id === '!photos') return H.photos(); if (id === '!fond') return H.fonds(); if (id === '!dessins') return H.photos('dess');
+    if (id === 'libre') return libre(); if (id === '!photos') return H.photos(); if (id === '!retour') return H.retour(); if (id === '!fond') return H.fonds(); if (id === '!dessins') return H.photos('dess');
     if (id[0] !== '!') return popup(id); const h = HS();
-    if (id === '!pause') { act('launchAdhoc', { kind: 'anim', key: 'break' }); A.toast('Pause lancée'); }
+    if (id === '!pause' && S() && S().curInfo && S().curInfo.key !== 'break') { const p = S().curInfo.hold; act('g', { a: p ? 'zz.resume' : 'zz.hold' }); return A.toast(p ? 'Le jeu reprend' : 'Jeu en pause. Touche « Reprendre le jeu » quand tu veux.'); }
+    if (id === '!pause') { act('launchAdhoc', { kind: 'anim', key: 'break' }); A.toast('Entracte lancé'); }
     else if (id === '!raffle') { act('launchAdhoc', { kind: 'anim', key: 'raffle' }); A.toast('Tombola à l\'écran : touche « Tirer au sort »'); }
     else if (id === '!rank') act('lobby', { mode: 'ranking' }), A.toast(S().curInfo ? 'Le classement s\'affichera dès la fin du jeu' : 'Classement à l\'écran'); else if (id === '!qr') act('lobby', { mode: 'qr' }), A.toast(S().curInfo ? 'Le QR code s\'affichera dès la fin du jeu' : 'QR code à l\'écran');
   }
@@ -245,7 +247,7 @@
     return p.map((it, i) => {
       const r = el('div', 'prow' + (it.on === false ? ' off' : '')), t = el('button', 'ptl', [el('b', null, (i + 1) + '. ' + clean(it.title)), el('span', 'small', (it.on === false ? 'Désactivé' : it.done ? (it.skipped ? 'Passé' : 'Déjà joué') : (it.rounds || []).length ? it.rounds.length + (it.rounds.length > 1 ? ' questions ou manches' : ' question ou manche') : 'Prêt à jouer') + ' · ' + (it.key === 'break' ? 'Pause' : H.ambTxt(H.ambOf(it))))]); t.type = 'button'; t.onclick = () => H.editItem(it.id);
       const nm = clean(it.title), up = btn('↑', () => H.moveItem(it.id, -1), 'ghost sm'), dn = btn('↓', () => H.moveItem(it.id, 1), 'ghost sm');
-      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), H.can18(it.id) ? H.btn18(it) : '', up, dn); return r;
+      up.setAttribute('aria-label', 'Monter ' + nm); dn.setAttribute('aria-label', 'Descendre ' + nm); r.append(t); if (live) r.append(btn('Lancer', () => { popup(null); act('launch', { id: it.id }); }, 'sm')); r.append(btn('Modifier', () => H.editItem(it.id), live ? 'ghost sm' : 'sm'), btn('Remplacer', () => H.replaceItem(it.id, nm), 'ghost sm'), btn('Supprimer', () => H.removeItem(it.id, nm), 'ghost sm'), btn('Et après ?', () => H.afterBox(it), 'ghost sm'), H.can18(it.id) ? btn('Qui joue ?', () => H.whoItem(it.id), 'ghost sm') : '', H.can18(it.id) ? H.btn18(it) : '', up, dn); return r;
     });
   }
   function stepNodes(k) {
@@ -293,7 +295,7 @@
     const h1 = b.querySelector('h1'), t1 = clean(h1.textContent); if (h1.textContent !== t1) { h1.textContent = t1; h1.title = t1; }
     const nv = ((HS().x5 || {}).pending || []).length; let vb = b.querySelector('.valb'); if (nv && !vb) { vb = btn('', () => window._H.inboxOpen && window._H.inboxOpen(), 'warn'); vb.classList.add('valb'); b.insertBefore(vb, m.nextSibling); } if (vb) { vb.style.display = nv ? '' : 'none'; const vt = nv + ' à valider'; if (vb.textContent !== vt) vb.textContent = vt; }
     let on = b.querySelector('.onl'); if (!on) { on = el('span', 'chip onl'); b.appendChild(on); } const ot = (HS().online || 0) + ' en ligne'; if (on.textContent !== ot) on.textContent = ot;
-    let sc = b.querySelector('.scrb'); if (!sc) { sc = btn('Écran projeté', () => window.open('/screen.html?e=' + H.CODE, '_blank'), 'ghost'); sc.classList.add('scrb', 'sec3'); b.appendChild(sc); }
+    let sc = b.querySelector('.scrb'); if (!sc) { sc = btn('Écran projeté', () => H.openScreen(), 'ghost'); sc.classList.add('scrb', 'sec3'); b.appendChild(sc); }
     let mo = b.querySelector('.morb'); if (!mo) { mo = btn('Menu', () => { b.classList.toggle('more'); mo.textContent = b.classList.contains('more') ? 'Fermer' : 'Menu'; }, 'ghost'); mo.classList.add('morb'); b.appendChild(mo); }
     if (isHost() && !b.querySelector('.rstb')) { const rs = btn('Recommencer la soirée', () => H.restart(), 'ghost'); rs.classList.add('rstb'); b.appendChild(rs); }
     Array.from(b.children).forEach((x) => { if (x === h1 || x === m || x === on || x === sc || x === mo || x === vb || x.classList.contains('grow') || x.classList.contains('stochip')) return; x.classList.add(x.classList.contains('undobtn') ? 'sec3' : 'sec2'); });

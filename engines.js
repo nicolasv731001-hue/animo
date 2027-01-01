@@ -531,7 +531,7 @@ E.bid = makeRounds({
 E.imposter = makeRounds({
   start(ev, st, rd) {
     const ps = online(ev).map((p) => p.id); st.members = shuffle(ps); const k = st.cfg.imps || (ps.length > 8 ? 2 : 1);
-    st.imps = st.members.slice(0, Math.min(k, Math.max(1, ps.length - 1)));
+    st.imps = shuffle(ps).slice(0, Math.min(k, Math.max(1, ps.length - 1))); /* tirage à part : l'ordre affiché ne doit rien révéler */
     st.words = {}; ps.forEach((id) => { st.words[id] = st.imps.includes(id) ? (st.cfg.liar ? null : (rd.b || '???')) : rd.a; });
     st.sub = 'clue'; st.clues = {}; st.votes = {}; st.seen = {};
     st.turns = st.cfg.turns !== false;

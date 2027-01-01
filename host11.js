@@ -171,7 +171,7 @@
       return sect(title, box);
     };
   }
-  const vdjOn = () => !!(((HS().x || {}).vdj || {}).bridge), nBar = () => !!(((HS().x || {}).bar || {}).items || []).length || !!(HS().wallet && HS().wallet.on);
+  const vdjOn = () => !!(((HS().x || {}).vdj || {}).bridge) || !!(((HS().x4 || {}).dj || {}).id && !HS().x4.dj.auto), nBar = () => !!(((HS().x || {}).bar || {}).items || []).length || !!(HS().wallet && HS().wallet.on);
   const checkPrep = mkCheck('prep', '✅ 1 · Préparer la soirée (les jours avant)', 'À faire tranquillement avant le jour J.', [
     ['prog', '📋 Programme construit (jeux, pauses, animations)', () => (HS().program || []).length > 0],
     ['mt', '⏱ Manches et temps réglés pour chaque jeu', null, 'Avant › Programme › ✏️ de chaque jeu.'],
@@ -179,8 +179,8 @@
     ['bar', '🍹 Buvette configurée (articles, prix)', nBar],
     ['bar2', '🧾 Accès des barmans créés et distribués (QR)', null, 'Buvette › Personnel.'],
     ['acc', '🔑 Accès Co-animateur et équipe créés', null, 'Bouton « Comptes ».'],
-    ['music', '🎵 Playlist préparée dans VirtualDJ', null, 'Les morceaux restent dans VirtualDJ : Animo envoie seulement lecture / pause / stop.'],
-    ['vdj', '🎧 VirtualDJ connecté à Animo', vdjOn, 'Pendant › bouton Musique en bas › « Connecter VirtualDJ ».'],
+    ['music', '🎵 Playlist préparée dans ton logiciel de DJ', null, 'Les morceaux restent dans ton logiciel : Animo lit seulement les titres.'],
+    ['vdj', '🎧 Logiciel de DJ choisi et connecté à Animo', vdjOn, 'Pendant › bouton Musique en bas.'],
     ['pc', '💻 Dossiers du PC choisis pour la copie (photos, dessins, livre d\'or)', () => P.state === 'ok', 'Avant › Sécurité & checklists › « 💻 Copie sur mon PC ».'],
     ['sl', '🖼 Diaporama des pauses réglé (photos, durée)', null, 'Programme › Pause après › diaporama.'],
     ['spons', '🤝 Sponsors et logos ajoutés (si tu en as)'],
@@ -191,7 +191,7 @@
     ['batt', '🔋 PC branché au secteur', () => !!(HL.batt && HL.batt.chg)],
     ['screen', '📺 Écran projeté branché, page /screen.html ouverte en plein écran (F11)', null, 'Clique sur le bandeau « Clique pour activer le son », sinon le navigateur bloque les sons.'],
     ['sound', '🔊 Son testé dans la salle (Buzzer, Ding)', null, 'Pendant › Envois › Envoyer un son. Vérifie que la sortie Windows est la bonne (Hercules → sono).'],
-    ['vdj', '🎧 VirtualDJ connecté (voyant vert)', vdjOn, 'Sinon : « 🎧 Connecter VirtualDJ » puis double-clique le fichier .bat.'],
+    ['vdj', '🎧 Logiciel de DJ connecté (voyant vert)', vdjOn, 'Sinon : Musique › Connecter, puis double-clique le fichier .bat.'],
     ['deck', '💿 Un morceau est chargé sur la platine et ▶ Lecture testé'],
     ['mic', '🎤 Micro, piles, câbles vérifiés'],
     ['wifi', '📶 Wi-Fi testé (un téléphone en 4G + un en Wi-Fi)'],
@@ -210,7 +210,7 @@
     ['clot', '🧾 Clôture de caisse imprimée (PDF) et caisse comptée', null, 'Buvette › Clôture.'],
     ['pcphoto', '💻 Photos, dessins et livre d\'or bien copiés sur le PC', () => P.state === 'ok', 'Vérifie les dossiers choisis.'],
     ['bk2', '💾 Sauvegarde finale faite'],
-    ['relay', '🎧 Relais VirtualDJ arrêté (fenêtre noire fermée)'],
+    ['relay', '🎧 Relais de musique arrêté (fenêtre noire fermée)'],
     ['mat', '🔌 Matériel rangé : écran, micro, platine, câbles']]);
   (window._cards = window._cards || []).push(checkPrep, checkJ, checkFin);
   setInterval(() => { pollHealth(); undoBtn(); healthChip(); }, 5000); setTimeout(() => { pollHealth(); undoBtn(); }, 1500);

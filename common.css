@@ -863,3 +863,32 @@ button.bxi{cursor:pointer}.bxi.open{background:var(--p);color:var(--i);opacity:.
 .fdg{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.7em;max-height:46vh;overflow:auto;margin:.8em 0}.fdv{grid-column:1/-1;margin:0}
 .fdi{background:var(--p2);color:var(--i);border-radius:12px;overflow:hidden;outline:3px solid transparent;outline-offset:-3px;border:1px solid color-mix(in srgb,var(--i) 22%,transparent)}.fdi.on{outline-color:var(--ab)}.fdi label{position:relative;display:block;margin:0;cursor:pointer}.fdi img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0003}.fdi input{position:absolute;left:8px;top:8px;width:26px;height:26px;margin:0}.fdi span{display:block;padding:.35em .6em 0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fdb{display:flex;gap:.35em;padding:.4em .5em .5em}.fdb .btn{margin:0;width:auto;flex:0 0 auto}.fdb .btn:last-child{margin-left:auto}
 .fdset{display:flex;flex-wrap:wrap;gap:.5em 1.4em;align-items:center;border-top:2px solid var(--pl);padding-top:.7em}.fdset p{flex-basis:100%;margin:0}.fdl{display:flex;align-items:center;gap:.5em;margin:0}.fdl select{width:auto;margin:0}
+
+/* logiciel de DJ : choix et mode d'emploi */
+.djg{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.6em;margin-top:.8em}.djg button{font:inherit;text-align:left;border:0;border-radius:var(--rb);background:var(--p2);color:var(--i);padding:.8em 1em;min-height:4.6em;cursor:pointer;outline:3px solid transparent;outline-offset:-3px}.djg button.on{outline-color:var(--ab)}.djg b{display:block;font-size:1.1em}.djg span{font-size:.88em}
+.djl{list-style:none;margin:.3em 0 .8em;padding:0}.djl li{padding:.15em 0 .15em 1.7em;position:relative}.djl li::before{position:absolute;left:0;font-weight:800}.djl.yes li::before{content:'✓';color:#1d8a47}.djl.no li::before{content:'–'}
+.djs{margin:.4em 0 .8em;padding-left:1.4em}.djs li{padding:.2em 0}.djs code{font-size:1em;background:var(--p2);color:var(--i);padding:.3em .6em;border-radius:6px;user-select:all}.djc label{display:block;margin:.5em 0}.djc details{margin:.6em 0}.djc details>*{margin-top:.5em}
+.djn input{width:100%;margin:.4em 0}.djr{display:flex;flex-direction:column;gap:.35em}.djr .musr{background:var(--p);color:var(--i)}.must.man i{background:#8a8f98}
+
+/* « Qui joue ? » */
+.whq{display:flex;flex-wrap:wrap;gap:.4em;margin:.5em 0}.whq .btn{margin:0;width:auto}.whg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.5em;max-height:46vh;overflow:auto;margin:.6em 0}.whg p{grid-column:1/-1}
+.whp{font:inherit;display:flex;align-items:center;gap:.55em;min-height:52px;padding:.4em .7em;border:0;border-radius:var(--rb);background:var(--p2);color:var(--i);text-align:left;cursor:pointer;outline:3px solid transparent;outline-offset:-3px}.whp.on{outline-color:var(--ab);font-weight:800}.whp i{flex:0 0 26px;height:26px;border-radius:7px;border:2px solid currentColor;display:grid;place-items:center;font-style:normal;font-weight:800;line-height:1}.whp.on i{background:var(--ab);color:var(--ai,#fff);border-color:var(--ab)}.whp span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whp small{font-weight:600}
+.whf{display:flex;flex-wrap:wrap;gap:.5em;border-top:2px solid var(--pl);padding-top:.7em}.whf .btn{margin:0;flex:1 1 11em;width:auto}.whf p{flex:1 1 100%;margin:0}.whot{display:inline-block;background:var(--p2);color:var(--i);font-size:.72em;font-weight:700;border-radius:99em;padding:.15em .6em;margin-left:.5em;vertical-align:middle}
+.edbox .edbar>.btn.who{flex:1 1 100%}
+
+/* retour de l'écran de la salle dans la régie */
+.rvph{flex:none;width:100%;aspect-ratio:16/9}#retour{position:fixed;z-index:20;aspect-ratio:16/9;background:#000;border-radius:var(--rb);overflow:hidden;box-shadow:0 0 0 2px var(--pl)}#retour iframe{position:absolute;left:0;top:0;width:1280px;height:720px;border:0;transform-origin:0 0;pointer-events:none}.rvhit{position:absolute;inset:0;border:0;background:none;cursor:zoom-in}.rvbar{display:none}
+#retour.rvbig{z-index:125;overflow:visible;box-shadow:0 0 0 100vmax #000b}#retour.rvbig .rvhit{cursor:zoom-out}#retour.rvbig .rvbar,#retour.rvtel .rvbar{display:flex;gap:.5em;position:absolute;top:100%;left:0;right:0;padding:.5em;justify-content:center}#retour.rvtel{z-index:70;border-radius:0;overflow:visible;box-shadow:0 .5em 2em #0009}#retour.rvtel .rvbar{background:var(--p);color:var(--i);padding:.4em}.rvbar .btn{margin:0;width:auto}
+/* écran de la salle : bouton plein écran */
+button.soundgate{font:inherit;font-weight:800;border:0;cursor:pointer;color:#fff;background:#111c;left:50%;right:auto;bottom:3vh;transform:translateX(-50%);width:auto;border-radius:99em;padding:.6em 1.4em}button.soundgate.big{font-size:max(20px,2.4vw);background:#d9252e;box-shadow:0 .2em 1.4em #000a}
+/* iPhone : taper vite ne zoome pas, pas de loupe ni de menu sur les boutons, pas de texte bleu par défaut, taille du texte stable */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}.phone-body,.hostpage{touch-action:manipulation}.phone-body button,.phone-body .btn,.phone-body .opt,.tapbtn,.xbuzz{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}:where(button){color:#000}
+button.soundgate{top:auto;height:auto}.phone .top{padding-top:calc(.7em + env(safe-area-inset-top))}.phone .ticker{bottom:calc(72px + env(safe-area-inset-bottom))}.phone .ticker~.reactbar{bottom:calc(104px + env(safe-area-inset-bottom))}
+
+.blocks>.head.ht{padding-right:4.2em}.screen .blocks>.head.ht{padding-right:4.4em} /* sans :has, pour les iPhone anciens */
+.phone .blocks>.head{order:-2}.phone .blocks>.fb{order:-1} /* « Bonne réponse » en haut : caché sous les emojis sur un petit téléphone */
+@media(min-width:901px) and (max-width:1560px){.dock{gap:.45em}.dock button{font-size:.84em;padding:.3em .25em;overflow-wrap:normal}}
+#retour.rvbig .rvbar{left:50%;right:auto;transform:translateX(-50%);width:max-content;margin-top:.3em;background:var(--p);color:var(--i);border-radius:var(--rb)}
+/* téléphones : fond fixe et léger (les grands faisceaux flous coûtaient cher à afficher, surtout sur iPhone) */
+.phone-body .sky .beam{display:none!important}.phone-body *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(max-width:900px){.regie .ropts~.amb{display:none}.rtime.held{font-size:1.15em!important}}

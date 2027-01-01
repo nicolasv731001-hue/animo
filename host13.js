@@ -58,7 +58,7 @@
   }
   function fillLine(w) {
     const m = lv().mus || {}, vx = (((H0().SNAP.host || {}).x || {}).vdj) || {}; w.textContent = ''; const dot = (ok, t) => w.append(el('i', ok ? 'on' : 'off'), el('span', null, t));
-    if (m.src === 'vdj') { dot(vx.bridge, vx.bridge ? 'VirtualDJ ' + (m.on ? 'joue' : 'en pause') : 'VirtualDJ n\'est pas connecté : lance la musique à la main'); if (!vx.bridge) w.appendChild(btn('Connecter VirtualDJ', () => H0().vdjConnect && H0().vdjConnect(), 'ghost sm')); }
+    if (m.src === 'vdj') { const J = H0().dj ? H0().dj() : { n: 'VirtualDJ', cmd: true, auto: true }; if (!J.cmd) dot(m.on, 'Dans ' + J.n + ' : ' + (m.on ? 'lance la musique' : 'coupe la musique')); else dot(vx.bridge, vx.bridge ? 'VirtualDJ ' + (m.on ? 'joue' : 'en pause') : 'VirtualDJ n\'est pas connecté : lance la musique à la main'); if (!vx.bridge && J.auto) w.appendChild(btn('Connecter ' + J.n, () => H0().vdjConnect && H0().vdjConnect(), 'ghost sm')); }
     else if (m.src === 'pc') { if (M.err || M.state !== 'ok') { dot(false, M.err || 'Ouvre ton dossier de musiques'); w.appendChild(M.state === 'ok' && /son/.test(M.err) ? btn('Lancer le son', () => { M.err = ''; audio().play().catch(() => {}); line(); }, 'sm') : btn('Ouvrir le dossier', async () => { if ((M.dir || await PCFSsaved()) ? await openSaved(true) : await choose()) { M.err = ''; last = ''; sync(); } line(); }, 'sm')); } else dot(true, m.on ? 'Musique en cours' : 'Musique en pause'); }
     else dot(m.on, m.on ? 'Extrait en cours sur l\'écran projeté' : 'Extrait en pause');
   }

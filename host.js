@@ -13,7 +13,7 @@
   function select(key, opts, o) { o = o || {}; const s = el('select'); opts.forEach(([v, l]) => { const x = el('option', null, l); x.value = v; s.appendChild(x); }); if (D[key] == null) D[key] = o.v != null ? o.v : opts[0][0]; s.value = D[key]; s.onchange = () => { D[key] = s.value; o.on && o.on(s.value); }; return s; }
   function check(key, label, o) { o = o || {}; const w = el('label', 'row'), c = el('input'); c.type = 'checkbox'; c.style.width = 'auto'; if (D[key] == null) D[key] = !!o.v; c.checked = !!D[key]; c.onchange = () => { D[key] = c.checked; o.on && o.on(c.checked); }; w.append(c, el('span', null, label)); return w; }
   function area(key, ph, rows) { const t = el('textarea'); t.placeholder = ph || ''; t.rows = rows || 4; if (D[key] != null) t.value = D[key]; t.oninput = () => { D[key] = t.value; }; return t; }
-  const H = async (a, d) => { try { return await A.api('/api/host', { e: CODE, a, d: d || {} }); } catch (e) { A.toast(e.message); throw e; } };
+  const H = async (a, d) => { try { const r = await A.api('/api/host', { e: CODE, a, d: d || {} }); if (r && r.ask && window._H.whoAsk) { window._H.whoAsk(r.ask, r.title, r.warn); return { ok: true, ask: r.ask }; } return r; } catch (e) { A.toast(e.message); throw e; } };
   const modal = (title, build) => { const m = el('div', 'modal'), box = el('div', 'box'); m.appendChild(box); const h = el('div', 'row sb'); h.append(el('h2', null, title), btn('✕', () => m.remove(), 'ghost sm')); box.append(h); build(box, () => m.remove()); m.onclick = (e) => { if (e.target === m) m.remove(); }; document.body.appendChild(m); return m; };
   const copy = (txt) => { try { navigator.clipboard.writeText(txt); A.toast('Copié !'); } catch (e) { prompt('Copie ce lien :', txt); } };
   const uploadImg = async (file, kind) => { const bl = await A.resize(file, 900); return A.upload(bl, { kind: kind || 'host', e: CODE }); };
@@ -147,7 +147,7 @@
   }
   function drawFrame() {
     app.textContent = ''; { const m = GROUPS.flatMap((x) => x.subs).filter((x) => x.t === TAB); if (m.length && !m.some((x) => (x.c || '') === (window._CAT || ''))) window._CAT = m[0].c || ''; }
-    const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window.open('/screen.html?e=' + CODE, '_blank'), 'ghost sm'));
+    const right = el('div', 'row'); right.append(btn('← Soirées', () => { location.href = '/host.html'; }, 'ghost sm'), btn('📺 Écran', () => window._H.openScreen(), 'ghost sm'));
     app.appendChild(bar('🎉 ' + EVD.name, right));
     const tabs = el('div', 'tabsh card'); tabs.style.marginBottom = '.8em'; const cg = curGroup();
     GROUPS.forEach((g) => { const ss = subsOf(g); if (!ss.length) return; const b = el('button', g === cg ? 'on' : '', g.l); b.onclick = () => { const last = A.store.get('hsub_' + g.id); goSub((g.id !== 'avant' && ss.find((x) => (x.t + (x.c || '')) === last)) || ss[0], g.id); }; tabs.appendChild(b); });

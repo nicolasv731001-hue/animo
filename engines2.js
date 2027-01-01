@@ -193,9 +193,9 @@ R.werewolf = makeFree({
   init(ev, st) { st.sub = 'wait'; st.role = {}; st.alive = []; st.log = []; },
   start(ev, st) {
     const ps = shuffle(online(ev).map((p) => p.id)), n = ps.length, w = Math.max(1, Math.floor(n / 4));
-    st.alive = ps.slice(); st.role = {}; ps.forEach((id, i) => { st.role[id] = i < w ? 'wolf' : (i === w && n >= 6 ? 'seer' : 'vill'); });
-    st.night = 0; st.members = ps.slice(); st.sub = 'role'; st.turns = st.cfg.turns !== false; st.seen = {};
-    if (st.turns) { st.order = ps.slice(); st.ti = 0; st.rev = false; st.turnAt = now(); st.subEnds = 0; st.subTotal = 1; } else subTimer(st, 12);
+    st.role = {}; ps.forEach((id, i) => { st.role[id] = i < w ? 'wolf' : (i === w && n >= 6 ? 'seer' : 'vill'); });
+    const ord = shuffle(ps); /* ordre affiché tiré à part : les loups étaient toujours en tête */ st.alive = ord.slice(); st.night = 0; st.members = ord.slice(); st.sub = 'role'; st.turns = st.cfg.turns !== false; st.seen = {};
+    if (st.turns) { st.order = shuffle(ps); st.ti = 0; st.rev = false; st.turnAt = now(); st.subEnds = 0; st.subTotal = 1; } else subTimer(st, 12);
   },
   tick(ev, st, t) {
     if (st.sub === 'wait') return false; const due = t >= st.subEnds;

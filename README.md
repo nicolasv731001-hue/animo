@@ -544,3 +544,11 @@ Chaque question garde sa **série** (nom de la série de la bibliothèque, « �
 - **Code de retour** : pour reprendre sa place sur un autre téléphone, le joueur tape son pseudo et son code à 5 caractères (onglet « Moi »). L'animateur le voit avec le bouton 🔑 de la liste des joueurs. Le n° de ticket ne suffit plus.
 - **Accès** : essais de mot de passe limités par compte, inscriptions limitées à 120 par minute et par soirée, connexion animateur expirée après 30 jours sans activité.
 - Tests : `node test_reprise.js`.
+
+
+## Logiciels de DJ (Serato, rekordbox, Traktor, djay, DJUCED, Mixxx…)
+Musique › « Choisir » (ou « Changer de logiciel ») : le mode d'emploi de chaque logiciel est dans l'application, avec un fichier prêt à lancer.
+- VirtualDJ garde son relais `vdj-bridge.js` (lecture, pause, Automix). Les autres passent par `dj-bridge.js`, en lecture seule.
+- Serato 4/5, djay et Mixxx demandent Node.js 22.13 ou plus récent (24 conseillé).
+- rekordbox et les autres : le morceau se choisit à la main dans « Qu'est-ce qui passe ? », ou se lit dans un fichier texte.
+- Le format des fichiers djay, DJUCED et Serato 3 suit le projet libre What's Now Playing (licence MIT, © 2020-2021 Ely Miranda, © Allen Wittenauer).

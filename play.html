@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Animo</title>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Animo</title>
 <link rel="stylesheet" href="common.css"><link rel="icon" href="icon.svg"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b1035"></head>
 <body class="phone-body">
 <div class="deco"></div>
@@ -60,7 +60,7 @@
   if(A.q('pv')){ sess={pid:A.q('pv'),token:A.q('pt'),name:''}; A.store.set=function(){}; document.documentElement.classList.add('pvmode') }
   let av=window.CATALOG.AVATARS[Math.floor(Math.random()*window.CATALOG.AVATARS.length)], tab='game', snap=null, EMO=['👏','❤️','😂','🔥','🎉','😮','👍','🥳'];
   const ctx={role:'player',send:(a,d)=>act(a,d),upload:(kind,blob)=>A.upload(blob,{kind,e:code,pid:sess.pid,t:sess.token})};
-  function act(a,d){ const cid=Math.random().toString(36).slice(2)+Date.now().toString(36); const go=()=>fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,cid,d:d||{}})}); return go().then(r=>{ if(r&&r.status>=500) A.queue(go); return r }).catch(()=>{ if(a!=='react') A.queue(go); A.toast&&A.toast('Connexion instable — ton action sera renvoyée') }) }
+  function act(a,d){ const cid=Math.random().toString(36).slice(2)+Date.now().toString(36); const go=()=>fetch('/api/act',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({e:code,pid:sess.pid,token:sess.token,a,cid,s:1,d:d||{}})}); return go().then(r=>{ if(r&&r.status>=500) A.queue(go); else if(r&&r.ok) r.clone().json().then(j=>{ if(j&&j.s&&A._take) A._take(j.s) }).catch(()=>{}); return r }).catch(()=>{ if(a!=='react') A.queue(go); A.toast&&A.toast('Connexion instable — ton action sera renvoyée') }) }
   /* ---- inscription ---- */
   let JINFO=null;
   function showJoin(info){
@@ -317,6 +317,10 @@ const R=x.req; if(!R)return; const c=card(R.lib?'🎧 '+tr('La musique du DJ'):'
     A.connect({e:code,role:'player',pid:sess.pid,t:sess.token,onSnap,onStatus(ok){},onBye:bye,onKicked(d){ A.store.set(K,null); if(d&&d.again) return location.reload(); $('#app').classList.add('hidden'); const b=$('#bye'); b.classList.remove('hidden'); b.textContent=''; b.append(el('div','big','🚫'),el('h1',null,'Tu as été retiré(e) de la soirée'),el('div','muted','Vois avec l\'animateur.')) },onFatal(){ fetch('/api/state?e='+code).then(r=>{ if(r.status===404){A.store.set(K,null);location.reload()} }).catch(()=>{}) }}); }
   applyPrefs(); refreshPush(); if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
   document.addEventListener('pointerdown',()=>A.unlock(),{once:true});
+  if(!/[?&]pv=/.test(location.search))A.awake();
+  /* iPhone : ni zoom à deux doigts, ni zoom en tapant vite */
+  ['gesturestart','gesturechange'].forEach(k=>document.addEventListener(k,e=>e.preventDefault(),{passive:false}));
+  { let lt=0; document.addEventListener('touchend',e=>{ const t=Date.now(), f=e.target&&e.target.closest&&e.target.closest('input,textarea,select,video,a,label,summary'); if(!f&&t-lt<320&&e.cancelable&&e.target.closest('.tapbtn,.xbuzz')) e.preventDefault(); lt=t },{passive:false}); }
   (async function(){
     let info=null; try{info=await A.api('/api/state?e='+code)}catch(e){document.body.innerHTML='<p style="padding:2em;text-align:center">Soirée introuvable. Vérifie le QR code.</p>';return}
     A.theme(info.theme);

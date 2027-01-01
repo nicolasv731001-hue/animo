@@ -7,6 +7,13 @@ const NEXT = 'Ce jeu est réservé aux 18 ans et plus. ';
 
 const adultOn = (ev) => !!(ev.live && ev.live.cur && ev.live.cur.st && ev.live.cur.st.aud === 'adult');
 const barred = (ev, p) => adultOn(ev) && !!p && L.young(p);
+/* « Qui joue ? » : les autres joueurs regardent */
+const onlyOf = (ev) => (ev.live && ev.live.cur && ev.live.cur.st && ev.live.cur.st.only) || null;
+const watching = (ev, p) => { const o = onlyOf(ev); return !!o && !!p && !o.includes(p.id); };
+function cleanOnly(ev, l) { if (!Array.isArray(l) || !l.length) return null; const r = [...new Set(l.map(String))].filter((id) => ev.players[id] && !ev.players[id].kicked).slice(0, 400); return r.length ? r : null; }
+const nameOf = (ev, l) => l.map((id) => pname(ev, id));
+function watchView(ev) { const o = onlyOf(ev) || [], L0 = nameOf(ev, o); return [{ t: 'big', text: '👀' }, { t: 'title', text: 'Tu regardes ce jeu' }, { t: 'note', text: 'Il se joue avec ' + (L0.length > 8 ? L0.length + ' joueurs choisis' : L0.join(', ')) + '. Tu joueras au prochain !' }]; }
+function whoInfo(ev) { const o = onlyOf(ev); if (!o) return null; return { ids: o, names: nameOf(ev, o), on: o.filter((id) => isOnline(ev.players[id] || {})).length }; }
 const kids = (ev) => Object.values(ev.players).filter((p) => !p.kicked && p.minor && isOnline(p));
 const wish = (ev) => { const m = ev.live.cur.st.cfg.mineurs; return ['duels', 'jeux', 'rien'].includes(m) ? m : 'duels'; };
 const mine = (ev) => Object.values(ev.duels || {}).filter((d) => d.alt);
@@ -72,8 +79,8 @@ function info(ev) {
 function wrap(ENG) {
   const out = {}; Object.keys(ENG).forEach((k) => {
     const E = ENG[k], W = Object.create(E); Object.keys(E).forEach((m) => { if (typeof E[m] !== 'function') return; W[m] = function (ev, st) {
-      const old = L.ctx.aud, init = m === 'init', o = init ? st || {} : null; L.ctx.aud = init ? o.aud || (o.cfg && o.cfg.adult ? 'adult' : '') : (st && st.aud) || '';
-      try { const r = E[m].apply(E, arguments); if (init && r && L.ctx.aud) r.aud = L.ctx.aud; return r; } finally { L.ctx.aud = old; } }; }); out[k] = W;
+      const old = L.ctx.aud, oldOnly = L.ctx.only, init = m === 'init', o = init ? st || {} : null; L.ctx.only = init ? cleanOnly(ev, o.cfg && o.cfg.only) : (st && st.only) || null; L.ctx.aud = init ? o.aud || (o.cfg && o.cfg.adult ? 'adult' : '') : (st && st.aud) || '';
+      try { const r = E[m].apply(E, arguments); if (init && r && L.ctx.aud) r.aud = L.ctx.aud; if (init && r && L.ctx.only) r.only = L.ctx.only; return r; } finally { L.ctx.aud = old; L.ctx.only = oldOnly; } }; }); out[k] = W;
   }); return out;
 }
-module.exports = { adultOn, barred, tick, act, view, info, wrap, clear };
+module.exports = { watching, watchView, whoInfo, cleanOnly, adultOn, barred, tick, act, view, info, wrap, clear };
